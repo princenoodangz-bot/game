@@ -6,6 +6,7 @@
     <title>Mini Game</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="items.js"></script>
 </head>
 <body class="bg-gray-800 min-h-screen text-white flex flex-col items-center justify-center p-4">
 
@@ -44,6 +45,14 @@
         } else {
             document.getElementById('player-info').textContent = "⚠️ ไม่พบข้อมูลผู้เล่น (กรุณาเข้าผ่านหน้าศูนย์รวมเกม)";
         }
+
+        // 2.5 ระบบไอเทม: ใส่ชื่อเอฟเฟกต์ให้ตรงกับที่ตั้งในหน้า admin
+        // แล้วบอกว่าเอฟเฟกต์นั้นทำอะไรกับตัวแปรของเกมนี้ (เรียกตอนเริ่มเกม)
+        let lives = 3, timeLeft = 60;
+        applyItems(gameId, {
+            HP_50: () => { lives += 1; },
+            TIME_20: () => { timeLeft += 20; }
+        });
 
         // 3. ฟังก์ชันจบเกมและส่งคะแนน
         async function finishGame() {
