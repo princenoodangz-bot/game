@@ -21,8 +21,34 @@
         /* Canvas เต็มจอ 100% */
         canvas {
             display: block;
-            width: 100vw;
-            height: 100vh;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        @keyframes bob { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+        .bob { display: inline-block; animation: bob 1.6s ease-in-out infinite; }
+        /* โจทย์ คะแนน หัวใจ ให้ดูเป็นป้ายสวยๆ */
+        #question-display {
+            background: linear-gradient(135deg, #3B82F6, #6366F1) !important;
+            border: 4px solid #fff;
+            box-shadow: 0 7px 0 rgba(30, 58, 138, 0.35), 0 14px 26px rgba(0, 0, 0, 0.18);
+            letter-spacing: 0.03em;
+            text-shadow: 0 2px 0 rgba(30, 58, 138, 0.45);
+        }
+        #score-display, #hearts-display {
+            background: rgba(255, 255, 255, 0.3);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            padding: 2px 16px;
+            border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.75);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        #hearts-display { letter-spacing: 0.12em; }
+        #start-screen > div, #game-over-screen > div {
+            border: 4px solid #fff;
+            background: linear-gradient(180deg, #ffffff, #EAF6FF);
         }
         .ui-layer {
             position: absolute;
@@ -59,7 +85,8 @@
 <!-- หน้าจอเริ่มเกม -->
 <div id="start-screen" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center pointer-events-auto backdrop-blur-sm z-50 p-4">
     <div class="bg-white p-6 md:p-8 rounded-3xl shadow-2xl text-center w-full max-w-sm">
-        <h1 class="text-3xl font-bold text-blue-600 mb-2">🐦 นกน้อยนักคำนวณ</h1>
+        <div class="text-6xl bob mb-1">🐤</div>
+        <h1 class="text-3xl font-black text-blue-600 mb-1 drop-shadow-sm">นกน้อยนักคำนวณ</h1>
         <p class="text-gray-600 mb-4 font-semibold">ระดับชั้น ป.5</p>
         <div class="text-left text-sm mb-6 bg-blue-50 p-4 rounded-xl border border-blue-100">
             <p class="mb-2">🎯 <b>เป้าหมาย:</b> คิดเลขแล้วบินเข้าช่องที่ถูกต้อง</p>
@@ -133,8 +160,10 @@
     function resizeCanvas() {
         cw = window.innerWidth;
         ch = window.innerHeight;
-        canvas.width = cw;
-        canvas.height = ch;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
@@ -155,29 +184,112 @@
     const SPAWN_INTERVAL = 7000; 
 
     let bird = {
-        x: 0, y: 0, velocity: 0, radius: 20,
+        x: 0, y: 0, velocity: 0, radius: 20, flapAnim: 0,
         draw() {
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-            ctx.fillStyle = '#FBBF24';
-            ctx.fill();
+            const r = this.radius;
+            const t = performance.now();
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            // เอียงตัวตามความเร็วขึ้น-ลง
+            const tilt = Math.max(-0.5, Math.min(0.85, (this.velocity / (ch * 0.0008)) * 0.6));
+            ctx.rotate(tilt);
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            // เงาใต้ตัว
+            ctx.fillStyle = 'rgba(0,0,0,0.10)';
+            ctx.beginPath(); ctx.ellipse(0, r * 1.25, r * 0.8, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+
+            // หาง
+            ctx.fillStyle = '#F59E0B';
+            ctx.strokeStyle = '#B45309';
+            ctx.lineWidth = 2.5;
+            for (let k = -1; k <= 1; k++) {
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.8, k * r * 0.12);
+                ctx.quadraticCurveTo(-r * 1.5, k * r * 0.5 - r * 0.15, -r * 1.65, k * r * 0.42);
+                ctx.quadraticCurveTo(-r * 1.2, k * r * 0.45 + r * 0.2, -r * 0.75, k * r * 0.3);
+                ctx.closePath();
+                ctx.fill(); ctx.stroke();
+            }
+
+            // ลำตัว
+            const body = ctx.createRadialGradient(-r * 0.3, -r * 0.45, r * 0.1, 0, 0, r * 1.2);
+            body.addColorStop(0, '#FEF08A');
+            body.addColorStop(0.55, '#FBBF24');
+            body.addColorStop(1, '#F59E0B');
+            ctx.fillStyle = body;
+            ctx.strokeStyle = '#B45309';
             ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, r * 1.02, r * 0.94, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+
+            // ท้องสีอ่อน
+            ctx.fillStyle = '#FEF3C7';
+            ctx.beginPath(); ctx.ellipse(r * 0.12, r * 0.38, r * 0.68, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+
+            // หงอนบนหัว
             ctx.strokeStyle = '#D97706';
-            ctx.stroke();
-            
+            ctx.lineWidth = Math.max(2, r * 0.13);
+            for (let k = 0; k < 3; k++) {
+                const ox = r * (0.05 + k * 0.2);
+                ctx.beginPath();
+                ctx.moveTo(ox, -r * 0.88);
+                ctx.quadraticCurveTo(ox - r * 0.12, -r * (1.25 + k * 0.1), ox + r * 0.12, -r * (1.3 + k * 0.08));
+                ctx.stroke();
+            }
+
+            // แก้มสีชมพู
+            ctx.fillStyle = 'rgba(244,114,182,0.55)';
+            ctx.beginPath(); ctx.ellipse(r * 0.42, r * 0.28, r * 0.2, r * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+
             // ตา
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#78350F';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.22, r * 0.31, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1F2937';
+            ctx.beginPath(); ctx.arc(r * 0.5, -r * 0.2, r * 0.17, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath(); ctx.arc(r * 0.55, -r * 0.27, r * 0.06, 0, Math.PI * 2); ctx.fill();
+
+            // ปาก
+            ctx.fillStyle = '#FB923C';
+            ctx.strokeStyle = '#C2410C';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.arc(this.x + this.radius*0.3, this.y - this.radius*0.3, this.radius*0.25, 0, Math.PI * 2);
-            ctx.fillStyle = 'white';
-            ctx.fill();
+            ctx.moveTo(r * 0.82, -r * 0.1);
+            ctx.quadraticCurveTo(r * 1.35, -r * 0.05, r * 1.6, r * 0.14);
+            ctx.quadraticCurveTo(r * 1.3, r * 0.4, r * 0.82, r * 0.36);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 0.9, r * 0.13); ctx.lineTo(r * 1.45, r * 0.15); ctx.stroke();
+
+            // ปีก (กระพือเมื่อแตะ + สั่นเบาๆ ตอนบิน)
+            const wingAngle = 0.55 - this.flapAnim * 1.5 + Math.sin(t * 0.012) * 0.08;
+            ctx.save();
+            ctx.translate(-r * 0.2, r * 0.1);
+            ctx.rotate(wingAngle);
+            const wing = ctx.createLinearGradient(-r, 0, 0, 0);
+            wing.addColorStop(0, '#F59E0B');
+            wing.addColorStop(1, '#FCD34D');
+            ctx.fillStyle = wing;
+            ctx.strokeStyle = '#B45309';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.arc(this.x + this.radius*0.4, this.y - this.radius*0.3, this.radius*0.1, 0, Math.PI * 2);
-            ctx.fillStyle = 'black';
-            ctx.fill();
+            ctx.moveTo(0, -r * 0.1);
+            ctx.quadraticCurveTo(-r * 0.7, -r * 0.55, -r * 1.2, -r * 0.1);
+            ctx.quadraticCurveTo(-r * 0.8, r * 0.5, 0, r * 0.28);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+
+            ctx.restore();
         },
         update(deltaTime) {
             const gravity = ch * 0.000003; 
             this.velocity += gravity * deltaTime;
+            this.flapAnim = Math.max(0, this.flapAnim - deltaTime / 260);
             this.y += this.velocity * deltaTime;
 
             if (this.y < this.radius) { this.y = this.radius; this.velocity = 0; }
@@ -186,6 +298,7 @@
         flap() {
             const flapStrength = ch * -0.0008; 
             this.velocity = flapStrength;
+            this.flapAnim = 1;
         }
     };
 
@@ -253,15 +366,21 @@
         }, 200);
 
         floatingTexts.push({ x: x, y: y, text: "-0.5 💔", timer: 1000 });
+        spawnSparkles(x, y, ['#FDE68A', '#FBBF24', '#FFFFFF'], 10);
     }
 
     function drawFloatingTexts(deltaTime) {
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
             let ft = floatingTexts[i];
-            ctx.fillStyle = '#EF4444';
+            ctx.globalAlpha = Math.max(0, Math.min(1, ft.timer / 400));
             ctx.font = 'bold 30px Mali';
             ctx.textAlign = 'center';
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color || '#EF4444';
             ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.globalAlpha = 1;
             
             ft.y -= (ch * 0.0001) * deltaTime; 
             ft.timer -= deltaTime;
@@ -271,25 +390,209 @@
 
     function initClouds() {
         clouds = [];
-        for(let i=0; i<4; i++) {
-            clouds.push({ x: Math.random() * cw, y: Math.random() * (ch*0.4), speed: Math.random() * 0.05 + 0.02, size: Math.random() * 20 + 30 });
+        for (let i = 0; i < 6; i++) {
+            clouds.push({
+                x: Math.random() * cw, y: Math.random() * (ch * 0.45),
+                speed: Math.random() * 0.04 + 0.015, size: Math.random() * 22 + 28,
+                alpha: 0.75 + Math.random() * 0.2
+            });
         }
     }
 
     function drawClouds(deltaTime) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         clouds.forEach(c => {
+            const s = c.size;
+            ctx.save();
+            ctx.globalAlpha = c.alpha;
+            // เงาใต้ก้อนเมฆ
+            ctx.fillStyle = 'rgba(160, 205, 240, 0.45)';
+            ctx.beginPath(); ctx.ellipse(c.x + s * 0.9, c.y + s * 0.55, s * 1.6, s * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+            // ตัวก้อนเมฆ
+            ctx.fillStyle = '#FFFFFF';
             ctx.beginPath();
-            ctx.arc(c.x, c.y, c.size, 0, Math.PI * 2);
-            ctx.arc(c.x + c.size*0.8, c.y - c.size*0.3, c.size*0.8, 0, Math.PI * 2);
-            ctx.arc(c.x + c.size*1.5, c.y, c.size*0.9, 0, Math.PI * 2);
+            ctx.arc(c.x, c.y, s * 0.8, 0, Math.PI * 2);
+            ctx.arc(c.x + s * 0.8, c.y - s * 0.35, s * 0.9, 0, Math.PI * 2);
+            ctx.arc(c.x + s * 1.7, c.y - s * 0.05, s * 0.85, 0, Math.PI * 2);
+            ctx.arc(c.x + s * 0.9, c.y + s * 0.15, s * 0.9, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
             c.x -= c.speed * deltaTime;
-            if (c.x < -c.size * 2) {
-                c.x = cw + c.size;
-                c.y = Math.random() * (ch*0.4);
+            if (c.x < -s * 3) {
+                c.x = cw + s;
+                c.y = Math.random() * (ch * 0.45);
             }
         });
+    }
+
+    // --- ฉากหลัง: ท้องฟ้า ดวงอาทิตย์ เนินเขา ---
+    let skyGrad = null;
+    let bgScroll = 0;
+    function makeSky() {
+        skyGrad = ctx.createLinearGradient(0, 0, 0, ch);
+        skyGrad.addColorStop(0, '#4FB0F2');
+        skyGrad.addColorStop(0.55, '#A5DBFB');
+        skyGrad.addColorStop(1, '#FFF1CF');
+    }
+
+    function drawHills(offset, baseY, amp, wave, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, ch);
+        for (let x = 0; x <= cw + 8; x += 8) {
+            const y = baseY + Math.sin((x + offset) / wave) * amp + Math.sin((x + offset) / (wave * 0.43)) * amp * 0.4;
+            ctx.lineTo(x, y);
+        }
+        ctx.lineTo(cw, ch);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function drawBackground(deltaTime) {
+        ctx.fillStyle = skyGrad || '#87CEEB';
+        ctx.fillRect(0, 0, cw, ch);
+
+        // ดวงอาทิตย์เรืองแสง
+        const sx = cw * 0.82, sy = ch * 0.17, sr = Math.min(cw, ch) * 0.07;
+        const glow = ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr * 3.4);
+        glow.addColorStop(0, 'rgba(255, 244, 180, 0.95)');
+        glow.addColorStop(0.3, 'rgba(255, 236, 150, 0.45)');
+        glow.addColorStop(1, 'rgba(255, 236, 150, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(sx, sy, sr * 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFF6B8';
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+
+        drawClouds(deltaTime);
+
+        // เนินเขา 3 ชั้น เลื่อนช้าๆ ให้ดูมีมิติ
+        bgScroll += deltaTime * 0.02;
+        drawHills(bgScroll * 0.35, ch * 0.80, ch * 0.035, 150, '#C6EBCB');
+        drawHills(bgScroll * 0.65, ch * 0.88, ch * 0.03, 100, '#8ED79F');
+        drawHills(bgScroll, ch * 0.955, ch * 0.012, 60, '#5FBF6E');
+    }
+
+    // --- เอฟเฟกต์ประกาย ---
+    let particles = [];
+    function spawnSparkles(x, y, colors, n) {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 0.05 + Math.random() * 0.22;
+            const life = 500 + Math.random() * 500;
+            particles.push({
+                x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.06,
+                life: life, max: life, size: 3 + Math.random() * 4, color: colors[i % colors.length]
+            });
+        }
+    }
+    function drawParticles(deltaTime) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * deltaTime;
+            p.y += p.vy * deltaTime;
+            p.vy += 0.0004 * deltaTime;
+            p.life -= deltaTime;
+            if (p.life <= 0) { particles.splice(i, 1); continue; }
+            ctx.globalAlpha = Math.max(0, p.life / p.max);
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    // --- วาดท่อและป้ายคำตอบ ---
+    function roundRectPath(x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function pipeGradient(x0, x1) {
+        const g = ctx.createLinearGradient(x0, 0, x1, 0);
+        g.addColorStop(0, '#15803D');
+        g.addColorStop(0.22, '#4ADE80');
+        g.addColorStop(0.5, '#22C55E');
+        g.addColorStop(1, '#166534');
+        return g;
+    }
+
+    function drawPipeCap(x, y, w, capH, ext) {
+        roundRectPath(x - ext, y, w + ext * 2, capH, 8);
+        ctx.fillStyle = pipeGradient(x - ext, x + w + ext);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#14532D';
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        roundRectPath(x - ext + 6, y + 4, w * 0.16, capH - 8, 4);
+        ctx.fill();
+    }
+
+    function drawPipeSegment(x, y, w, h, capTop, capBottom) {
+        if (h <= 0) return;
+        const capH = Math.min(28, h / 2), ext = 5;
+        ctx.fillStyle = pipeGradient(x, x + w);
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(x + w * 0.16, y, w * 0.1, h);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#14532D';
+        ctx.beginPath();
+        ctx.moveTo(x, y); ctx.lineTo(x, y + h);
+        ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h);
+        ctx.stroke();
+        if (capTop) drawPipeCap(x, y, w, capH, ext);
+        if (capBottom) drawPipeCap(x, y + h - capH, w, capH, ext);
+    }
+
+    function drawAnswerBadge(p, text, gapY) {
+        // ช่องว่างเรืองแสงอ่อนๆ ให้รู้ว่าบินเข้าได้
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        roundRectPath(p.x, gapY, p.w, p.gapSize, 12);
+        ctx.fill();
+
+        const fs = Math.min(40, Math.max(24, cw * 0.05));
+        ctx.font = `bold ${fs}px Mali`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const label = String(text);
+        const bw = Math.max(p.w * 0.95, ctx.measureText(label).width + 28);
+        const bh = fs + 18;
+        const cx = p.x + p.w / 2, cy = gapY + p.gapSize / 2;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 4;
+        const bg = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+        bg.addColorStop(0, '#FFFFFF');
+        bg.addColorStop(1, '#DBEAFE');
+        ctx.fillStyle = bg;
+        roundRectPath(cx - bw / 2, cy - bh / 2, bw, bh, bh / 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#2563EB';
+        roundRectPath(cx - bw / 2, cy - bh / 2, bw, bh, bh / 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1E3A8A';
+        ctx.fillText(label, cx, cy + 2);
+    }
+
+    function drawPipe(p) {
+        const topEnd = p.topGapY + p.gapSize;
+        const botEnd = p.bottomGapY + p.gapSize;
+        drawPipeSegment(p.x, 0, p.w, p.topGapY, false, true);
+        drawPipeSegment(p.x, topEnd, p.w, p.bottomGapY - topEnd, true, true);
+        drawPipeSegment(p.x, botEnd, p.w, ch - botEnd, true, false);
+        drawAnswerBadge(p, p.topText, p.topGapY);
+        drawAnswerBadge(p, p.bottomText, p.bottomGapY);
     }
 
     // --- ควบคุม ---
@@ -305,7 +608,7 @@
 
     // --- เริ่มและจบเกม ---
     function initGame() {
-        score = 0; hearts = 3.0; maxHearts = 3; pipeSpeedMul = 1; pipes = []; floatingTexts = [];
+        score = 0; hearts = 3.0; maxHearts = 3; pipeSpeedMul = 1; pipes = []; floatingTexts = []; particles = []; bird.flapAnim = 0;
         applyItems(gameId, {
             HP_50: () => { hearts += 1; maxHearts += 1; },   // เพิ่มหัวใจ 1 ดวง
             TIME_20: () => { pipeSpeedMul *= 0.8; }          // ท่อช้าลง 20% มีเวลาคิดมากขึ้น
@@ -399,11 +702,11 @@
         lastTime = timestamp;
         if (deltaTime > 100) deltaTime = 16; 
 
-        ctx.clearRect(0, 0, cw, ch);
-        drawClouds(deltaTime);
+        drawBackground(deltaTime);
 
         bird.update(deltaTime);
         bird.draw();
+        drawParticles(deltaTime);
 
         spawnTimer += deltaTime * pipeSpeedMul;
         if (spawnTimer >= SPAWN_INTERVAL) {
@@ -420,31 +723,7 @@
             let p = pipes[i];
             p.x -= pipeSpeed * deltaTime;
 
-            ctx.fillStyle = '#22C55E';
-            ctx.strokeStyle = '#166534';
-            ctx.lineWidth = 4;
-
-            ctx.fillRect(p.x, 0, p.w, p.topGapY);
-            ctx.strokeRect(p.x, -5, p.w, p.topGapY + 5);
-            
-            const middleStartY = p.topGapY + p.gapSize;
-            const middleHeight = p.bottomGapY - middleStartY;
-            ctx.fillRect(p.x, middleStartY, p.w, middleHeight);
-            ctx.strokeRect(p.x, middleStartY, p.w, middleHeight);
-            
-            const bottomStartY = p.bottomGapY + p.gapSize;
-            const bottomHeight = ch - bottomStartY;
-            ctx.fillRect(p.x, bottomStartY, p.w, bottomHeight);
-            ctx.strokeRect(p.x, bottomStartY, p.w, bottomHeight + 5);
-
-            ctx.fillStyle = '#FFFFFF';
-            const fontSize = Math.min(40, Math.max(24, cw * 0.05));
-            ctx.font = `bold ${fontSize}px Mali`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            
-            ctx.fillText(p.topText, p.x + p.w/2, p.topGapY + p.gapSize/2);
-            ctx.fillText(p.bottomText, p.x + p.w/2, p.bottomGapY + p.gapSize/2);
+            drawPipe(p);
 
             // เช็คการชน
             if (!p.hit && !p.scored) {
@@ -458,6 +737,8 @@
                             if ((inTopGap && p.correctIsTop) || (inBottomGap && !p.correctIsTop)) {
                                 score += 100;
                                 p.scored = true;
+                                floatingTexts.push({ x: bird.x, y: bird.y - 30, text: "+100 ⭐", color: '#16A34A', timer: 1000 });
+                                spawnSparkles(bird.x, bird.y, ['#FDE047', '#4ADE80', '#60A5FA'], 16);
                                 pipePassedThisFrame = true;
                                 updateUI();
                             } else {
@@ -496,7 +777,13 @@
     document.getElementById('restart-btn').addEventListener('click', initGame);
 
     initClouds();
-    drawClouds(16);
+    makeSky();
+    drawBackground(0);
+    // วาดฉากใหม่เมื่อหมุนจอ/ย่อขยาย (ตอนเกมไม่ได้รันอยู่)
+    window.addEventListener('resize', () => {
+        makeSky();
+        if (gameState !== 'playing') drawBackground(0);
+    });
 </script>
 </body>
 </html>
