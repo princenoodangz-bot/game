@@ -52,7 +52,7 @@
     <!-- UI Overlay (Scores, Lives, Target) -->
     <div class="ui-layer flex flex-col justify-between pb-4">
         <!-- Top HUD -->
-        <div class="flex justify-between items-start p-4">
+        <div id="topHud" class="flex justify-between items-start p-4">
             <div class="flex flex-col gap-2">
                 <div class="bg-white/80 backdrop-blur-sm rounded-2xl p-2 px-4 shadow-sm border-2 border-pink-200">
                     <p class="text-pink-600 font-bold text-lg md:text-xl">คะแนน: <span id="scoreDisplay" class="text-2xl">0</span></p>
@@ -72,11 +72,9 @@
             </div>
         </div>
 
-        <!-- Touch Controls (Mobile mainly, but clickable on desktop) -->
-        <div class="pointer-events-auto flex justify-center gap-4 md:gap-8 px-4 mt-auto mb-20 md:mb-10">
-            <button id="btnLeft" class="bg-indigo-400 hover:bg-indigo-500 text-white rounded-full w-16 h-16 md:w-20 md:h-20 flex items-center justify-center text-3xl shadow-lg border-b-4 border-indigo-600 active:translate-y-1 active:border-b-0 transition-all">◀</button>
-            <button id="btnShoot" class="bg-pink-400 hover:bg-pink-500 text-white rounded-full w-20 h-20 md:w-24 md:h-24 flex items-center justify-center text-4xl shadow-lg border-b-4 border-pink-600 active:translate-y-1 active:border-b-0 transition-all">🔼</button>
-            <button id="btnRight" class="bg-indigo-400 hover:bg-indigo-500 text-white rounded-full w-16 h-16 md:w-20 md:h-20 flex items-center justify-center text-3xl shadow-lg border-b-4 border-indigo-600 active:translate-y-1 active:border-b-0 transition-all">▶</button>
+        <!-- คำใบ้วิธีเล่น (ใช้ลากนิ้วบนจอแทนปุ่ม) -->
+        <div class="flex justify-center px-4 mt-auto">
+            <p class="text-xs md:text-sm text-emerald-900/70 font-bold bg-white/60 rounded-full px-4 py-1 shadow-sm">👆 ลากนิ้วซ้าย-ขวาเพื่อเล็ง แล้วปล่อยนิ้วเพื่อยิง</p>
         </div>
     </div>
 
@@ -86,8 +84,8 @@
             <h1 class="text-3xl font-bold text-pink-500 mb-4">ลูกโป่งรวมร้อย!</h1>
             <div class="bg-blue-50 rounded-xl p-4 text-left text-gray-700 space-y-3 mb-6 border-2 border-blue-100">
                 <p class="font-bold text-lg text-blue-600">🎯 เป้าหมาย: ยิงลูกโป่งให้ตัวเลขรวมกันได้ "100" พอดี</p>
-                <p>◀ ▶ กดปุ่มซ้าย/ขวา เพื่อเลื่อนฐานยิง</p>
-                <p>🔼 กดปุ่มขึ้น เพื่อยิงลูกโป่ง</p>
+                <p>👆 ลากนิ้วซ้าย-ขวา เพื่อเลื่อนฐานยิงไปใต้แถวที่ต้องการ</p>
+                <p>✋ ปล่อยนิ้วเพื่อยิงลูกโป่งขึ้นไป (แตะที่แถวไหนก็ยิงแถวนั้น)</p>
                 <p>➕ ถ้ารวมกันได้ 100 ลูกโป่งจะแตก ได้คะแนน!</p>
                 <p>❌ ถ้ารวมไม่ได้ 100 แถวจะยาวขึ้น ระวังอย่าให้ชนฐาน!</p>
                 <p class="text-sm text-pink-600 mt-2">💡 ทิป: คิดเลข 2 หลักในใจเร็วๆ (เช่น มี 45 ต้องหา 55)</p>
@@ -118,7 +116,7 @@
     </div>
 
     <!-- Help Button (Top Left) -->
-    <div class="absolute top-4 left-4 z-40 pointer-events-auto hidden" id="helpBtnContainer">
+    <div class="absolute bottom-4 left-4 z-40 pointer-events-auto hidden" id="helpBtnContainer">
         <button id="btnHelp" class="bg-white/80 hover:bg-white text-blue-500 w-10 h-10 rounded-full font-bold shadow-md border-2 border-blue-200">?</button>
     </div>
 
@@ -181,12 +179,33 @@
         let decorations = [];
 
         // --- STREAMING_CHUNK:Drawing Helper Functions... ---
+        // ตำแหน่งแถวลูกโป่ง: เริ่มใต้แผงคะแนนด้านบน และเว้นที่ให้ฐานยิงด้านล่าง
+        let gridTop = 120;
+        let rowPitch = 80;
+        function baseY() { return canvas.height - 95; }
+
+        function computeLayout() {
+            const hud = document.getElementById('topHud');
+            const hudBottom = hud ? hud.getBoundingClientRect().bottom : 90;
+            let r = Math.min(columnWidth * 0.4, 40);
+            for (let k = 0; k < 30; k++) {
+                gridTop = hudBottom + r + 10;
+                // แถวสุดท้าย (MAX_ROWS) ต้องไม่ลงมาชนลูกโป่งที่ฐานยิงถือไว้
+                const bottomLimit = baseY() - 3 * r - 20;
+                rowPitch = Math.min(r * 2.2, (bottomLimit - gridTop) / (MAX_ROWS - 1));
+                if (rowPitch >= r * 2.05 || r <= 14) break;
+                r *= 0.94;
+            }
+            balloonRadius = r;
+            rowPitch = Math.max(rowPitch, balloonRadius * 1.9);
+        }
+
         // Resize Handler
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
             columnWidth = canvas.width / NUM_COLUMNS;
-            balloonRadius = Math.min(columnWidth * 0.4, 40); // Max size 40px
+            computeLayout();
             
             // Re-adjust columns visual positions if they exist
             for(let i=0; i<NUM_COLUMNS; i++) {
@@ -198,13 +217,14 @@
                 }
             }
             if(base) {
-                base.y = canvas.height - 120; // Above controls
+                base.y = baseY();
                 base.updateTargetX();
             }
             
             generateDecorations();
         }
         window.addEventListener('resize', resize);
+        window.addEventListener('load', resize);
         resize();
 
         // Utilities
@@ -221,14 +241,14 @@
                 this.color = randomColor();
                 this.x = colIndex * columnWidth + columnWidth / 2;
                 this.y = rowIndex >= 0 ? -100 : canvas.height; // animate from top if grid, from bottom if base
-                this.targetY = rowIndex >= 0 ? 50 + rowIndex * (balloonRadius * 2 + 10) : 0;
+                this.targetY = rowIndex >= 0 ? gridTop + rowIndex * rowPitch : 0;
                 this.isPopped = false;
             }
 
             update(dt) {
                 // Smooth fall to position
                 if (this.rowIndex >= 0) {
-                    this.targetY = 50 + this.rowIndex * (balloonRadius * 2.2);
+                    this.targetY = gridTop + this.rowIndex * rowPitch;
                     this.y += (this.targetY - this.y) * 10 * dt;
                 }
             }
@@ -284,7 +304,7 @@
                 this.colIndex = Math.floor(NUM_COLUMNS / 2);
                 this.x = this.colIndex * columnWidth + columnWidth / 2;
                 this.targetX = this.x;
-                this.y = canvas.height - 120;
+                this.y = baseY();
                 this.heldBalloon = null;
                 this.nextBalloon = null;
                 this.reload();
@@ -528,6 +548,8 @@
             base = new BaseShooter();
             projectile = null;
             updateUI();
+            computeLayout(); // วัดแผง HUD ใหม่หลังใส่หัวใจแล้ว (หัวใจทำให้แผงกว้างขึ้นและอาจขึ้นบรรทัดใหม่)
+            base.y = baseY();
         }
 
         function updateUI() {
@@ -561,7 +583,7 @@
             // Calculate target collision Y
             // If column is empty, target is top. Else target is below bottom balloon.
             let bottomRow = col.length > 0 ? col.length - 1 : -1;
-            let targetY = 50 + (bottomRow + 1) * (balloonRadius * 2.2);
+            let targetY = gridTop + (bottomRow + 1) * rowPitch;
 
             // Move projectile up
             let speed = level === 1 ? 500 : 700;
@@ -678,6 +700,13 @@
                     }
                 }
 
+                // แถบไฮไลต์แถวที่ฐานยิงกำลังเล็ง
+                if (state === 'PLAYING' && base) {
+                    ctx.fillStyle = aiming ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.28)';
+                    const gx = base.colIndex * columnWidth + 3;
+                    ctx.fillRect(gx, gridTop - balloonRadius - 4, columnWidth - 6, base.y - gridTop + balloonRadius);
+                }
+
                 // Update and Draw Columns
                 for (let i = 0; i < NUM_COLUMNS; i++) {
                     columns[i].forEach(b => {
@@ -713,9 +742,35 @@
         function handleRight() { if(state==='PLAYING') base.moveRight(); }
         function handleShoot() { if(state==='PLAYING') base.shoot(); }
 
-        document.getElementById('btnLeft').addEventListener('pointerdown', (e) => { e.preventDefault(); handleLeft(); });
-        document.getElementById('btnRight').addEventListener('pointerdown', (e) => { e.preventDefault(); handleRight(); });
-        document.getElementById('btnShoot').addEventListener('pointerdown', (e) => { e.preventDefault(); handleShoot(); });
+        // ลากนิ้ว/เมาส์ซ้าย-ขวาเพื่อเลื่อนฐานยิง ปล่อยเพื่อยิง (แตะเฉยๆ = ยิงแถวที่แตะ)
+        let aiming = false;
+        function colFromX(clientX) {
+            return Math.max(0, Math.min(NUM_COLUMNS - 1, Math.floor(clientX / columnWidth)));
+        }
+        function aimAt(clientX) {
+            if (state !== 'PLAYING' || !base) return;
+            base.colIndex = colFromX(clientX);
+            base.updateTargetX();
+        }
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state !== 'PLAYING') return;
+            e.preventDefault();
+            aiming = true;
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            aimAt(e.clientX);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+            if (!aiming) return;
+            e.preventDefault();
+            aimAt(e.clientX);
+        });
+        canvas.addEventListener('pointerup', (e) => {
+            if (!aiming) return;
+            aiming = false;
+            aimAt(e.clientX);
+            handleShoot();
+        });
+        canvas.addEventListener('pointercancel', () => { aiming = false; });
         
         // Keyboard fallback
         window.addEventListener('keydown', (e) => {
@@ -786,20 +841,72 @@
             if(lives === 0 && score === 0) starHTML = '😢';
             starsDisplay.innerHTML = starHTML;
 
+            // ไม่มีรหัสนักเรียน = โหมดทดลองเล่น ไม่บันทึก
+            if (!urlParams.get('student_id')) {
+                saveStatusText.textContent = "โหมดทดลองเล่น: ไม่ได้บันทึกคะแนน";
+                saveStatusText.className = "text-sm font-bold mb-4 h-6 text-gray-600";
+                btnReturn.classList.remove('hidden');
+                return;
+            }
+
             // Save to Supabase
             saveStatusText.textContent = "กำลังบันทึกคะแนน...";
             saveStatusText.className = "text-sm font-bold mb-4 h-6 text-blue-600";
-            
+
             try {
-                const { data, error } = await supabaseClient
+                // 1) บันทึกคะแนน
+                const { error } = await supabaseClient
                     .from('scores')
                     .insert([
                         { student_id: studentId, game_id: gameId, score: score }
                     ]);
-
                 if (error) throw error;
-                
-                saveStatusText.textContent = "บันทึกคะแนนสำเร็จ! ✅";
+
+                // 2) ให้ XP และเหรียญ ตามที่ครูตั้งไว้ในหน้า admin (ตัวคูณ XP / ตัวหารเหรียญ ของเกมนี้)
+                let xpMultiplier = 1, coinDivisor = 10;
+                try {
+                    const { data: g } = await supabaseClient
+                        .from('games')
+                        .select('reward_xp_multiplier, reward_coin_divisor')
+                        .eq('id', gameId)
+                        .single();
+                    if (g) {
+                        if (g.reward_xp_multiplier !== null && g.reward_xp_multiplier !== undefined) xpMultiplier = g.reward_xp_multiplier;
+                        if (g.reward_coin_divisor) coinDivisor = g.reward_coin_divisor;
+                    }
+                } catch (_) { /* ใช้ค่าเริ่มต้น */ }
+
+                const earnedXP = Math.round(score * xpMultiplier);
+                const earnedCoins = Math.floor(score / coinDivisor);
+
+                const { data: st, error: stErr } = await supabaseClient
+                    .from('students')
+                    .select('coins, xp, xp_math')
+                    .eq('id', studentId)
+                    .single();
+                if (stErr || !st) throw (stErr || new Error('ไม่พบนักเรียน'));
+
+                const updated = {
+                    coins: (st.coins || 0) + earnedCoins,
+                    xp: (st.xp || 0) + earnedXP,
+                    xp_math: (st.xp_math || 0) + earnedXP
+                };
+                const { error: upErr } = await supabaseClient
+                    .from('students')
+                    .update(updated)
+                    .eq('id', studentId);
+                if (upErr) throw upErr;
+
+                // อัปเดตข้อมูลในเครื่อง ให้หน้าศูนย์รวมเกมเห็นตัวเลขใหม่ทันที
+                try {
+                    const local = JSON.parse(localStorage.getItem('schoolquest_student'));
+                    if (local && local.id === studentId) {
+                        Object.assign(local, updated);
+                        localStorage.setItem('schoolquest_student', JSON.stringify(local));
+                    }
+                } catch (_) {}
+
+                saveStatusText.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} XP | 🪙 ${earnedCoins} เหรียญ`;
                 saveStatusText.className = "text-sm font-bold mb-4 h-6 text-green-600";
                 btnReturn.classList.remove('hidden'); // Show return button!
 
@@ -807,6 +914,7 @@
                 console.error("Error saving score:", error);
                 saveStatusText.textContent = "เกิดข้อผิดพลาดในการบันทึกคะแนน ❌";
                 saveStatusText.className = "text-sm font-bold mb-4 h-6 text-red-600";
+                btnReturn.classList.remove('hidden');
             }
         }
 
