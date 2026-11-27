@@ -694,7 +694,7 @@
             if (playState === STATE.PLAYING && bounceCooldown <= 0) {
                 for (let hole of currentHoles) {
                     let dx = nextX - hole.x, dz = nextZ - hole.z, dist = Math.hypot(dx, dz);
-                    if (dist < 2.1) {
+                    if (dist > 0.0001 && dist < 2.1) {
                         let pull = 0.022 * (1 - dist / 2.1);
                         physics.velX -= (dx / dist) * pull; physics.velZ -= (dz / dist) * pull;
                     }

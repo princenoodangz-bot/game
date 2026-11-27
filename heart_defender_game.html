@@ -542,7 +542,7 @@
         }
 
         function nextStage(stageNum) {
-            switchScreen(`stage${stageNum}`);
+            switchScreen(stageNum === 'victory' ? 'victory' : `stage${stageNum}`);
             switch(stageNum) {
                 case 1: setupStage1(); break;
                 case 2: setupStage2(); break;
