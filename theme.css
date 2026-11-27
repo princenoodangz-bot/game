@@ -1,0 +1,51 @@
+/* SchoolQuest shared theme — modern "night sky" look (loaded after Tailwind) */
+:root{--sq-a:#7c5cff;--sq-b:#22d3ee;--sq-bg1:#0f0c29;--sq-bg2:#1e1b5e;--sq-bg3:#3a2d9c}
+html{background:var(--sq-bg1)}
+body{font-family:'Kanit','Prompt',sans-serif !important;background:var(--sq-bg1) !important;color:#e8e9ff}
+.sq-app{
+  background:
+    radial-gradient(520px 320px at 85% -40px,rgba(124,92,255,.55),transparent 70%),
+    radial-gradient(420px 300px at -10% 18%,rgba(34,211,238,.28),transparent 70%),
+    radial-gradient(500px 360px at 60% 100%,rgba(236,72,153,.22),transparent 70%),
+    linear-gradient(180deg,var(--sq-bg2),var(--sq-bg1) 80%) !important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 80px rgba(0,0,0,.5) !important;
+}
+/* soft drifting stars */
+.sq-app::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 120px,#cbd5ff,transparent),radial-gradient(1.5px 1.5px at 160px 60px,#fff,transparent),radial-gradient(1px 1px at 240px 180px,#a5f3fc,transparent),radial-gradient(1.5px 1.5px at 320px 90px,#fff,transparent);
+  background-size:360px 220px}
+
+/* glass surfaces */
+.sq-app .bg-white\/20,.sq-app .bg-white\/10,.sq-app .bg-white\/25,.sq-app .bg-white\/30{background:rgba(255,255,255,.08) !important;border-color:rgba(255,255,255,.16) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sq-glass,.sq-app .shadow-bouncy-card{background:rgba(255,255,255,.07) !important;border:1px solid rgba(255,255,255,.16) !important;box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12) !important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#f1f2ff}
+.sq-app .shadow-bouncy-card h3,.sq-app .shadow-bouncy-card label,.sq-app .shadow-bouncy-card .text-slate-800,.sq-app .shadow-bouncy-card .text-slate-600{color:#f1f2ff !important}
+.sq-app .shadow-bouncy-card .bg-yellow-100\/70,.sq-app .shadow-bouncy-card .bg-sky-100\/60{background:rgba(124,92,255,.25) !important;filter:blur(18px)}
+.sq-app input{background:rgba(255,255,255,.08) !important;border:1.5px solid rgba(255,255,255,.2) !important;color:#fff !important}
+.sq-app input::placeholder{color:rgba(255,255,255,.45) !important}
+.sq-app input:focus{border-color:var(--sq-b) !important;box-shadow:0 0 0 4px rgba(34,211,238,.18) !important}
+
+/* buttons */
+.sq-app button[type=submit],.sq-app #btn-submit-login{background:linear-gradient(135deg,var(--sq-a),#4f8cff 55%,var(--sq-b)) !important;box-shadow:0 10px 30px rgba(99,102,241,.55) !important;border:0 !important;letter-spacing:.2px}
+.sq-app button,.sq-app a{transition:transform .15s ease,filter .15s ease}
+.sq-app button:active{transform:scale(.96)}
+
+/* cards & banners in dashboard */
+.sq-app .rounded-3xl,.sq-app .rounded-2xl{border-radius:22px}
+.sq-app [class*="from-orange"],.sq-app [class*="from-amber"]{box-shadow:0 14px 34px rgba(251,146,60,.35)}
+.sq-app [class*="from-emerald"],.sq-app [class*="from-teal"]{box-shadow:0 14px 34px rgba(16,185,129,.28)}
+
+/* stat pills in dashboard header */
+.sq-app .rounded-full.bg-white\/15,.sq-app .rounded-full.bg-white\/20{background:rgba(255,255,255,.1) !important;border:1px solid rgba(255,255,255,.18) !important}
+
+/* bottom nav */
+.sq-nav{background:rgba(18,16,56,.82) !important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid rgba(255,255,255,.12) !important;box-shadow:0 -10px 40px rgba(0,0,0,.45) !important}
+.sq-nav .text-slate-300,.sq-nav .text-slate-400,.sq-nav .text-slate-500{color:rgba(255,255,255,.42) !important}
+.sq-nav .bg-slate-300,.sq-nav .bg-slate-200{background:rgba(255,255,255,.14) !important}
+.sq-nav .text-blue-600,.sq-nav .text-blue-500,.sq-nav .text-indigo-600{color:#9fd8ff !important}
+.sq-nav .bg-white{background:linear-gradient(135deg,var(--sq-a),var(--sq-b)) !important;border-color:rgba(255,255,255,.2) !important;box-shadow:0 8px 24px rgba(99,102,241,.6) !important}
+.sq-nav .bg-blue-100{background:transparent !important}
+.sq-nav .text-blue-600 svg,.sq-nav svg.text-blue-600{color:#fff !important}
+.sq-nav .bg-blue-600{background:#9fd8ff !important}
+
+/* loading overlay */
+#loading-overlay{background:linear-gradient(160deg,var(--sq-bg2),var(--sq-bg1)) !important}

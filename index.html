@@ -6,7 +6,7 @@
     <title>SchoolQuest - เข้าสู่ระบบ</title>
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1976D2">
+    <meta name="theme-color" content="#0f0c29">
 
     <!-- Tailwind CSS v3 with Plugins -->
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -40,6 +40,7 @@
         };
     </script>
 
+    <link rel="stylesheet" href="theme.css">
     <style data-purpose="custom-animations">
         @keyframes gentleFloat {
           0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -66,9 +67,9 @@
         }
     </script>
 </head>
-<body class="bg-gradient-to-b from-[#1976D2] via-[#2196F3] to-[#42A5F5] min-h-screen text-slate-800 antialiased font-sans select-none pb-28">
+<body class="min-h-screen text-slate-800 antialiased font-sans select-none pb-28">
 
-<div class="max-w-[430px] mx-auto min-h-screen relative overflow-x-hidden flex flex-col bg-transparent">
+<div class="sq-app max-w-[430px] mx-auto min-h-screen relative overflow-x-hidden flex flex-col bg-transparent">
 
 
     <!-- Decorative Background Floating Elements -->
@@ -159,7 +160,7 @@
 
     <!-- Bottom Fixed Navigation Bar (แบบหน้าล็อกอิน) -->
     <!-- Bottom Fixed Navigation Bar (แบบหน้าล็อกอิน) -->
-    <nav class="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white/95 backdrop-blur-lg border-t border-slate-200 px-3 pt-2 pb-5 z-50 rounded-t-3xl shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
+    <nav class="sq-nav fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white/95 backdrop-blur-lg border-t border-slate-200 px-3 pt-2 pb-5 z-50 rounded-t-3xl shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
       <div class="flex items-center justify-around">
         <!-- ย้ายปุ่ม "ล็อคอยู่" มาไว้ซ้ายสุด -->
         <div class="flex flex-col items-center opacity-50"><div class="w-10 h-8 bg-slate-300 rounded-full flex items-center justify-center"><span class="text-lg">🔒</span></div><span class="text-[10px] font-bold text-slate-400 mt-0.5">ล็อคอยู่</span></div>
