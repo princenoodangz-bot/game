@@ -1006,10 +1006,12 @@
 
             try {
                 // บันทึกคะแนนลง Supabase
+                const realGameId = await resolveGameId(db, gameState.gameId);
+                if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
                 const { data, error } = await db.from('scores').insert([
                     { 
                         student_id: gameState.studentId, 
-                        game_id: gameState.gameId, 
+                        game_id: realGameId, 
                         score: gameState.score 
                     }
                 ]);

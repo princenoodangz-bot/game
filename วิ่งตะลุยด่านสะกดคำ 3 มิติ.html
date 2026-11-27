@@ -304,11 +304,13 @@
 
             try {
                 // 1. บันทึกลงตาราง scores
+                const realGameId = await resolveGameId(supabaseClient, playerStats.gameId);
+                if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
                 const { error: scoreError } = await supabaseClient
                     .from('scores')
                     .insert([{ 
                         student_id: playerStats.id, 
-                        game_id: playerStats.gameId, 
+                        game_id: realGameId, 
                         score: score 
                     }]);
                 

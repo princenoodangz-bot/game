@@ -18,3 +18,30 @@ function applyItems(gameId, effects) {
         }
     });
 }
+
+
+// ---------------------------------------------------------------
+// resolveGameId: หา id (uuid) ของเกมนี้ในตาราง games
+// หน้าศูนย์รวมเกมส่งมาแค่ ?student_id=... ไม่ได้ส่ง game_id มาด้วย
+// เกมจึงต้องหา id เองจากชื่อไฟล์ ไม่งั้นบันทึกคะแนนลงตาราง scores ไม่ได้
+// (คอลัมน์ game_id เป็น uuid และอ้างอิงตาราง games)
+// ---------------------------------------------------------------
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolveGameId(client, urlGameId) {
+    if (urlGameId && UUID_PATTERN.test(urlGameId)) return urlGameId;
+    try {
+        const file = decodeURIComponent(location.pathname.split('/').pop() || '');
+        const name = file.replace(/\.html$/i, '');
+        const { data, error } = await client
+            .from('games')
+            .select('id')
+            .in('game_url', [file, name, file + '.html'])
+            .limit(1);
+        if (error) throw error;
+        if (data && data.length) return data[0].id;
+    } catch (e) {
+        console.error('หา id ของเกมไม่สำเร็จ:', e);
+    }
+    return null;
+}

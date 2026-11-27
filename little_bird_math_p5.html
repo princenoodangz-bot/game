@@ -660,8 +660,10 @@
             statusUI.innerHTML = '⏳ กำลังบันทึกคะแนน...';
             statusUI.className = 'text-sm font-semibold text-blue-600 mb-6 bg-blue-50 py-3 rounded-xl border border-blue-200';
 
+            const realGameId = await resolveGameId(supabaseClient, gameId);
+            if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
             const { error } = await supabaseClient.from('scores').insert([{ 
-                student_id: studentId, game_id: gameId, score: score 
+                student_id: studentId, game_id: realGameId, score: score 
             }]);
 
             if (error) throw error;

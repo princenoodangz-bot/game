@@ -854,11 +854,13 @@
             saveStatusText.className = "text-sm font-bold mb-4 h-6 text-blue-600";
 
             try {
-                // 1) บันทึกคะแนน
+                // 1) บันทึกคะแนน (หน้าหลักไม่ได้ส่ง game_id มา จึงหา id ของเกมนี้จากตาราง games เอง)
+                const realGameId = await resolveGameId(supabaseClient, gameId);
+                if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
                 const { error } = await supabaseClient
                     .from('scores')
                     .insert([
-                        { student_id: studentId, game_id: gameId, score: score }
+                        { student_id: studentId, game_id: realGameId, score: score }
                     ]);
                 if (error) throw error;
 
@@ -868,7 +870,7 @@
                     const { data: g } = await supabaseClient
                         .from('games')
                         .select('reward_xp_multiplier, reward_coin_divisor')
-                        .eq('id', gameId)
+                        .eq('id', realGameId)
                         .single();
                     if (g) {
                         if (g.reward_xp_multiplier !== null && g.reward_xp_multiplier !== undefined) xpMultiplier = g.reward_xp_multiplier;
@@ -912,8 +914,8 @@
 
             } catch (error) {
                 console.error("Error saving score:", error);
-                saveStatusText.textContent = "เกิดข้อผิดพลาดในการบันทึกคะแนน ❌";
-                saveStatusText.className = "text-sm font-bold mb-4 h-6 text-red-600";
+                saveStatusText.textContent = "เกิดข้อผิดพลาดในการบันทึกคะแนน ❌ " + (error && error.message ? error.message : '');
+                saveStatusText.className = "text-xs font-bold mb-4 min-h-6 text-red-600";
                 btnReturn.classList.remove('hidden');
             }
         }
