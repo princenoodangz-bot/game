@@ -501,7 +501,8 @@
 
     // --- วาดท่อและป้ายคำตอบ ---
     function roundRectPath(x, y, w, h, r) {
-        r = Math.min(r, w / 2, h / 2);
+        w = Math.max(0, w); h = Math.max(0, h);
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
         ctx.beginPath();
         ctx.moveTo(x + r, y);
         ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -696,6 +697,15 @@
 
     // --- Main Loop ---
     function gameLoop(timestamp) {
+        try {
+            gameFrame(timestamp);
+        } catch (err) {
+            console.error('เฟรมนี้มีข้อผิดพลาด (ข้ามไปเล่นต่อ):', err);
+        }
+        if (gameState === 'playing') requestAnimationFrame(gameLoop);
+    }
+
+    function gameFrame(timestamp) {
         if (gameState !== 'playing') return;
 
         let deltaTime = timestamp - lastTime;
@@ -769,8 +779,6 @@
         }
 
         drawFloatingTexts(deltaTime);
-
-        if (gameState === 'playing') requestAnimationFrame(gameLoop);
     }
 
     document.getElementById('start-btn').addEventListener('click', initGame);
