@@ -16,6 +16,7 @@
 
     <!-- Supabase JS v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="items.js"></script>
 
     <style>
         body, html {
@@ -512,6 +513,18 @@
     let playState = STATE.IDLE;
     let currentHoles = [], currentQuestionIdx = 0, score = 0, bounceCooldown = 0, resolveAnimFrame = 0;
     
+    // ระบบไอเทม: HP_50 = ลูกแก้วคุมง่ายขึ้น (ความเร็วสูงสุด -20%), TIME_20 = หักเวลาที่นับให้ 20 วินาที
+    const BASE_MAX_SPEED = physics.maxSpeed;
+    let timeBonus = 0;
+    function applyMazeItems() {
+        physics.maxSpeed = BASE_MAX_SPEED; timeBonus = 0;
+        applyItems(gameId, {
+            HP_50: () => { physics.maxSpeed *= 0.8; },
+            TIME_20: () => { timeBonus += 20; }
+        });
+    }
+    function shownTime() { return Math.max(0, timeSeconds - timeBonus); }
+
     // Timer System
     let timeSeconds = 0; let timerInterval = null;
     function startTimer() {
@@ -519,8 +532,8 @@
         timerInterval = setInterval(() => {
             if(playState === STATE.PLAYING || playState === STATE.BOUNCING_WRONG) {
                 timeSeconds++;
-                const m = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
-                const s = String(timeSeconds % 60).padStart(2, '0');
+                const m = String(Math.floor(shownTime() / 60)).padStart(2, '0');
+                const s = String(shownTime() % 60).padStart(2, '0');
                 document.getElementById('hudTime').innerText = `${m}:${s}`;
             }
         }, 1000);
@@ -731,7 +744,7 @@
         document.getElementById('modalHowToPlay').classList.remove('active');
         sfx.init(); requestDeviceOrientation(); resetTiltCalibration(); 
         currentQuestionIdx = 0; score = 0; document.getElementById('hudScore').innerText = score;
-        resetTimer(); startTimer(); loadLevel(currentQuestionIdx);
+        applyMazeItems(); resetTimer(); startTimer(); loadLevel(currentQuestionIdx);
     });
 
     document.getElementById('btnHelp').addEventListener('click', () => {
@@ -741,7 +754,7 @@
     document.getElementById('btnRestart').addEventListener('click', () => {
         document.getElementById('modalGameSummary').classList.remove('active');
         resetTiltCalibration(); currentQuestionIdx = 0; score = 0; document.getElementById('hudScore').innerText = score;
-        resetTimer(); startTimer(); loadLevel(currentQuestionIdx);
+        applyMazeItems(); resetTimer(); startTimer(); loadLevel(currentQuestionIdx);
     });
 
     // ระบบเซฟคะแนนแบบใหม่ (แยกตาราง 2 ส่วน และป้องกันพังเมื่อตารางใดตารางนึงไม่อัปเดต)
@@ -753,8 +766,8 @@
         modal.classList.add('active');
         document.getElementById('finalScore').innerHTML = `${finalScore} <span class="text-xl text-slate-500 font-medium">/ 6</span>`;
         
-        const m = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
-        const s = String(timeSeconds % 60).padStart(2, '0');
+        const m = String(Math.floor(shownTime() / 60)).padStart(2, '0');
+        const s = String(shownTime() % 60).padStart(2, '0');
         document.getElementById('summaryTime').innerText = `ใช้เวลาไป ${m}:${s} นาที`;
         
         let stars = finalScore >= 5 ? 3 : (finalScore >= 3 ? 2 : 1);

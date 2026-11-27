@@ -10,6 +10,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <!-- Supabase JS v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="items.js"></script>
     
     <style>
         body { 
@@ -171,6 +172,7 @@
         // ตัวแปรผู้เล่น
         let playerStats = { id: null, gameId: null, xp: 0, coins: 0, xp_math: 0, level: 1, inventory: [] };
         let gameBuffs = { bonusScore: 0, skips: 0 };
+        let itemBuffText = ''; // ข้อความบัฟจากไอเทมที่สวมใส่
         let isPlayerDataLoaded = false;
 
         // ตัวแปรระบบเกมหลัก
@@ -213,6 +215,12 @@
             const studentId = urlParams.get('student_id');
             const gameId = urlParams.get('game_id') || 'thai_runner_p5'; // Fallback id
 
+            // ระบบไอเทม
+            applyItems(gameId, {
+                HP_50: () => { gameBuffs.skips += 1; itemBuffText += ' ตอบผิดได้ฟรี 1 ครั้ง '; },
+                TIME_20: () => { BASE_SPEED *= 0.8; GAME_SPEED = BASE_SPEED; itemBuffText += ' วิ่งช้าลง 20% '; }
+            });
+
             if (!studentId) {
                 document.getElementById('loading-text').innerText = "โหมดทดลองเล่น (ไม่บันทึกคะแนน)";
                 enableStartButton();
@@ -250,13 +258,13 @@
         });
 
         function applyGameBuffs() {
-            let buffText = "";
+            let buffText = itemBuffText;
             if (playerStats.level >= 5) {
                 gameBuffs.bonusScore += 50;
                 buffText += "โบนัสคะแนน LV5+ ";
             }
             if (playerStats.inventory.includes("รองเท้าลม")) {
-                gameBuffs.skips = 1;
+                gameBuffs.skips += 1;
                 buffText += " ข้ามผิดได้ 1 ครั้ง ";
             }
 
@@ -489,7 +497,8 @@
         // ---------------------------------------------------------
         let activeDoors = [];
         let activeLogs = [];
-        let GAME_SPEED = 0.4;
+        let BASE_SPEED = 0.4;
+        let GAME_SPEED = BASE_SPEED;
         const DOOR_SPAWN_Z = -80;
         const COLLISION_Z = 0;
 
@@ -722,8 +731,8 @@
                             updateUI();
                         } else {
                             // สะดุด (ลดความเร็วชั่วคราว ไม่หักคะแนน)
-                            GAME_SPEED = 0.2;
-                            setTimeout(() => GAME_SPEED = 0.4, 500);
+                            GAME_SPEED = BASE_SPEED / 2;
+                            setTimeout(() => GAME_SPEED = BASE_SPEED, 500);
                             log.scored = true; // ไม่ให้สะดุดซ้ำ
                             playSound('wrong');
                         }
@@ -781,6 +790,16 @@
                                 checkGameState();
                             }, 1000);
 
+                        } else if (gameBuffs.skips > 0) {
+                            // --- ตอบผิด แต่มีไอเทมช่วย (ไม่นับพลาด ไม่ตัดสตรีค) ---
+                            gameBuffs.skips -= 1;
+                            playSound('wrong');
+                            let brokenDoor = activeDoors.find(d => d.lane === playerLane);
+                            if(brokenDoor) brokenDoor.mesh.material.color.setHex(0xEF4444);
+                            showFeedback("ไอเทมช่วยไว้! ลองใหม่", "#60A5FA");
+                            setTimeout(() => {
+                                spawnRound(wordIndex);
+                            }, 800);
                         } else {
                             // --- ตอบผิด ---
                             streak = 0;

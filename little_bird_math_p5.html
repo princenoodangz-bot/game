@@ -6,6 +6,7 @@
     <title>นกน้อยนักคำนวณ ป.5</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="items.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -143,6 +144,8 @@
     let gameState = 'start';
     let score = 0;
     let hearts = 3.0;
+    let maxHearts = 3;      // จำนวนหัวใจสูงสุดที่แสดง (ไอเทมเพิ่มได้)
+    let pipeSpeedMul = 1;   // ตัวคูณความเร็วท่อ (ไอเทมทำให้ช้าลง)
     let pipes = [];
     let clouds = [];
     let floatingTexts = [];
@@ -302,7 +305,11 @@
 
     // --- เริ่มและจบเกม ---
     function initGame() {
-        score = 0; hearts = 3.0; pipes = []; floatingTexts = [];
+        score = 0; hearts = 3.0; maxHearts = 3; pipeSpeedMul = 1; pipes = []; floatingTexts = [];
+        applyItems(gameId, {
+            HP_50: () => { hearts += 1; maxHearts += 1; },   // เพิ่มหัวใจ 1 ดวง
+            TIME_20: () => { pipeSpeedMul *= 0.8; }          // ท่อช้าลง 20% มีเวลาคิดมากขึ้น
+        });
         bird.x = Math.max(50, cw * 0.2); 
         bird.y = ch / 2;
         bird.velocity = 0;
@@ -372,7 +379,7 @@
         document.getElementById('score-display').innerText = 'คะแนน: ' + score;
         
         let heartStr = '';
-        for (let i = 1; i <= 3; i++) {
+        for (let i = 1; i <= maxHearts; i++) {
             if (hearts >= i) {
                 heartStr += '❤️';
             } else if (hearts + 0.5 === i) {
@@ -398,14 +405,14 @@
         bird.update(deltaTime);
         bird.draw();
 
-        spawnTimer += deltaTime;
+        spawnTimer += deltaTime * pipeSpeedMul;
         if (spawnTimer >= SPAWN_INTERVAL) {
             createPipe();
             spawnTimer = 0;
         }
 
         // ปรับให้ท่อเลื่อนเร็วขึ้นนิดหน่อย เพื่อความกระชับ
-        const pipeSpeed = cw * 0.00020; 
+        const pipeSpeed = cw * 0.00020 * pipeSpeedMul; 
         
         let pipePassedThisFrame = false;
 

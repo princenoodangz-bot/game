@@ -13,6 +13,7 @@
     
     <!-- Supabase JS v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="items.js"></script>
 
     <!-- Tailwind Configuration -->
     <script>
@@ -403,7 +404,7 @@
 
         // --- Supabase Config (จากโจทย์) ---
         const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
-        const SUPABASE_KEY = 'YOUR_SUPABASE_ANON_KEY_HERE'; // ใส่ Key จริงในการนำไปใช้งาน
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
         const supabaseUrlParam = new URLSearchParams(window.location.search).get('sb_url') || SUPABASE_URL;
         const supabaseKeyParam = new URLSearchParams(window.location.search).get('sb_key') || SUPABASE_KEY;
         const db = window.supabase.createClient(supabaseUrlParam, supabaseKeyParam);
@@ -411,6 +412,7 @@
         // --- Game State ---
         let gameState = {
             hp: 100,
+            shield: 0,   // โล่จากไอเทม ดูดซับความเสียหายก่อนลด HP
             score: 0,
             coins: 0,
             diamonds: 0,
@@ -432,6 +434,12 @@
             const urlParams = new URLSearchParams(window.location.search);
             gameState.studentId = urlParams.get('student_id') || 'STU' + Math.floor(Math.random()*1000);
             gameState.gameId = urlParams.get('game_id') || 'heart_def_01';
+
+            // ระบบไอเทม
+            applyItems(gameState.gameId, {
+                HP_50: () => { gameState.shield += 50; },                       // โล่ดูดซับดาเมจ 50
+                TIME_20: () => { reflexSpeed *= 0.8; flappyState.dx *= 0.8; }  // ด่านจับจังหวะและด่านปอดช้าลง 20%
+            });
 
             updateHUD();
             
@@ -457,6 +465,13 @@
         }
 
         function takeDamage(amount) {
+            if (gameState.shield > 0) {
+                const absorbed = Math.min(gameState.shield, amount);
+                gameState.shield -= absorbed;
+                amount -= absorbed;
+                showToast(`🛡️ ไอเทมช่วยป้องกัน ${absorbed} (เหลือโล่ ${gameState.shield})`, 'success');
+                if (amount <= 0) return;
+            }
             gameState.hp = Math.max(0, gameState.hp - amount);
             updateHUD();
             sfx.damage();
