@@ -21,13 +21,13 @@
             theme: {
                 extend: {
                     colors: {
-                        'neon-cyan': '#00f3ff',
-                        'neon-pink': '#ff00ff',
-                        'blood-red': '#ff003c',
+                        'neon-cyan': '#7ee8fa',
+                        'neon-pink': '#f9a8d4',
+                        'blood-red': '#ff5c8a',
                         'vein-blue': '#0066ff',
-                        'dark-bg': '#070b19',
-                        'glass-bg': 'rgba(15, 23, 42, 0.6)',
-                        'glass-border': 'rgba(0, 243, 255, 0.2)'
+                        'dark-bg': '#2a1a52',
+                        'glass-bg': 'rgba(70, 40, 120, 0.55)',
+                        'glass-border': 'rgba(126, 232, 250, 0.2)'
                     },
                     fontFamily: {
                         sans: ['Sarabun', 'sans-serif'],
@@ -38,25 +38,25 @@
     </script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Mali:wght@500;600;700&display=swap');
 
         body {
-            background-color: #070b19;
+            background-color: #2a1a52;
             background-image: 
-                radial-gradient(circle at 15% 50%, rgba(0, 243, 255, 0.05), transparent 25%),
+                radial-gradient(circle at 15% 50%, rgba(126, 232, 250, 0.05), transparent 25%),
                 radial-gradient(circle at 85% 30%, rgba(255, 0, 255, 0.05), transparent 25%);
             color: white;
-            font-family: 'Sarabun', sans-serif;
+            font-family: 'Mali','Sarabun', sans-serif;
             overflow: hidden; /* ป้องกันการเลื่อนจอ */
             touch-action: none;
         }
 
         /* Glassmorphism Classes */
         .glass {
-            background: var(--tw-colors-glass-bg, rgba(15, 23, 42, 0.6));
+            background: var(--tw-colors-glass-bg, rgba(70, 40, 120, 0.55));
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--tw-colors-glass-border, rgba(0, 243, 255, 0.2));
+            border: 1px solid var(--tw-colors-glass-border, rgba(126, 232, 250, 0.2));
             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
         }
         
@@ -85,9 +85,9 @@
         .animate-float { animation: float 3s ease-in-out infinite; }
 
         @keyframes pulse-hint {
-            0% { box-shadow: 0 0 0 0 rgba(0, 243, 255, 0.7); }
-            70% { box-shadow: 0 0 0 15px rgba(0, 243, 255, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(0, 243, 255, 0); }
+            0% { box-shadow: 0 0 0 0 rgba(126, 232, 250, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(126, 232, 250, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(126, 232, 250, 0); }
         }
         .animate-pulse-hint { animation: pulse-hint 2s infinite; }
 
@@ -102,7 +102,7 @@
             animation: flashRed 0.5s ease-out;
         }
         @keyframes flashRed {
-            0% { background-color: rgba(255, 0, 60, 0.5); }
+            0% { background-color: rgba(255, 92, 138, 0.5); }
             100% { background-color: transparent; }
         }
 
@@ -114,15 +114,36 @@
         #game-canvas {
             width: 100%;
             height: 300px;
-            background: #0a1128;
+            background: #35245f;
             border-radius: 0.75rem;
-            border: 2px solid #00f3ff;
+            border: 2px solid #7ee8fa;
             box-shadow: inset 0 0 20px rgba(0,243,255,0.2);
         }
 
         /* Progress Bar */
         progress::-webkit-progress-bar { background-color: rgba(255,255,255,0.1); border-radius: 99px; }
-        progress::-webkit-progress-value { background-color: #ff003c; border-radius: 99px; transition: width 0.3s; }
+        progress::-webkit-progress-value { background-color: #ff5c8a; border-radius: 99px; transition: width 0.3s; }
+
+        /* ===== Cute cartoon skin ===== */
+        body {
+            background-image:
+                radial-gradient(circle at 18% 12%, rgba(249,168,212,.35), transparent 38%),
+                radial-gradient(circle at 85% 30%, rgba(126,232,250,.28), transparent 40%),
+                radial-gradient(circle at 50% 100%, rgba(255,214,102,.22), transparent 45%),
+                radial-gradient(rgba(255,255,255,.10) 2px, transparent 2.5px) !important;
+            background-size: auto, auto, auto, 26px 26px !important;
+            background-color: #3a2470 !important;
+        }
+        .glass, .glass-panel {
+            border-radius: 24px !important;
+            border: 2.5px solid rgba(255,255,255,.35) !important;
+            background: rgba(255,255,255,.14) !important;
+            box-shadow: 0 6px 0 rgba(30,15,70,.35), 0 14px 30px rgba(20,10,60,.35), inset 0 2px 0 rgba(255,255,255,.35) !important;
+        }
+        #game-canvas { border-radius: 22px !important; border: 3px solid #fff !important; box-shadow: 0 6px 0 rgba(30,15,70,.4) !important; }
+        button { border-radius: 9999px; transition: transform .12s; }
+        button:active { transform: scale(.94); }
+        .heart-chamber { stroke-width: 3px; }
 
         /* Hide scrollbar */
         ::-webkit-scrollbar { display: none; }
@@ -169,17 +190,17 @@
             <div class="relative w-48 h-48 animate-float z-10">
                 <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-[0_0_15px_rgba(255,0,60,0.5)]">
                     <!-- หัวใจห้องบนขวา (Right Atrium) สีฟ้า -->
-                    <path d="M100 40 C 70 20, 20 40, 40 100 C 45 110, 80 120, 100 130 Z" fill="#1e3a8a" stroke="#00f3ff" stroke-width="2" />
+                    <path d="M100 40 C 70 20, 20 40, 40 100 C 45 110, 80 120, 100 130 Z" fill="#5b9bff" stroke="#7ee8fa" stroke-width="2" />
                     <!-- หัวใจห้องล่างขวา (Right Ventricle) สีฟ้า -->
-                    <path d="M40 100 C 20 160, 80 190, 100 180 C 95 150, 100 130, 100 130 Z" fill="#1e40af" stroke="#00f3ff" stroke-width="2" />
+                    <path d="M40 100 C 20 160, 80 190, 100 180 C 95 150, 100 130, 100 130 Z" fill="#3b82f6" stroke="#7ee8fa" stroke-width="2" />
                     <!-- หัวใจห้องบนซ้าย (Left Atrium) สีแดง -->
-                    <path d="M100 40 C 130 20, 180 40, 160 100 C 155 110, 120 120, 100 130 Z" fill="#991b1b" stroke="#ff003c" stroke-width="2" />
+                    <path d="M100 40 C 130 20, 180 40, 160 100 C 155 110, 120 120, 100 130 Z" fill="#ff7a93" stroke="#ff5c8a" stroke-width="2" />
                     <!-- หัวใจห้องล่างซ้าย (Left Ventricle) สีแดง -->
-                    <path d="M160 100 C 180 160, 120 190, 100 180 C 105 150, 100 130, 100 130 Z" fill="#b91c1c" stroke="#ff003c" stroke-width="2" />
+                    <path d="M160 100 C 180 160, 120 190, 100 180 C 105 150, 100 130, 100 130 Z" fill="#ff5c7c" stroke="#ff5c8a" stroke-width="2" />
                     <!-- เส้นเลือดดำใหญ่ (Vena Cava) -->
-                    <path d="M60 10 L 60 40 M 80 10 L 80 40" stroke="#00f3ff" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M60 10 L 60 40 M 80 10 L 80 40" stroke="#7ee8fa" stroke-width="8" stroke-linecap="round"/>
                     <!-- เส้นเลือดแดงใหญ่ (Aorta) -->
-                    <path d="M120 10 C 140 0, 160 20, 140 40" stroke="#ff003c" stroke-width="8" fill="none" stroke-linecap="round"/>
+                    <path d="M120 10 C 140 0, 160 20, 140 40" stroke="#ff5c8a" stroke-width="8" fill="none" stroke-linecap="round"/>
                 </svg>
             </div>
 
@@ -195,16 +216,16 @@
             <div class="relative w-64 h-64 mt-4">
                 <svg viewBox="0 0 200 200" class="w-full h-full">
                     <!-- RA -->
-                    <path id="chamber-ra" class="heart-chamber text-[#00f3ff]" d="M100 40 C 70 20, 20 40, 40 100 C 45 110, 80 120, 100 130 Z" fill="#1e3a8a" stroke="currentColor" stroke-width="2" onclick="exploreChamber('ra')" />
+                    <path id="chamber-ra" class="heart-chamber text-[#7ee8fa]" d="M100 40 C 70 20, 20 40, 40 100 C 45 110, 80 120, 100 130 Z" fill="#5b9bff" stroke="currentColor" stroke-width="2" onclick="exploreChamber('ra')" />
                     <text x="50" y="80" fill="white" font-size="12" pointer-events="none">RA</text>
                     <!-- RV -->
-                    <path id="chamber-rv" class="heart-chamber text-[#00f3ff]" d="M40 100 C 20 160, 80 190, 100 180 C 95 150, 100 130, 100 130 Z" fill="#1e40af" stroke="currentColor" stroke-width="2" onclick="exploreChamber('rv')" />
+                    <path id="chamber-rv" class="heart-chamber text-[#7ee8fa]" d="M40 100 C 20 160, 80 190, 100 180 C 95 150, 100 130, 100 130 Z" fill="#3b82f6" stroke="currentColor" stroke-width="2" onclick="exploreChamber('rv')" />
                     <text x="60" y="150" fill="white" font-size="12" pointer-events="none">RV</text>
                     <!-- LA -->
-                    <path id="chamber-la" class="heart-chamber text-[#ff003c]" d="M100 40 C 130 20, 180 40, 160 100 C 155 110, 120 120, 100 130 Z" fill="#991b1b" stroke="currentColor" stroke-width="2" onclick="exploreChamber('la')" />
+                    <path id="chamber-la" class="heart-chamber text-[#ff5c8a]" d="M100 40 C 130 20, 180 40, 160 100 C 155 110, 120 120, 100 130 Z" fill="#ff7a93" stroke="currentColor" stroke-width="2" onclick="exploreChamber('la')" />
                     <text x="135" y="80" fill="white" font-size="12" pointer-events="none">LA</text>
                     <!-- LV -->
-                    <path id="chamber-lv" class="heart-chamber text-[#ff003c]" d="M160 100 C 180 160, 120 190, 100 180 C 105 150, 100 130, 100 130 Z" fill="#b91c1c" stroke="currentColor" stroke-width="2" onclick="exploreChamber('lv')" />
+                    <path id="chamber-lv" class="heart-chamber text-[#ff5c8a]" d="M160 100 C 180 160, 120 190, 100 180 C 105 150, 100 130, 100 130 Z" fill="#ff5c7c" stroke="currentColor" stroke-width="2" onclick="exploreChamber('lv')" />
                     <text x="125" y="150" fill="white" font-size="12" pointer-events="none">LV</text>
                 </svg>
             </div>
@@ -247,7 +268,7 @@
                 <!-- Target Zone -->
                 <div class="absolute top-0 bottom-0 left-[40%] right-[40%] bg-green-500/50 border-x-2 border-green-400"></div>
                 <!-- Moving Indicator -->
-                <div id="reflex-indicator" class="absolute top-0 bottom-0 left-0 w-4 bg-blood-red rounded-full shadow-[0_0_10px_#ff003c]"></div>
+                <div id="reflex-indicator" class="absolute top-0 bottom-0 left-0 w-4 bg-blood-red rounded-full shadow-[0_0_10px_#ff5c8a]"></div>
             </div>
 
             <div class="text-lg font-bold">สำเร็จ: <span id="reflex-score" class="text-neon-cyan">0</span> / 3</div>
@@ -559,10 +580,10 @@
         // --- Stage 1: Exploration ---
         let exploredChambers = new Set();
         const chamberData = {
-            'ra': { name: 'ห้องบนขวา (Right Atrium)', desc: 'รับเลือดดำ (มี CO2 สูง) จากร่างกาย', color: 'text-[#00f3ff]' },
-            'rv': { name: 'ห้องล่างขวา (Right Ventricle)', desc: 'ปั๊มเลือดดำส่งไปฟอกที่ปอด', color: 'text-[#00f3ff]' },
-            'la': { name: 'ห้องบนซ้าย (Left Atrium)', desc: 'รับเลือดแดง (มี O2 สูง) ที่ฟอกแล้วจากปอด', color: 'text-[#ff003c]' },
-            'lv': { name: 'ห้องล่างซ้าย (Left Ventricle)', desc: 'ผนังหนาสุด ปั๊มเลือดแดงแรงดันสูงไปเลี้ยงทั่วร่างกาย', color: 'text-[#ff003c]' }
+            'ra': { name: 'ห้องบนขวา (Right Atrium)', desc: 'รับเลือดดำ (มี CO2 สูง) จากร่างกาย', color: 'text-[#7ee8fa]' },
+            'rv': { name: 'ห้องล่างขวา (Right Ventricle)', desc: 'ปั๊มเลือดดำส่งไปฟอกที่ปอด', color: 'text-[#7ee8fa]' },
+            'la': { name: 'ห้องบนซ้าย (Left Atrium)', desc: 'รับเลือดแดง (มี O2 สูง) ที่ฟอกแล้วจากปอด', color: 'text-[#ff5c8a]' },
+            'lv': { name: 'ห้องล่างซ้าย (Left Ventricle)', desc: 'ผนังหนาสุด ปั๊มเลือดแดงแรงดันสูงไปเลี้ยงทั่วร่างกาย', color: 'text-[#ff5c8a]' }
         };
 
         function setupStage1() {
@@ -765,7 +786,7 @@
         const flappyState = {
             bird: { x: 50, y: 150, width: 20, height: 20, gravity: 0.25, jump: 4.6, speed: 0, 
                     draw: function() {
-                        ctx.fillStyle = '#ff003c';
+                        ctx.fillStyle = '#ff5c8a';
                         ctx.beginPath();
                         ctx.arc(this.x, this.y, this.width/2, 0, Math.PI*2);
                         ctx.fill();
@@ -784,7 +805,7 @@
             document.getElementById('canvas-overlay').classList.add('hidden');
             
             // วาดรูปรอ
-            ctx.fillStyle = '#0a1128';
+            ctx.fillStyle = '#35245f';
             ctx.fillRect(0,0, cvs.width, cvs.height);
             flappyState.bird.y = cvs.height/2;
             flappyState.bird.speed = 0;
@@ -820,7 +841,7 @@
 
         function flappyLoop() {
             if(!isFlappyPlaying) return;
-            ctx.fillStyle = '#0a1128';
+            ctx.fillStyle = '#35245f';
             ctx.fillRect(0,0, cvs.width, cvs.height);
             
             // Bird physics
@@ -851,9 +872,9 @@
                 ctx.beginPath();
                 ctx.arc(item.x, item.y, item.radius, 0, Math.PI*2);
                 if(item.type === 'o2') {
-                    ctx.fillStyle = '#00f3ff';
+                    ctx.fillStyle = '#7ee8fa';
                     ctx.shadowBlur = 10;
-                    ctx.shadowColor = '#00f3ff';
+                    ctx.shadowColor = '#7ee8fa';
                 } else {
                     ctx.fillStyle = '#4ade80'; // Germ
                     ctx.shadowBlur = 10;

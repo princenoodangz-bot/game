@@ -14,7 +14,7 @@
             padding: 0;
             overflow: hidden;
             font-family: 'Mali', cursive;
-            background-color: #f0fdfa; /* Pastel Mint */
+            background-color: #d9f1ff;
             touch-action: none; /* Prevent scroll on mobile */
             user-select: none;
         }
@@ -259,41 +259,61 @@
                 ctx.save();
                 ctx.translate(this.x, this.y);
                 
-                // Draw string
-                if (this.rowIndex >= 0) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, balloonRadius);
-                    ctx.lineTo(0, balloonRadius + 15);
-                    ctx.strokeStyle = '#rgba(0,0,0,0.3)';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                    // Knot
-                    ctx.beginPath();
-                    ctx.moveTo(-5, balloonRadius + 5);
-                    ctx.lineTo(5, balloonRadius + 5);
-                    ctx.lineTo(0, balloonRadius + 10);
-                    ctx.fillStyle = this.color;
-                    ctx.fill();
-                }
-
-                // Main balloon body (slight oval)
+                const R = balloonRadius;
+                // string (wavy)
                 ctx.beginPath();
-                ctx.ellipse(0, 0, balloonRadius, balloonRadius * 1.05, 0, 0, Math.PI * 2);
+                ctx.moveTo(0, R * 1.05);
+                ctx.bezierCurveTo(-6, R + 8, 6, R + 14, 0, R + 22);
+                ctx.strokeStyle = 'rgba(120,90,140,0.55)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                // little bow knot
+                ctx.fillStyle = this.color;
+                ctx.strokeStyle = 'rgba(80,50,100,0.55)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, R * 1.05); ctx.lineTo(-6, R * 1.05 + 7); ctx.lineTo(6, R * 1.05 + 7); ctx.closePath();
+                ctx.fill(); ctx.stroke();
+
+                // soft drop shadow
+                ctx.fillStyle = 'rgba(80,50,120,0.12)';
+                ctx.beginPath(); ctx.ellipse(3, 5, R, R * 1.05, 0, 0, Math.PI * 2); ctx.fill();
+
+                // body with cartoon outline
+                ctx.beginPath();
+                ctx.ellipse(0, 0, R, R * 1.05, 0, 0, Math.PI * 2);
                 ctx.fillStyle = this.color;
                 ctx.fill();
-                
-                // Highlight for 3D kawaii effect
-                ctx.beginPath();
-                ctx.ellipse(-balloonRadius*0.3, -balloonRadius*0.4, balloonRadius*0.2, balloonRadius*0.3, Math.PI/4, 0, Math.PI*2);
-                ctx.fillStyle = 'rgba(255,255,255,0.4)';
-                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(90,60,120,0.65)';
+                ctx.stroke();
 
-                // Number
-                ctx.fillStyle = '#333';
-                ctx.font = `bold ${balloonRadius * 0.9}px Mali`;
+                // belly light
+                const g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);
+                g.addColorStop(0, 'rgba(255,255,255,0.55)');
+                g.addColorStop(0.5, 'rgba(255,255,255,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.ellipse(0, 0, R, R * 1.05, 0, 0, Math.PI * 2); ctx.fill();
+                // shine
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.beginPath(); ctx.ellipse(-R * 0.42, -R * 0.5, R * 0.14, R * 0.24, Math.PI / 5, 0, Math.PI * 2); ctx.fill();
+
+                // number in a cute white bubble
+                ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                ctx.beginPath(); ctx.arc(0, -R * 0.08, R * 0.5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#5b3a8c';
+                ctx.font = `bold ${R * 0.78}px Mali`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(this.number, 0, 0);
+                ctx.fillText(this.number, 0, -R * 0.06);
+
+                // tiny kawaii face under the number
+                ctx.fillStyle = 'rgba(70,40,90,0.8)';
+                ctx.beginPath(); ctx.arc(-R * 0.22, R * 0.58, R * 0.06, 0, Math.PI * 2); ctx.arc(R * 0.22, R * 0.58, R * 0.06, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(70,40,90,0.8)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, R * 0.56, R * 0.1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+                ctx.fillStyle = 'rgba(255,120,150,0.45)';
+                ctx.beginPath(); ctx.arc(-R * 0.42, R * 0.62, R * 0.08, 0, Math.PI * 2); ctx.arc(R * 0.42, R * 0.62, R * 0.08, 0, Math.PI * 2); ctx.fill();
 
                 ctx.restore();
             }
@@ -379,29 +399,42 @@
                 ctx.save();
                 ctx.translate(this.x, this.y);
 
-                // Draw base character (cute cup/cannon)
-                ctx.fillStyle = '#a78bfa'; // Purple pastel
-                ctx.beginPath();
-                ctx.moveTo(-30, 30);
-                ctx.lineTo(30, 30);
-                ctx.lineTo(25, -20);
-                ctx.lineTo(-25, -20);
-                ctx.fill();
-
-                // Eyes
-                ctx.fillStyle = '#333';
-                ctx.beginPath(); ctx.arc(-10, -5, 3, 0, Math.PI*2); ctx.fill();
-                ctx.beginPath(); ctx.arc(10, -5, 3, 0, Math.PI*2); ctx.fill();
-                // Blush
-                ctx.fillStyle = '#ffb3ba';
-                ctx.beginPath(); ctx.arc(-15, 0, 4, 0, Math.PI*2); ctx.fill();
-                ctx.beginPath(); ctx.arc(15, 0, 4, 0, Math.PI*2); ctx.fill();
-                // Smile
-                ctx.strokeStyle = '#333';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(0, 0, 5, 0, Math.PI);
-                ctx.stroke();
+                // cute cat cannon
+                const t = performance.now() / 600;
+                const bob = Math.sin(t) * 1.5;
+                ctx.translate(0, bob);
+                ctx.lineWidth = 3; ctx.strokeStyle = '#5b3a8c'; ctx.lineJoin = 'round';
+                // ears
+                ctx.fillStyle = '#c4b5fd';
+                ctx.beginPath(); ctx.moveTo(-26, -14); ctx.lineTo(-22, -38); ctx.lineTo(-6, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(26, -14); ctx.lineTo(22, -38); ctx.lineTo(6, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#ffc2d6';
+                ctx.beginPath(); ctx.moveTo(-21, -20); ctx.lineTo(-20, -31); ctx.lineTo(-12, -23); ctx.closePath(); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(21, -20); ctx.lineTo(20, -31); ctx.lineTo(12, -23); ctx.closePath(); ctx.fill();
+                // round body
+                ctx.fillStyle = '#a78bfa';
+                ctx.beginPath(); ctx.ellipse(0, 4, 32, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                ctx.beginPath(); ctx.ellipse(-12, -8, 9, 5, -0.5, 0, Math.PI * 2); ctx.fill();
+                // belly
+                ctx.fillStyle = '#ede9fe';
+                ctx.beginPath(); ctx.ellipse(0, 16, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
+                // eyes (sparkly)
+                ctx.fillStyle = '#3b2566';
+                ctx.beginPath(); ctx.ellipse(-12, -3, 4.2, 5.2, 0, 0, Math.PI * 2); ctx.ellipse(12, -3, 4.2, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(-13.2, -5, 1.6, 0, Math.PI * 2); ctx.arc(10.8, -5, 1.6, 0, Math.PI * 2); ctx.fill();
+                // blush
+                ctx.fillStyle = 'rgba(255,120,150,0.55)';
+                ctx.beginPath(); ctx.ellipse(-20, 5, 5, 3, 0, 0, Math.PI * 2); ctx.ellipse(20, 5, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+                // nose & mouth
+                ctx.fillStyle = '#ff7aa2';
+                ctx.beginPath(); ctx.arc(0, 4, 2.2, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#3b2566'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(-3.5, 6, 3.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.arc(3.5, 6, 3.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+                // little paws
+                ctx.fillStyle = '#c4b5fd'; ctx.strokeStyle = '#5b3a8c'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(-24, 28, 9, 6, 0, 0, Math.PI * 2); ctx.ellipse(24, 28, 9, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
                 // Draw next balloon preview small
                 if (this.nextBalloon) {
@@ -490,42 +523,58 @@
         }
 
         function drawBackground() {
-            // Sky gradient is handled by css background, but let's add some canvas elements
-            // Sun
-            ctx.fillStyle = 'rgba(255, 230, 150, 0.8)';
-            ctx.beginPath();
-            ctx.arc(canvas.width - 60, 60, 40, 0, Math.PI*2);
-            ctx.fill();
+            const W = canvas.width, H = canvas.height;
+            // sky
+            const sky = ctx.createLinearGradient(0, 0, 0, H);
+            sky.addColorStop(0, '#bfe9ff'); sky.addColorStop(0.55, '#e4f6ff'); sky.addColorStop(1, '#fff3e0');
+            ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-            // Clouds
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            // smiling sun with rays
+            const sx = Math.max(52, W * 0.13), sy = H * 0.66, tt = performance.now() / 1500;
+            ctx.save(); ctx.translate(sx, sy); ctx.rotate(tt);
+            ctx.strokeStyle = 'rgba(255,200,60,0.85)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            for (let i = 0; i < 10; i++) { ctx.rotate(Math.PI / 5); ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(52, 0); ctx.stroke(); }
+            ctx.restore();
+            ctx.fillStyle = '#ffd95a'; ctx.strokeStyle = '#f5a623'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(sx, sy, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#7a4a10';
+            ctx.beginPath(); ctx.arc(sx - 11, sy - 4, 3, 0, Math.PI * 2); ctx.arc(sx + 11, sy - 4, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#7a4a10'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(sx, sy + 3, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,120,120,0.5)';
+            ctx.beginPath(); ctx.arc(sx - 20, sy + 6, 5, 0, Math.PI * 2); ctx.arc(sx + 20, sy + 6, 5, 0, Math.PI * 2); ctx.fill();
+
+            // fluffy clouds with soft outline
             decorations.forEach(d => {
                 if (d.type === 'cloud') {
                     d.x += d.vx * deltaTime;
-                    if(d.x > canvas.width + 100) d.x = -100;
-                    if(d.x < -100) d.x = canvas.width + 100;
-                    
+                    if (d.x > W + 100) d.x = -100;
+                    if (d.x < -100) d.x = W + 100;
                     ctx.save();
                     ctx.translate(d.x, d.y);
                     ctx.scale(d.s, d.s);
                     ctx.beginPath();
-                    ctx.arc(0, 0, 30, 0, Math.PI*2);
-                    ctx.arc(20, -10, 25, 0, Math.PI*2);
-                    ctx.arc(40, 0, 30, 0, Math.PI*2);
-                    ctx.fill();
+                    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+                    ctx.arc(22, -14, 26, 0, Math.PI * 2);
+                    ctx.arc(46, 0, 30, 0, Math.PI * 2);
+                    ctx.rect(0, 0, 46, 30);
+                    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
                     ctx.restore();
                 }
             });
 
-            // Hills at bottom (behind UI)
-            ctx.fillStyle = '#bbf7d0'; // Green pastel
-            ctx.beginPath();
-            ctx.ellipse(canvas.width * 0.2, canvas.height, canvas.width * 0.6, 200, 0, Math.PI, 0);
-            ctx.fill();
-            ctx.fillStyle = '#86efac';
-            ctx.beginPath();
-            ctx.ellipse(canvas.width * 0.8, canvas.height, canvas.width * 0.7, 150, 0, Math.PI, 0);
-            ctx.fill();
+            // rolling hills + flowers
+            ctx.fillStyle = '#c8f2c2';
+            ctx.beginPath(); ctx.ellipse(W * 0.2, H, W * 0.6, 200, 0, Math.PI, 0); ctx.fill();
+            ctx.fillStyle = '#9be7a0';
+            ctx.beginPath(); ctx.ellipse(W * 0.8, H, W * 0.7, 150, 0, Math.PI, 0); ctx.fill();
+            const fl = ['#ff8fb1', '#ffd166', '#b69cff', '#ffffff'];
+            for (let i = 0; i < 14; i++) {
+                const fx = (i + 0.5) * W / 14, fy = H - 10 - ((i * 37) % 38);
+                ctx.fillStyle = fl[i % 4];
+                for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 3.5, 0, Math.PI * 2); ctx.fill(); }
+                ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fill();
+            }
         }
 
         function spawnParticles(x, y, color) {
