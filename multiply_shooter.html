@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ยานยิงคูณเลข</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="items.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg,#2a1a6e,#121d3a);
+    font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+    font-weight: 700;
+  }
+
+  #gameCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    touch-action: none;
+  }
+
+  /* ปุ่มวิธีเล่น (?) มุมซ้ายบน */
+  #btnHelp {
+    position: fixed;
+    left: 166px;
+    top: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background-color: #3ec6f2;
+    color: #ffffff;
+    border: none;
+    font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 20;
+    box-shadow: 0 3px 0 #1b8eb8;
+    transition: transform 0.1s ease;
+  }
+
+  #btnHelp:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #1b8eb8;
+  }
+
+  /* โครงสร้าง Overlay การ์ดวิธีเล่น และ จอจบเกม */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(43, 36, 64, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  #howto {
+    z-index: 70;
+  }
+
+  #end {
+    z-index: 50;
+    display: none;
+  }
+
+  .card {
+    background-color: #ffffff;
+    margin: auto;
+    width: min(92vw, 28rem);
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 14px 34px rgba(11, 20, 48, 0.45);
+    text-align: center;
+  }
+
+  #end .card {
+    width: min(92vw, 24rem);
+  }
+
+  .card-title {
+    font-size: 28px;
+    color: #2b2440;
+    margin-bottom: 12px;
+  }
+
+  .goal-text {
+    font-size: 17px;
+    color: #dd7f00;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+    text-align: left;
+  }
+
+  .step-item {
+    background-color: #fff8ed;
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    color: #2b2440;
+    line-height: 1.35;
+  }
+
+  .step-emoji {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .tip-text {
+    font-size: 15px;
+    color: #6b6480;
+    margin-bottom: 18px;
+    line-height: 1.4;
+  }
+
+  .btn-primary {
+    width: 100%;
+    height: 56px;
+    background-color: #ff9f1c;
+    border: none;
+    border-bottom: 4px solid #dd7f00;
+    border-radius: 999px;
+    color: #ffffff;
+    font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+    font-weight: 700;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.1s ease, filter 0.1s ease;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.04);
+  }
+
+  .btn-primary:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+
+  /* ส่วนประกอบจอจบเกม */
+  .stars-row {
+    font-size: 48px;
+    line-height: 1.2;
+    margin: 12px 0 16px;
+    letter-spacing: 6px;
+  }
+
+  .end-save { font-size: 16px; min-height: 24px; margin: -8px 0 14px; color: #6b6480; line-height: 1.4; }
+  .btn-hub { display: none; width: 100%; height: 52px; line-height: 52px; margin-top: 10px; border-radius: 999px; background: #e6defa; border-bottom: 4px solid #b49cf0; color: #5b4b8a; font-size: 19px; text-align: center; text-decoration: none; }
+  .final-score-label {
+    font-size: 24px;
+    color: #2b2440;
+    margin-bottom: 22px;
+  }
+
+  .final-score-num {
+    color: #ff9f1c;
+    font-size: 32px;
+  }
+</style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ปุ่มวิธีเล่นมุมซ้ายบน -->
+  <button id="btnHelp" type="button" aria-label="วิธีเล่น">?</button>
+
+  <!-- การ์ดวิธีเล่น (เปิดเป็นหน้าแรกทันที) -->
+  <div id="howto" class="modal-overlay">
+    <div class="card">
+      <h1 class="card-title">วิธีเล่น</h1>
+      <div class="goal-text">🎯 แตะยิงดาวเคราะห์ที่มีคำตอบที่ถูก!</div>
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-emoji">✖️</span>
+          <span>ดูโจทย์ เช่น 6 × 7 = ?</span>
+        </div>
+        <div class="step-item">
+          <span class="step-emoji">👆</span>
+          <span>แตะดาวที่มีคำตอบถูก (42) เพื่อยิง!</span>
+        </div>
+        <div class="step-item">
+          <span class="step-emoji">⌨️</span>
+          <span>คีย์บอร์ด: ◀ ▶ เลื่อนยาน · ▲ ยิง</span>
+        </div>
+      </div>
+      <div class="tip-text">💡 ยิงผิดเสียหัวใจ ท่องสูตรคูณไว้จะแม่น!</div>
+      <button id="btnStart" class="btn-primary" type="button">เริ่มเล่น! 🚀</button>
+      <button id="btnResume" class="btn-primary" type="button" style="display: none;">เข้าใจแล้ว! 👍</button>
+    </div>
+  </div>
+
+  <!-- การ์ดจอจบเกม -->
+  <div id="end" class="modal-overlay">
+    <div class="card">
+      <h2 id="endTitle" class="card-title">เก่งมาก! 🎉</h2>
+      <div id="endStars" class="stars-row">⭐⭐⭐</div>
+      <div class="final-score-label">คะแนน <span id="endScore" class="final-score-num">0</span></div>
+      <div id="endSave" class="end-save"></div>
+      <button id="btnRestart" class="btn-primary" type="button">เล่นอีกครั้ง 🔄</button>
+      <a id="btnHub" href="index.html" class="btn-hub">กลับศูนย์รวมเกม 🏠</a>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // เชื่อมระบบโรงเรียน (Supabase + ไอเทม)
+  const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+  let supabaseClient = null;
+  try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.error(e); }
+  const urlParams = new URLSearchParams(window.location.search);
+  const studentId = urlParams.get('student_id');
+  const gameId = urlParams.get('game_id') || 'multiply_shooter';
+  const endSave = document.getElementById('endSave');
+  const btnHub = document.getElementById('btnHub');
+
+  // =========================================================================
+  // 1. DOM REFERENCES & CANVAS SETUP
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const btnHelp = document.getElementById('btnHelp');
+  const howtoModal = document.getElementById('howto');
+  const btnStart = document.getElementById('btnStart');
+  const btnResume = document.getElementById('btnResume');
+
+  const endModal = document.getElementById('end');
+  const endTitle = document.getElementById('endTitle');
+  const endStars = document.getElementById('endStars');
+  const endScore = document.getElementById('endScore');
+  const btnRestart = document.getElementById('btnRestart');
+
+  let W = window.innerWidth || 390;
+  let H = window.innerHeight || 844;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // =========================================================================
+  // 2. WEBAUDIO SOUND SYNTHESIZER (สร้างตอนกดเริ่มใน try/catch)
+  // =========================================================================
+  let audioCtx = null;
+
+  function initAudio() {
+    try {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {
+      console.warn('WebAudio init skipped:', e);
+    }
+  }
+
+  function playSound(type) {
+    if (!audioCtx) return;
+    try {
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'shoot') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.11);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'correct') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.07); // E5
+        osc.frequency.setValueAtTime(783.99, now + 0.14); // G5
+        osc.frequency.setValueAtTime(1046.50, now + 0.21); // C6
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now);
+        osc.stop(now + 0.37);
+      } else if (type === 'wrong') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(115, now + 0.26);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else if (type === 'win') {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((freq, idx) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          const t = now + idx * 0.09;
+          o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.16, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          o.start(t);
+          o.stop(t + 0.33);
+        });
+      }
+    } catch (e) {
+      // ป้องกันเสียงพังไม่ให้กระทบเกม
+    }
+  }
+
+  // =========================================================================
+  // 3. GAME STATE & VARIABLES
+  // =========================================================================
+  // gameState = 'HOWTO' | 'PLAY' | 'PAUSED' | 'END'
+  let gameState = 'HOWTO';
+  let pausedFrom = 'HOWTO';
+  let blockTouchTimer = 0; // ป้องกันการแตะทะลุหลังปิดการ์ด 0.3 วิ
+
+  const MAX_QUESTIONS = 8;
+  let MAX_HEARTS = 3;
+  let BASE_SPEED = 44; // px/s เริ่มต้นช้าพอให้เด็ก ป.3 อ่านโจทย์ทัน
+  const SPEED_INCREMENT = 6; // เพิ่มข้อละ 6 px/s
+
+  let score = 0;
+  let hearts = MAX_HEARTS;
+  let passedCount = 0;
+  let combo = 0;
+  let currentSpeed = BASE_SPEED;
+
+  // โจทย์ปัจจุบัน
+  let currentQuestion = null; // { text: string, answer: number, choices: Array<{value: number, correct: boolean}> }
+  let questionLocked = false; // ป้องกันการตอบซ้ำในข้อเดียวกัน
+
+  // ตัวจับเวลาหน่วงด้วย dt (ห้ามใช้ setTimeout)
+  let spawnDelayTimer = 0;
+  let pendingSpawnMode = null; // 'NEXT' | 'REPEAT' | null
+
+  // ยานอวกาศ
+  const ship = {
+    x: W / 2,
+    y: H - 66,
+    targetX: W / 2,
+    shootCooldown: 0,
+    flamePhase: 0
+  };
+
+  // อาร์เรย์วัตถุในฉาก
+  let meteors = [];
+  let bullets = [];
+  let particles = [];
+  let shockwaves = [];
+  let floatingTexts = [];
+  let screenFlashAlpha = 0;
+  let shakeTimer = 0;
+  let shakeIntensity = 0;
+
+  // พื้นหลังดาว 60 ดวง
+  const bgStars = [];
+  function initBgStars() {
+    bgStars.length = 0;
+    for (let i = 0; i < 60; i++) {
+      bgStars.push({
+        rx: Math.random(),
+        ry: Math.random(),
+        r: 0.7 + Math.random() * 1.8, // 0.7 - 2.5px
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.5 + Math.random() * 2.5
+      });
+    }
+  }
+  initBgStars();
+
+  // สีอุกกาบาตตามสเปค
+  const METEOR_COLORS = [
+    '#ff6b6b',
+    '#ffd166',
+    '#06d6a0',
+    '#4d96ff',
+    '#c77dff',
+    '#ff9f1c'
+  ];
+
+  // =========================================================================
+  // 4. HELPER FUNCTIONS (Rounded Rect, Color Darken, Question Generator)
+  // =========================================================================
+  // วาดสี่เหลี่ยมมุมมนด้วย arcTo (ห้ามใช้ ctx.roundRect)
+  function drawRoundRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r);
+    ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r);
+    ctx.closePath();
+  }
+
+  // ปรับสีให้เข้มลงครึ่งหนึ่งสำหรับขอบอุกกาบาต
+  function darkenHex(hex, factor = 0.5) {
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean, 16);
+    const r = Math.floor(((num >> 16) & 255) * factor);
+    const g = Math.floor(((num >> 8) & 255) * factor);
+    const b = Math.floor((num & 255) * factor);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  // สร้างโจทย์สูตรคูณแม่ 2 ถึง 9 พร้อมตัวลวงใกล้เคียง
+  function createMultiplicationQuestion() {
+    const a = randInt(2, 9);
+    const b = randInt(2, 9);
+    const answer = Number(a * b);
+    const numChoices = Math.random() < 0.5 ? 3 : 4;
+
+    const candidates = new Set();
+    const rawDistractors = [
+      a * (b + 1),
+      a * (b - 1),
+      (a + 1) * b,
+      (a - 1) * b,
+      answer + a,
+      answer - a,
+      answer + b,
+      answer - b,
+      answer + 1,
+      answer - 1,
+      answer + 2,
+      answer - 2
+    ];
+
+    for (const val of rawDistractors) {
+      const n = Number(val);
+      if (Number.isFinite(n) && n > 0 && n !== answer) {
+        candidates.add(n);
+      }
+    }
+
+    // กรณีสำรองถ้าตัวลวงไม่พอ
+    let offset = 3;
+    while (candidates.size < numChoices - 1) {
+      if (answer + offset !== answer) candidates.add(answer + offset);
+      if (answer - offset > 0 && answer - offset !== answer) candidates.add(answer - offset);
+      offset++;
+    }
+
+    const distractorList = shuffleArray(Array.from(candidates)).slice(0, numChoices - 1);
+    const choices = [{ value: answer, correct: true }];
+    for (const d of distractorList) {
+      choices.push({ value: Number(d), correct: false });
+    }
+
+    shuffleArray(choices);
+
+    return {
+      text: `${a} × ${b} = ?`,
+      answer: answer,
+      choices: choices
+    };
+  }
+
+  // ปล่อยชุดอุกกาบาตของโจทย์ปัจจุบันลงมาพร้อมกันคนละคอลัมน์
+  function spawnMeteorWave(questionObj) {
+    if (!questionObj || !Array.isArray(questionObj.choices) || questionObj.choices.length === 0) {
+      return;
+    }
+
+    // เคลียร์กระสุนเก่าและอุกกาบาตค้างเสมอเมื่อปล่อยชุดใหม่
+    bullets = [];
+    meteors = [];
+    questionLocked = false;
+
+    const choices = questionObj.choices;
+    const n = choices.length;
+    const usableWidth = Math.max(180, W - 112);
+    const colWidth = usableWidth / n;
+
+    // สลับลำดับความสูงเริ่มต้นเล็กน้อยเพื่อความสวยงามและอ่านง่าย
+    const heightOrder = shuffleArray([...Array(n).keys()]);
+    // สุ่มสีไม่ซ้ำกันในชุดเดียว
+    const palette = shuffleArray([...METEOR_COLORS]);
+
+    for (let i = 0; i < n; i++) {
+      const choice = choices[i];
+      const baseX = 56 + colWidth * (i + 0.5);
+      const startY = -60 - heightOrder[i] * 74;
+      const color = palette[i % palette.length];
+
+      // สร้างรูปทรง 11 มุม (รัศมี 34 สลับ ×0.86)
+      const vertices = [];
+      const pointsCount = 11;
+      const baseR = 34;
+      for (let v = 0; v < pointsCount; v++) {
+        const angle = (v / pointsCount) * Math.PI * 2;
+        const radius = v % 2 === 0 ? baseR : baseR * 0.86;
+        vertices.push({
+          dx: Math.cos(angle) * radius,
+          dy: Math.sin(angle) * radius
+        });
+      }
+
+      meteors.push({
+        baseX: baseX,
+        x: baseX,
+        y: startY,
+        r: baseR,
+        value: choice.value,
+        correct: Boolean(choice.correct),
+        color: color,
+        borderColor: darkenHex(color, 0.5),
+        vertices: vertices,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 1.6 + Math.random() * 0.8,
+        rotAngle: (Math.random() - 0.5) * 0.3,
+        rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25),
+        hit: false,
+        dead: false
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. NEW GAME & STATE TRANSITIONS
+  // =========================================================================
+  function newGame() {
+    initAudio();
+
+    // ปิดการ์ดวิธีเล่นและจอจบเกม
+    howtoModal.style.display = 'none';
+    endModal.style.display = 'none';
+
+    // ไอเทม: HP_50 = หัวใจ +1, TIME_20 = อุกกาบาตตกช้าลง 20%
+    MAX_HEARTS = 3;
+    BASE_SPEED = 44;
+    try {
+      applyItems(gameId, {
+        HP_50: () => { MAX_HEARTS += 1; },
+        TIME_20: () => { BASE_SPEED *= 0.8; }
+      });
+    } catch (e) { console.error(e); }
+    endSave.textContent = '';
+    endSave.style.color = '';
+    btnHub.style.display = 'none';
+
+    // รีเซ็ตทุกตัวแปรให้สะอาด
+    score = 0;
+    hearts = MAX_HEARTS;
+    passedCount = 0;
+    combo = 0;
+    currentSpeed = BASE_SPEED;
+    questionLocked = false;
+    spawnDelayTimer = 0;
+    pendingSpawnMode = null;
+
+    meteors = [];
+    bullets = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
+    screenFlashAlpha = 0;
+    shakeTimer = 0;
+    shakeIntensity = 0;
+
+    ship.x = W / 2;
+    ship.targetX = W / 2;
+    ship.y = H - 66;
+    ship.shootCooldown = 0;
+
+    // สร้างโจทย์แรกและปล่อยชุดอุกกาบาต
+    currentQuestion = createMultiplicationQuestion();
+    spawnMeteorWave(currentQuestion);
+
+    blockTouchTimer = 0.3;
+    gameState = 'PLAY';
+  }
+
+  function finishGame(isWin) {
+    gameState = 'END';
+    meteors = [];
+    bullets = [];
+
+    if (isWin) {
+      playSound('win');
+      endTitle.textContent = 'เก่งมาก! 🎉';
+    } else {
+      endTitle.textContent = 'ลองใหม่นะ! 💪';
+    }
+
+    // คำนวณดาว:
+    // 3 ดวงถ้าชนะโดยหัวใจครบ, 2 ดวงถ้าชนะ, 1 ดวงถ้าแพ้แต่ผ่านอย่างน้อย 1 ข้อ, 0 ดวงถ้าผ่าน 0 ข้อ
+    let starCount = 0;
+    if (isWin && hearts === MAX_HEARTS) {
+      starCount = 3;
+    } else if (isWin) {
+      starCount = 2;
+    } else if (passedCount >= 1) {
+      starCount = 1;
+    } else {
+      starCount = 0;
+    }
+
+    let starsStr = '';
+    for (let i = 0; i < 3; i++) {
+      starsStr += i < starCount ? '⭐' : '☆';
+    }
+
+    endStars.textContent = starsStr;
+    endScore.textContent = String(score);
+    endModal.style.display = 'flex';
+    saveScore();
+  }
+
+  // บันทึกคะแนน + XP + เหรียญ
+  let saving = false;
+  async function saveScore() {
+    if (saving) return;
+    saving = true;
+    btnHub.style.display = 'block';
+    if (!studentId || !supabaseClient) {
+      endSave.textContent = 'โหมดทดลองเล่น: ไม่ได้บันทึกคะแนน';
+      saving = false;
+      return;
+    }
+    if (score <= 0) {
+      endSave.textContent = 'รอบนี้ยังไม่มีคะแนน ลองอีกครั้งนะ';
+      saving = false;
+      return;
+    }
+    endSave.textContent = 'กำลังบันทึกคะแนน...';
+    try {
+      const realGameId = await resolveGameId(supabaseClient, gameId);
+      if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
+      const { error } = await supabaseClient.from('scores').insert([{ student_id: studentId, game_id: realGameId, score: score }]);
+      if (error) throw error;
+
+      let xpMultiplier = 1, coinDivisor = 10;
+      try {
+        const { data: g } = await supabaseClient.from('games').select('reward_xp_multiplier, reward_coin_divisor').eq('id', realGameId).single();
+        if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
+      } catch (_) {}
+      const earnedXP = Math.round(score * xpMultiplier);
+      const earnedCoins = Math.floor(score / coinDivisor);
+
+      const { data: st, error: stErr } = await supabaseClient.from('students').select('coins, xp, xp_math').eq('id', studentId).single();
+      if (stErr || !st) throw (stErr || new Error('ไม่พบนักเรียน'));
+      const updated = { coins: (st.coins || 0) + earnedCoins, xp: (st.xp || 0) + earnedXP, xp_math: (st.xp_math || 0) + earnedXP };
+      const { error: upErr } = await supabaseClient.from('students').update(updated).eq('id', studentId);
+      if (upErr) throw upErr;
+      try {
+        const local = JSON.parse(localStorage.getItem('schoolquest_student'));
+        if (local && local.id === studentId) { Object.assign(local, updated); localStorage.setItem('schoolquest_student', JSON.stringify(local)); }
+      } catch (_) {}
+      endSave.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} XP | 🪙 ${earnedCoins} เหรียญ`;
+      endSave.style.color = '#16877b';
+    } catch (err) {
+      console.error('Error saving score:', err);
+      endSave.textContent = 'เกิดข้อผิดพลาดในการบันทึกคะแนน ❌ ' + (err && err.message ? err.message : '');
+      endSave.style.color = '#d8466c';
+    }
+    saving = false;
+  }
+
+  // =========================================================================
+  // 6. SHOOTING & EFFECTS HELPERS
+  // =========================================================================
+  function fireBullet(xPos) {
+    if (gameState !== 'PLAY') return;
+    if (ship.shootCooldown > 0) return;
+
+    const clampedX = Math.max(42, Math.min(W - 42, xPos));
+    ship.targetX = clampedX;
+    ship.shootCooldown = 0.15; // ยิงถี่สุด 0.15 วินาทีต่อนัด
+
+    bullets.push({
+      x: clampedX,
+      y: ship.y - 34,
+      vy: -580,
+      dead: false
+    });
+
+    playSound('shoot');
+  }
+
+  function spawnParticles(x, y, colors, count, speedMin = 70, speedMax = 240) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        r: 2.5 + Math.random() * 4,
+        color: colors[i % colors.length],
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
+  }
+
+  function addFloatingText(text, x, y, color, size) {
+    floatingTexts.push({
+      text: text,
+      x: x,
+      y: y,
+      color: color,
+      size: size,
+      life: 1.0,
+      maxLife: 1.0
+    });
+  }
+
+  // =========================================================================
+  // 7. INPUT LISTENERS (สร้างครั้งเดียวเท่านั้น)
+  // =========================================================================
+  function handleResize() {
+    const prevW = W;
+    W = window.innerWidth || 390;
+    H = window.innerHeight || 844;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // ปรับตำแหน่งยานและก้อนที่กำลังตกตามสัดส่วนความกว้างใหม่
+    const scaleX = prevW > 0 ? W / prevW : 1;
+    ship.x = Math.max(42, Math.min(W - 42, ship.x * scaleX));
+    ship.targetX = Math.max(42, Math.min(W - 42, ship.targetX * scaleX));
+    ship.y = H - 66;
+
+    for (const m of meteors) {
+      m.baseX = Math.max(46, Math.min(W - 46, m.baseX * scaleX));
+      m.x = Math.max(46, Math.min(W - 46, m.x * scaleX));
+    }
+  }
+
+  window.addEventListener('resize', handleResize);
+  handleResize();
+
+  // ปุ่มการ์ดวิธีเล่น & จอจบเกม (stopPropagation ทุกปุ่ม)
+  btnStart.addEventListener('click', (e) => {
+    e.stopPropagation();
+    newGame();
+  });
+
+  btnHelp.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (gameState === 'HOWTO' || gameState === 'PAUSED' || gameState === 'END') return;
+    pausedFrom = gameState;
+    gameState = 'PAUSED';
+    btnStart.style.display = 'none';
+    btnResume.style.display = 'flex';
+    howtoModal.style.display = 'flex';
+  });
+
+  btnResume.addEventListener('click', (e) => {
+    e.stopPropagation();
+    howtoModal.style.display = 'none';
+    btnStart.style.display = 'flex';
+    btnResume.style.display = 'none';
+    blockTouchTimer = 0.3;
+    gameState = pausedFrom;
+  });
+
+  btnRestart.addEventListener('click', (e) => {
+    e.stopPropagation();
+    newGame();
+  });
+
+  // ควบคุมผ่าน Pointer (เมาส์ / สัมผัส) บน Canvas
+  canvas.addEventListener('pointermove', (e) => {
+    if (gameState !== 'PLAY') return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    ship.targetX = Math.max(42, Math.min(W - 42, px));
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'PLAY') return;
+    if (blockTouchTimer > 0) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const clampedX = Math.max(42, Math.min(W - 42, px));
+    ship.targetX = clampedX;
+    fireBullet(clampedX);
+  });
+
+  // ควบคุมผ่านคีย์บอร์ด
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (e.repeat) return;
+    if (gameState !== 'PLAY') return;
+    if (blockTouchTimer > 0) return;
+
+    if (e.code === 'ArrowLeft') {
+      ship.targetX = Math.max(42, ship.targetX - 64);
+    } else if (e.code === 'ArrowRight') {
+      ship.targetX = Math.min(W - 42, ship.targetX + 64);
+    } else if (e.code === 'ArrowUp') {
+      fireBullet(ship.x);
+    }
+  });
+
+  // =========================================================================
+  // 8. UPDATE LOGIC (ทำงานเฉพาะตอน gameState === 'PLAY')
+  // =========================================================================
+  function update(dt) {
+    if (blockTouchTimer > 0) {
+      blockTouchTimer = Math.max(0, blockTouchTimer - dt);
+    }
+
+    if (gameState !== 'PLAY') return;
+
+    // อัปเดตยานอวกาศไหลตามนิ้ว/เมาส์นุ่ม ๆ
+    const lerpFactor = Math.min(1, dt * 12);
+    ship.x += (ship.targetX - ship.x) * lerpFactor;
+    ship.x = Math.max(42, Math.min(W - 42, ship.x));
+    ship.y = H - 66;
+    ship.flamePhase += dt * 24;
+
+    if (ship.shootCooldown > 0) {
+      ship.shootCooldown = Math.max(0, ship.shootCooldown - dt);
+    }
+
+    // เอฟเฟกต์จอสั่นและแฟลชขาว
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+    }
+    if (screenFlashAlpha > 0) {
+      screenFlashAlpha = Math.max(0, screenFlashAlpha - dt * 2.2);
+    }
+
+    // ตัวจับเวลาหน่วงระหว่างข้อหรือเมื่อก้อนถูกหลุดจอ
+    if (pendingSpawnMode !== null) {
+      spawnDelayTimer -= dt;
+      if (spawnDelayTimer <= 0) {
+        const mode = pendingSpawnMode;
+        pendingSpawnMode = null;
+        if (mode === 'NEXT') {
+          currentQuestion = createMultiplicationQuestion();
+          spawnMeteorWave(currentQuestion);
+        } else if (mode === 'REPEAT') {
+          spawnMeteorWave(currentQuestion);
+        }
+      }
+    }
+
+    // อัปเดตกระสุน
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (b.dead) continue;
+      b.y += b.vy * dt;
+      if (b.y < -30) {
+        b.dead = true;
+      }
+    }
+
+    // อัปเดตอุกกาบาต
+    let correctMeteorEscaped = false;
+
+    for (let i = 0; i < meteors.length; i++) {
+      const m = meteors[i];
+      if (m.dead || m.hit) continue;
+
+      m.y += currentSpeed * dt;
+      m.swayPhase += m.swaySpeed * dt;
+      m.rotAngle += m.rotSpeed * dt;
+      m.x = m.baseX + Math.sin(m.swayPhase) * 7;
+
+      // ตรวจการหลุดพ้นขอบล่างจอ
+      if (m.y - m.r > H) {
+        m.dead = true;
+        if (m.correct && !questionLocked) {
+          correctMeteorEscaped = true;
+        }
+      }
+    }
+
+    // หากก้อนคำตอบถูกหลุดจอ: ล้างก้อนที่เหลือ รอ 0.9 วิ แล้วปล่อยโจทย์เดิมซ้ำ (ไม่เสียหัวใจ)
+    if (correctMeteorEscaped && !questionLocked) {
+      questionLocked = true;
+      combo = 0;
+      for (const m of meteors) {
+        m.dead = true;
+      }
+      bullets = [];
+      addFloatingText('หลุดไปแล้ว ลองใหม่!', W / 2, H * 0.42, '#ffc2cf', 28);
+      pendingSpawnMode = 'REPEAT';
+      spawnDelayTimer = 0.9;
+    }
+
+    // ตรวจการชนระหว่างกระสุนกับอุกกาบาต (กระสุน 1 นัดชนได้ครั้งเดียว และต้อง y >= 0)
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (b.dead) continue;
+
+      for (let j = 0; j < meteors.length; j++) {
+        const m = meteors[j];
+        if (m.dead || m.hit) continue;
+        if (m.y < 0) continue; // ชนได้เฉพาะก้อนที่เข้าจอแล้ว
+
+        const dx = b.x - m.x;
+        const dy = b.y - m.y;
+        const hitDist = m.r + 8;
+
+        if (dx * dx + dy * dy <= hitDist * hitDist) {
+          // ติดธงทันทีเพื่อป้องกันการชนซ้ำในเฟรมถัดไป
+          b.dead = true;
+          m.hit = true;
+          m.dead = true;
+
+          if (m.correct && !questionLocked) {
+            // ยิงถูก!
+            questionLocked = true;
+            score += 100;
+            combo += 1;
+            passedCount += 1;
+            currentSpeed += SPEED_INCREMENT;
+
+            // ตั้ง dead ให้ก้อนที่เหลือทั้งชุดทันที
+            for (const other of meteors) {
+              other.dead = true;
+            }
+            bullets = [];
+
+            playSound('correct');
+            screenFlashAlpha = 0.35;
+            shakeTimer = 0.22;
+            shakeIntensity = 6;
+
+            shockwaves.push({
+              x: m.x,
+              y: m.y,
+              r: m.r * 0.6,
+              maxR: 135,
+              alpha: 0.95
+            });
+
+            spawnParticles(m.x, m.y, ['#ffe08a', '#9df5ff', '#ff9f1c'], 36, 90, 270);
+            addFloatingText('+100', m.x, m.y - 10, '#ffe08a', 32);
+
+            if (combo >= 2) {
+              addFloatingText(`คอมโบ x ${combo}!`, m.x, m.y - 46, '#ffe08a', 26);
+            }
+
+            if (passedCount >= MAX_QUESTIONS) {
+              finishGame(true);
+              return;
+            } else {
+              pendingSpawnMode = 'NEXT';
+              spawnDelayTimer = 0.3;
+            }
+          } else if (!m.correct && !questionLocked) {
+            // ยิงผิด!
+            combo = 0;
+            hearts = Math.max(0, hearts - 1);
+
+            playSound('wrong');
+            shakeTimer = 0.28;
+            shakeIntensity = 8;
+
+            spawnParticles(m.x, m.y, ['#ff6b6b', '#ff8c42'], 22, 70, 210);
+
+            if (hearts <= 0) {
+              finishGame(false);
+              return;
+            }
+          }
+
+          break; // กระสุนนัดนี้ชนแล้ว ออกจากลูปอุกกาบาต
+        }
+      }
+    }
+
+    // ลบกระสุนและอุกกาบาตที่ dead ออกจาก array
+    bullets = bullets.filter((b) => !b.dead);
+    meteors = meteors.filter((m) => !m.dead);
+
+    // ระบบสำรอง: หากชุดอุกกาบาตหมดเกลี้ยงโดยไม่ได้อยู่ในช่วงรอเวลา ให้ปล่อยโจทย์เดิมซ้ำ
+    if (meteors.length === 0 && pendingSpawnMode === null && !questionLocked && currentQuestion) {
+      spawnMeteorWave(currentQuestion);
+    }
+
+    // อัปเดตเอฟเฟกต์อนุภาค วงคลื่น และข้อความลอย
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt; // แรงโน้มถ่วงอ่อน ๆ
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += 320 * dt;
+      sw.alpha -= 2.1 * dt;
+      if (sw.alpha <= 0) {
+        shockwaves.splice(i, 1);
+      }
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 48 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 9. RENDER LOGIC (วาดทุกเฟรมบน Canvas 2D)
+  // =========================================================================
+  function render(timeSec) {
+    ctx.save();
+
+    // พื้นหลังอวกาศ #121d3a
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#3b2a8f'); bg.addColorStop(0.55, '#243a8a'); bg.addColorStop(1, '#14204a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    // nebula glows
+    [[0.15, 0.35, 160, 'rgba(255,120,200,0.22)'], [0.85, 0.65, 190, 'rgba(90,220,255,0.18)'], [0.5, 0.9, 220, 'rgba(255,200,90,0.12)']].forEach(n => {
+      const gx = n[0] * W, gy = n[1] * H;
+      const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, n[2]);
+      rg.addColorStop(0, n[3]); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg; ctx.fillRect(gx - n[2], gy - n[2], n[2] * 2, n[2] * 2);
+    });
+
+    // เอฟเฟกต์จอสั่น
+    if (shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * 2 * shakeIntensity;
+      const sy = (Math.random() - 0.5) * 2 * shakeIntensity;
+      ctx.translate(sx, sy);
+    }
+
+    // 1. ดาวขาว 60 ดวงกะพริบ (รัศมี 0.7 - 2.5px)
+    for (let i = 0; i < bgStars.length; i++) {
+      const s = bgStars[i];
+      const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * s.speed + s.phase));
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.rx * W, s.ry * H, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. ดาวเคราะห์มีวงแหวนขวาบน (กลาง x = W - 96, y = 128)
+    const planetX = W - 96;
+    const planetY = 128;
+    ctx.save();
+    ctx.translate(planetX, planetY);
+
+    // ตัวดาวเคราะห์ r70 #33437a
+    ctx.fillStyle = '#ff9ec7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 70, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-26, -30, 18, 9, -0.6, 0, Math.PI * 2); ctx.fill();
+
+    // หลุมอุกกาบาตบนดาวเคราะห์ #263765
+    ctx.fillStyle = '#ff7fb0';
+    ctx.beginPath();
+    ctx.arc(-24, -18, 13, 0, Math.PI * 2);
+    ctx.arc(20, 16, 17, 0, Math.PI * 2);
+    ctx.arc(-8, 28, 9, 0, Math.PI * 2);
+    ctx.arc(26, -24, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // วงแหวนวงรี 118x34 เส้น 9px #6f7fc0 โปร่ง 0.45
+    ctx.save();
+    ctx.rotate(-0.28);
+    ctx.strokeStyle = 'rgba(255, 224, 138, 0.8)';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 118, 34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+
+    // ดาวเล็กสีเขียวมิ้นต์มีหน้ายิ้ม (ซ้ายล่าง)
+    {
+      const px2 = 54, py2 = H * 0.58, bob = Math.sin(timeSec * 1.6) * 5;
+      ctx.save(); ctx.translate(px2, py2 + bob);
+      ctx.fillStyle = '#7ef0d0'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1f6f63';
+      ctx.beginPath(); ctx.arc(-8, -3, 2.6, 0, Math.PI * 2); ctx.arc(8, -3, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1f6f63'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 2, 7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,120,150,0.55)';
+      ctx.beginPath(); ctx.arc(-15, 7, 4, 0, Math.PI * 2); ctx.arc(15, 7, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. วาดวงคลื่นกระแทก (Shockwaves)
+    for (const sw of shockwaves) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, sw.alpha)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. วาดกระสุนแสง (แคปซูลตั้ง 6x26 ขาว ไส้ #9df5ff มีแสงรอบ)
+    for (const b of bullets) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.shadowColor = '#9df5ff';
+      ctx.shadowBlur = 12;
+
+      // แคปซูลนอกสีขาว
+      ctx.fillStyle = '#ffffff';
+      drawRoundRect(ctx, -3, -13, 6, 26, 3);
+      ctx.fill();
+
+      // ไส้ใน #9df5ff
+      ctx.fillStyle = '#9df5ff';
+      drawRoundRect(ctx, -1.5, -10, 3, 20, 1.5);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5. วาดอุกกาบาต (ก้อนหินขอบหยัก 11 มุม รัศมี 34 สลับ x0.86)
+    for (const m of meteors) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // วาดตัวก้อนหมุนเอียงนิด ๆ
+      ctx.save();
+      ctx.rotate(m.rotAngle);
+      ctx.beginPath();
+      for (let i = 0; i < m.vertices.length; i++) {
+        const v = m.vertices[i];
+        if (i === 0) ctx.moveTo(v.dx, v.dy);
+        else ctx.lineTo(v.dx, v.dy);
+      }
+      ctx.closePath();
+
+      ctx.fillStyle = m.color;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = m.borderColor;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-14, -16, 9, 5, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // ป้ายตัวเลขสีขาว + หน้าน่ารัก
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath();
+      ctx.arc(0, -5, 23, 0, Math.PI * 2);
+      ctx.fill();
+      const label = String(m.value);
+      const fontSize = label.length >= 4 ? 19 : label.length === 3 ? 23 : 28;
+      ctx.font = `bold ${fontSize}px 'Mali', 'Noto Sans Thai', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#3b2566';
+      ctx.fillText(label, 0, -4);
+      ctx.fillStyle = '#3b2566';
+      ctx.beginPath();
+      ctx.arc(-9, 22, 2.4, 0, Math.PI * 2);
+      ctx.arc(9, 22, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#3b2566';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 21, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,100,140,0.5)';
+      ctx.beginPath();
+      ctx.arc(-17, 25, 3.2, 0, Math.PI * 2);
+      ctx.arc(17, 25, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 6. วาดยานอวกาศ (y = H - 66)
+    drawSpaceship(ship.x, ship.y, ship.flamePhase);
+
+    // 7. วาดอนุภาคดาวกระจาย
+    for (const p of particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. วาดข้อความลอย (+100 / คอมโบ / หลุดไปแล้ว)
+    for (const ft of floatingTexts) {
+      const alpha = Math.min(1, ft.life * 1.4);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = `bold ${ft.size}px 'Mali', 'Noto Sans Thai', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#0b1430';
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // 9. วาด HUD บน Canvas (2 แถวทุกความกว้าง)
+    drawHUD();
+
+    // 10. แฟลชขาวตอนยิงถูก
+    if (screenFlashAlpha > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${screenFlashAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  function drawSpaceship(x, y, flamePhase) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // ไฟท้ายสองดวง #ffb703 ไส้ #fff3b0 วูบวาบ
+    const flicker = Math.sin(flamePhase) * 4;
+    const leftFlameX = -14;
+    const rightFlameX = 14;
+    const flameBaseY = 28;
+
+    [leftFlameX, rightFlameX].forEach((fx) => {
+      // เปลวนอก #ffb703
+      ctx.fillStyle = '#ffb703';
+      ctx.beginPath();
+      ctx.moveTo(fx - 7, flameBaseY);
+      ctx.lineTo(fx + 7, flameBaseY);
+      ctx.lineTo(fx, flameBaseY + 18 + flicker);
+      ctx.closePath();
+      ctx.fill();
+
+      // ไส้ใน #fff3b0
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.moveTo(fx - 3.5, flameBaseY);
+      ctx.lineTo(fx + 3.5, flameBaseY);
+      ctx.lineTo(fx, flameBaseY + 11 + flicker * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // ครีบส้มสามเหลี่ยมสองข้าง #ff8c42
+    ctx.fillStyle = '#ff8c42';
+    // ครีบซ้าย
+    ctx.beginPath();
+    ctx.moveTo(-26, 2);
+    ctx.lineTo(-42, 26);
+    ctx.lineTo(-22, 24);
+    ctx.closePath();
+    ctx.fill();
+    // ครีบขวา
+    ctx.beginPath();
+    ctx.moveTo(26, 2);
+    ctx.lineTo(42, 26);
+    ctx.lineTo(22, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // ลำตัวสี่เหลี่ยมมน 60x60 r22 #5cc9ff
+    ctx.fillStyle = '#5cc9ff';
+    drawRoundRect(ctx, -30, -30, 60, 60, 22);
+    ctx.fill();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+
+    // ไฮไลต์บนลำตัวเล็กน้อยให้ดูมีมิติ
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    drawRoundRect(ctx, -22, -26, 44, 14, 10);
+    ctx.fill();
+
+    // หน้าต่างโดมกลม r17 #9be7ff ขอบ #0b2b4a
+    ctx.fillStyle = '#9be7ff';
+    ctx.beginPath();
+    ctx.arc(0, -2, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0b2b4a';
+    ctx.stroke();
+
+    // หน้ายิ้มน่ารักในโดมกระจก
+    ctx.fillStyle = '#0b2b4a';
+    ctx.beginPath();
+    ctx.arc(-6, -5, 2.2, 0, Math.PI * 2);
+    ctx.arc(6, -5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#0b2b4a';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, -1, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawHUD() {
+    // แถวบน: ชิปคะแนนซ้ายบน (x=16, y=14, กว้าง 138, สูง 44, r=16)
+    ctx.save();
+    ctx.fillStyle = 'rgba(11, 20, 48, 0.85)';
+    drawRoundRect(ctx, 16, 14, 138, 44, 16);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffb3d9';
+    ctx.stroke();
+
+    ctx.font = "bold 22px 'Mali', 'Noto Sans Thai', sans-serif";
+    ctx.fillStyle = '#ffe08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`คะแนน ${score}`, 16 + 69, 14 + 23);
+    ctx.restore();
+
+    // แถวบน: หัวใจ ❤ #ff5a76 ขวาบน ห่างกัน 34px (ที่เสียแล้วจาง 0.16)
+    ctx.save();
+    ctx.font = "bold 26px 'Mali', 'Noto Sans Thai', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < MAX_HEARTS; i++) {
+      // วาดจากขวาไปซ้าย: ดวงขวาสุดอยู่ที่ W - 28
+      const hx = W - 28 - (MAX_HEARTS - 1 - i) * 34;
+      const hy = 36;
+      ctx.globalAlpha = i < hearts ? 1.0 : 0.16;
+      ctx.fillStyle = '#ff5a76';
+      ctx.fillText('❤', hx, hy);
+    }
+    ctx.restore();
+
+    // แถวสอง: แถบโจทย์กลางจอ (กว้าง 268 สูง 74 r20 กลางที่ y=112)
+    const boxW = 268;
+    const boxH = 74;
+    const boxX = (W - boxW) / 2;
+    const boxY = 112 - boxH / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(11, 20, 48, 0.88)';
+    drawRoundRect(ctx, boxX, boxY, boxW, boxH, 20);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ff9ec7';
+    ctx.stroke();
+
+    // ป้ายเล็ก 'โจทย์' 15px #9fd0ff
+    ctx.font = "bold 15px 'Mali', 'Noto Sans Thai', sans-serif";
+    ctx.fillStyle = '#9fd0ff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('โจทย์', W / 2, boxY + 18);
+
+    // ข้อความโจทย์ 'a × b = ?' 30px ขาว (ก่อนกดเริ่มให้ว่าง ห้ามขึ้น undefined/NaN)
+    const qText = (gameState === 'HOWTO' || !currentQuestion) ? '' : String(currentQuestion.text);
+    ctx.font = "bold 30px 'Mali', 'Noto Sans Thai', sans-serif";
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(qText, W / 2, boxY + 48);
+
+    // ใต้แถบโจทย์: 'ผ่านแล้ว X/8' 18px #bfe3ff (y=166)
+    ctx.font = "bold 18px 'Mali', 'Noto Sans Thai', sans-serif";
+    ctx.fillStyle = '#bfe3ff';
+    ctx.fillText(`ผ่านแล้ว ${passedCount}/${MAX_QUESTIONS}`, W / 2, 166);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 10. MAIN ANIMATION LOOP (เริ่มครั้งเดียวหลังฟอนต์พร้อมหรือครบ 1.5 วิ)
+  // =========================================================================
+  let started = false;
+  let lastT = 0;
+
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (!lastT) lastT = t;
+    const dt = Math.max(0, Math.min(0.05, (t - lastT) / 1000));
+    lastT = t;
+
+    try {
+      update(dt);
+      render(t / 1000);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function startLoopOnce() {
+    if (started) return;
+    started = true;
+    requestAnimationFrame(loop);
+  }
+
+  // รอ document.fonts.ready หรือครบ 1.5 วินาที อย่างใดมาก่อน
+  const fallbackFontTimer = setTimeout(startLoopOnce, 1500);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready
+      .then(() => {
+        clearTimeout(fallbackFontTimer);
+        startLoopOnce();
+      })
+      .catch(() => {
+        clearTimeout(fallbackFontTimer);
+        startLoopOnce();
+      });
+  } else {
+    clearTimeout(fallbackFontTimer);
+    startLoopOnce();
+  }
+})();
+</script>
+</body>
+</html>
