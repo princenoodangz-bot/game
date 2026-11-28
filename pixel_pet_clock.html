@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>สัตว์เลี้ยงพิกเซลตั้งเวลา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="items.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Mali', sans-serif;
+      font-weight: 700;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #3b3f74;
+    }
+
+    canvas#gameCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    div#stage {
+      position: fixed;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    div#stage > * {
+      position: absolute;
+      pointer-events: auto;
+    }
+
+    /* HUD */
+    #hud {
+      background: #ffffff;
+      border: 4px solid #cdb4ff;
+      border-radius: 26px;
+      line-height: 1.25;
+      padding: 6px 84px 6px 16px;
+      box-shadow: 0 6px 0 rgba(142, 124, 195, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    #help {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      transform: translateY(-50%);
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #4cc9f0;
+      border: 4px solid #ffffff;
+      box-shadow: 0 4px 0 #2b9eb3;
+      color: #ffffff;
+      font-size: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    #help:active {
+      transform: translateY(calc(-50% + 2px));
+      box-shadow: 0 2px 0 #2b9eb3;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 24px;
+      width: 100%;
+    }
+
+    .hud-prog {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #8e7cc3;
+    }
+
+    .hud-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .hud-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #e6defa;
+      border: 2px solid #cdb4ff;
+    }
+
+    .hud-dot.done {
+      background: #48c9b8;
+      border-color: #22998a;
+    }
+
+    .hud-dot.curr {
+      background: #ffc94d;
+      border-color: #d99a14;
+      transform: scale(1.15);
+    }
+
+    .hud-score {
+      color: #d99a14;
+      white-space: nowrap;
+    }
+
+    .hud-main {
+      width: 100%;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .hud-title {
+      color: #5b4b8a;
+    }
+
+    .hud-time .t-hr {
+      color: #ff6b8b;
+    }
+
+    .hud-time .t-min {
+      color: #2bb5a6;
+    }
+
+    /* Chip & Cap */
+    #chip {
+      display: none;
+      background: #f1e8ff;
+      border: 4px solid #b49cf0;
+      border-radius: 24px;
+      padding: 4px 12px;
+      font-size: 30px;
+      color: #5b4b8a;
+      box-shadow: 0 5px 0 rgba(142, 124, 195, 0.25);
+    }
+
+    #cap {
+      display: none;
+      background: #fffdf7;
+      border: 4px solid #2bb5a6;
+      border-radius: 24px;
+      padding: 6px 14px;
+      font-size: 32px;
+      color: #5b4b8a;
+      box-shadow: 0 5px 0 rgba(34, 153, 138, 0.25);
+    }
+
+    .msg-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .c-hr {
+      color: #d8466c;
+    }
+
+    .c-min {
+      color: #16877b;
+    }
+
+    .chip-sub {
+      font-size: 22px;
+      margin-top: 2px;
+    }
+
+    /* Candy Buttons */
+    .candy-btn {
+      border-radius: 28px;
+      border: 4px solid #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1.05;
+      transition: transform 0.06s ease, opacity 0.12s ease;
+    }
+
+    .candy-btn:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+
+    .candy-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .candy-btn .b-main {
+      font-size: 40px;
+    }
+
+    .candy-btn .b-sub {
+      font-size: 22px;
+      margin-top: 2px;
+    }
+
+    .btn-hr {
+      background: #ff8fa3;
+      box-shadow: 0 7px 0 #d8607e;
+      color: #ffffff;
+    }
+
+    .btn-hr:active:not(:disabled) {
+      box-shadow: 0 3px 0 #d8607e;
+    }
+
+    .btn-min {
+      background: #48c9b8;
+      box-shadow: 0 7px 0 #22998a;
+      color: #ffffff;
+    }
+
+    .btn-min:active:not(:disabled) {
+      box-shadow: 0 3px 0 #22998a;
+    }
+
+    .btn-ok {
+      background: #ffc94d;
+      box-shadow: 0 7px 0 #d99a14;
+      color: #6a4100;
+    }
+
+    .btn-ok:active:not(:disabled) {
+      box-shadow: 0 3px 0 #d99a14;
+    }
+
+    /* Modals: HOWTO & END */
+    .overlay-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: #2b244073;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      margin: auto;
+      width: min(92vw, 28rem);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 14px 36px rgba(43, 36, 64, 0.35);
+      color: #2b2440;
+    }
+
+    .modal-title {
+      font-size: 28px;
+      color: #2b2440;
+      text-align: center;
+      margin: 0 0 12px 0;
+    }
+
+    .howto-goal {
+      font-size: 16px;
+      color: #dd7f00;
+      text-align: center;
+      margin: 0 0 14px 0;
+      line-height: 1.4;
+    }
+
+    .howto-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fff8ed;
+      border-radius: 16px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 15px;
+      color: #2b2440;
+      line-height: 1.4;
+    }
+
+    .howto-ico {
+      font-size: 20px;
+      flex-shrink: 0;
+      line-height: 1.3;
+    }
+
+    .howto-tip {
+      background: #f6f4fb;
+      border-radius: 16px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      margin-bottom: 18px;
+      font-size: 14px;
+      color: #6b6480;
+      line-height: 1.45;
+    }
+
+    .modal-cta {
+      width: 100%;
+      height: 56px;
+      background: #ff9f1c;
+      border: none;
+      border-bottom: 4px solid #dd7f00;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 22px;
+      cursor: pointer;
+      display: block;
+    }
+
+    .modal-cta:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    #end {
+      display: none;
+      z-index: 75;
+    }
+
+    .end-stars {
+      font-size: 46px;
+      text-align: center;
+      margin: 10px 0;
+      letter-spacing: 6px;
+    }
+
+    .end-save {
+      font-size: 16px;
+      text-align: center;
+      min-height: 24px;
+      margin: -8px 0 14px 0;
+      color: #6b6480;
+      line-height: 1.4;
+    }
+
+    .btn-hub {
+      display: none;
+      width: 100%;
+      height: 52px;
+      line-height: 52px;
+      margin-top: 10px;
+      border-radius: 999px;
+      background: #e6defa;
+      border-bottom: 4px solid #b49cf0;
+      color: #5b4b8a;
+      font-size: 19px;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .end-score {
+      font-size: 28px;
+      color: #dd7f00;
+      text-align: center;
+      margin: 8px 0 22px 0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="stage">
+    <div id="hud"></div>
+    <div id="chip"></div>
+    <div id="cap"></div>
+    <button type="button" class="candy-btn btn-hr" id="btn0">
+      <span class="b-main">−1</span>
+      <span class="b-sub">ชั่วโมง</span>
+    </button>
+    <button type="button" class="candy-btn btn-min" id="btn1">
+      <span class="b-main">−5</span>
+      <span class="b-sub">นาที</span>
+    </button>
+    <button type="button" class="candy-btn btn-ok" id="btn2">
+      <span class="b-main">✓</span>
+      <span class="b-sub">ตั้งเวลา</span>
+    </button>
+    <button type="button" class="candy-btn btn-min" id="btn3">
+      <span class="b-main">+5</span>
+      <span class="b-sub">นาที</span>
+    </button>
+    <button type="button" class="candy-btn btn-hr" id="btn4">
+      <span class="b-main">+1</span>
+      <span class="b-sub">ชั่วโมง</span>
+    </button>
+  </div>
+
+  <!-- การ์ดวิธีเล่น (จอแรก) -->
+  <div id="howto" class="overlay-modal">
+    <div class="modal-card">
+      <h2 class="modal-title">วิธีเล่น</h2>
+      <p class="howto-goal">🎯 หมุนเข็มนาฬิกาให้ตรงเวลา พาน้องโมจิทำกิจวัตรให้ครบทั้งวัน!</p>
+      <div class="howto-step">
+        <span class="howto-ico">👀</span>
+        <span>อ่านการ์ดด้านบน เช่น 🍳 กินข้าวเช้า 6 นาฬิกา 30 นาที</span>
+      </div>
+      <div class="howto-step">
+        <span class="howto-ico">🎨</span>
+        <span>เข็มสั้น (สีชมพู) บอกนาฬิกา · เข็มยาว (สีเขียว) บอกนาที</span>
+      </div>
+      <div class="howto-step">
+        <span class="howto-ico">🔄</span>
+        <span>ลากวนบนหน้าปัด หรือกด +5 / −5 นาที และ +1 / −1 ชั่วโมง เข็มสั้นจะเดินตามเอง</span>
+      </div>
+      <div class="howto-tip">
+        💡 เข็มยาวเดิน 1 ตัวเลข = 5 นาที • หมุนครบ 1 รอบ = 1 ชั่วโมง • ตั้งแต่ 13 นาฬิกา: เลขที่เข็มสั้นชี้หรือผ่านมาแล้ว + 12 (เช่น ชี้หรือผ่านเลข 6 มาแล้ว = 18 นาฬิกา) • 12 นาฬิกากว่า ๆ ยังอ่านว่า 12
+      </div>
+      <button type="button" id="btnStart" class="modal-cta">เริ่มเล่น! 🚀</button>
+      <button type="button" id="btnResume" class="modal-cta" style="display: none;">เข้าใจแล้ว! 👍</button>
+    </div>
+  </div>
+
+  <!-- การ์ดจบวัน -->
+  <div id="end" class="overlay-modal">
+    <div class="modal-card">
+      <h2 class="modal-title">เก่งมาก! 🎉</h2>
+      <div id="endStars" class="end-stars">⭐⭐⭐</div>
+      <div id="endScore" class="end-score">คะแนน 0</div>
+      <div id="endSave" class="end-save"></div>
+      <button type="button" id="btnNextDay" class="modal-cta">เล่นวันใหม่</button>
+      <a id="btnHub" href="index.html" class="btn-hub">กลับศูนย์รวมเกม 🏠</a>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. เชื่อมระบบโรงเรียน (Supabase + ไอเทม)
+    // =========================================================================
+    const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+    let supabaseClient = null;
+    try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.error(e); }
+    const urlParams = new URLSearchParams(window.location.search);
+    const studentId = urlParams.get('student_id');
+    const gameId = urlParams.get('game_id') || 'pixel_pet_clock';
+
+    // ไอเทม: HP_50 = ได้โบนัสคะแนน +25 ต่อข้อที่ตอบถูก, TIME_20 = โชว์เลขนาทีบนหน้าปัดตลอด (ตัวช่วย)
+    let bonusPerCorrect = 0;
+    let alwaysShowMinutes = false;
+    try {
+      applyItems(gameId, {
+        HP_50: () => { bonusPerCorrect = 25; },
+        TIME_20: () => { alwaysShowMinutes = true; }
+      });
+    } catch (e) { console.error(e); }
+
+    // =========================================================================
+    // 1. ค่าคงที่และข้อมูลเกม
+    // =========================================================================
+    const DAYS = [
+      {
+        s: [5, 0],
+        ev: [
+          ['🐣', 'ไข่ฟัก', 6, 0],
+          ['🍳', 'กินข้าวเช้า', 6, 30],
+          ['🍚', 'กินข้าวกลางวัน', 11, 30],
+          ['🎨', 'เรียนวาดรูป', 13, 0],
+          ['🏠', 'กลับบ้าน', 15, 45],
+          ['🌷', 'รดน้ำต้นไม้', 17, 10],
+          ['🌙', 'เข้านอน', 20, 40]
+        ]
+      },
+      {
+        s: [6, 0],
+        ev: [
+          ['🐣', 'ไข่ฟัก', 7, 0],
+          ['🍞', 'กินขนมปังกับนม', 7, 30],
+          ['🍜', 'กินก๋วยเตี๋ยวกับยาย', 12, 30],
+          ['😴', 'นอนกลางวัน', 14, 0],
+          ['🍉', 'กินแตงโม', 15, 15],
+          ['🚲', 'ปั่นจักรยาน', 16, 35],
+          ['🌙', 'เข้านอน', 20, 5]
+        ]
+      }
+    ];
+
+    const TALL = {
+      w: 720,
+      h: 1240,
+      hud: [16, 8, 688, 192],
+      body: [40, 214, 640, 866],
+      lcd: [120, 240, 480, 300],
+      dial: [360, 805, 245],
+      chip: [22, 204, 676, 132],
+      cap: [16, 1086, 688, 148]
+    };
+
+    const WIDE = {
+      w: 1280,
+      h: 720,
+      hud: [12, 6, 1068, 116],
+      body: [30, 135, 1030, 570],
+      lcd: [60, 152, 410, 348],
+      dial: [770, 420, 270],
+      chip: [50, 512, 430, 182],
+      cap: [50, 512, 430, 182]
+    };
+
+    const MOJI_SPRITE = [
+      '..##....##..',
+      '.#..#..#..#.',
+      '.#..####..#.',
+      '#..........#',
+      '#..#....#..#',
+      '#..#....#..#',
+      '#....##....#',
+      '#.##....##.#',
+      '#..........#',
+      '.#........#.',
+      '..########..',
+      '..#......#..'
+    ];
+
+    const EGG_SPRITE = [
+      '....####....',
+      '...#....#...',
+      '..#......#..',
+      '.#........#.',
+      '.#...##...#.',
+      '#...#..#...#',
+      '#..........#',
+      '#..#....#..#',
+      '.#..####..#.',
+      '.#........#.',
+      '..#......#..',
+      '...######...'
+    ];
+
+    const STARS_BG = [
+      [0.08, 0.09, 3.2, 0.0], [0.18, 0.22, 2.4, 1.2], [0.29, 0.07, 3.8, 2.4],
+      [0.42, 0.16, 2.5, 0.7], [0.55, 0.06, 3.5, 3.1], [0.68, 0.19, 2.8, 1.9],
+      [0.81, 0.08, 3.6, 0.4], [0.91, 0.24, 2.6, 2.7], [0.12, 0.36, 2.2, 1.5],
+      [0.87, 0.38, 3.0, 0.9], [0.05, 0.52, 2.7, 2.1], [0.94, 0.55, 2.4, 1.1]
+    ];
+
+    // =========================================================================
+    // 2. ตัวแปรสถานะเกมทั้งหมด (ประกาศระดับบนสุดพร้อมค่าเริ่มต้น)
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageEl = document.getElementById('stage');
+    const hudEl = document.getElementById('hud');
+    const chipEl = document.getElementById('chip');
+    const capEl = document.getElementById('cap');
+    const howtoEl = document.getElementById('howto');
+    const endEl = document.getElementById('end');
+    const btnStartEl = document.getElementById('btnStart');
+    const btnResumeEl = document.getElementById('btnResume');
+    const btnNextDayEl = document.getElementById('btnNextDay');
+    const endStarsEl = document.getElementById('endStars');
+    const endScoreEl = document.getElementById('endScore');
+    const endSaveEl = document.getElementById('endSave');
+    const btnHubEl = document.getElementById('btnHub');
+    const candyBtns = [
+      document.getElementById('btn0'),
+      document.getElementById('btn1'),
+      document.getElementById('btn2'),
+      document.getElementById('btn3'),
+      document.getElementById('btn4')
+    ];
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let LY = W + 74 >= H ? WIDE : TALL;
+    let sc = 1;
+    let ox = 0;
+    let oy = 0;
+
+    let gameState = 'HOWTO';
+    let pausedFrom = 'READ';
+    let dayIdx = 0;
+    let evIdx = 0;
+    let score = 0;
+    let streak = 0;
+    let firstTry = 0;
+    let missCount = 0;
+    let stateT = 0;
+    let setT = 0;
+    let startMin = DAYS[0].s[0] * 60 + DAYS[0].s[1];
+    let setMin = startMin;
+    let worldMin = startMin;
+    let lastCommitted = -1;
+    let dragId = -1;
+    let lastAng = 0;
+    let dragAcc = 0;
+    let isTurning = false;
+    let turnDir = 0;
+    let turnCount = 0;
+    let turnAccT = 0;
+    let hatched = false;
+
+    let lapseStartMin = 0;
+    let lapseTargetMin = 0;
+    let demoAccT = 0;
+    let particles = [];
+    let animClock = 0;
+    let lastFrameT = 0;
+    let blockTouchUntil = 0;
+    let activeTimers = [];
+    let audioCtx = null;
+
+    // =========================================================================
+    // 3. ระบบเสียงสังเคราะห์ (Web Audio API)
+    // =========================================================================
+    function ensureAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function playTone(freq, dur, type, vol, delay) {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime + (delay || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol || 0.14, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+
+    function playTick() {
+      playTone(680, 0.045, 'triangle', 0.11, 0);
+    }
+
+    function playClick() {
+      playTone(520, 0.06, 'sine', 0.13, 0);
+    }
+
+    function playSuccessChord() {
+      playTone(523.25, 0.28, 'triangle', 0.16, 0);
+      playTone(659.25, 0.30, 'triangle', 0.16, 0.08);
+      playTone(783.99, 0.36, 'triangle', 0.18, 0.16);
+      playTone(1046.5, 0.45, 'triangle', 0.16, 0.24);
+    }
+
+    function playFailSound() {
+      playTone(330, 0.18, 'sawtooth', 0.09, 0);
+      playTone(261.63, 0.28, 'sawtooth', 0.09, 0.14);
+    }
+
+    function playFinaleFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.11, 0.22, 0.33, 0.5, 0.64];
+      for (let i = 0; i < notes.length; i++) {
+        playTone(notes[i], 0.32, 'triangle', 0.16, times[i]);
+      }
+    }
+
+    // =========================================================================
+    // 4. ฟังก์ชันช่วยคำนวณเวลาและข้อความภาษาไทย
+    // =========================================================================
+    function cur() {
+      return DAYS[dayIdx].ev[Math.min(evIdx, 6)];
+    }
+
+    function tg() {
+      const e = cur();
+      return e[2] * 60 + e[3];
+    }
+
+    function formatThai(m) {
+      return Math.floor(m / 60) + ' นาฬิกา' + (m % 60 ? ' ' + (m % 60) + ' นาที' : '');
+    }
+
+    function formatThaiColored(m, hrCls, minCls) {
+      const h = Math.floor(m / 60);
+      const min = m % 60;
+      let html = `<span class="${hrCls}">${h} นาฬิกา</span>`;
+      if (min) {
+        html += ` <span class="${minCls}">${min} นาที</span>`;
+      }
+      return html;
+    }
+
+    function buildExplanation(t) {
+      const h = Math.floor(t / 60) % 12 || 12;
+      const m = t % 60;
+      const part1 = 'เข็มสั้น' + (m ? 'ผ่านเลข ' + h + ' มาแล้ว' : 'ชี้เลข ' + h);
+      const part2 = ' · เข็มยาวชี้เลข ' + (m / 5 || 12);
+      const part3 = t >= 780 ? ' · ' + h + ' + 12 = ' + Math.floor(t / 60) : '';
+      return part1 + part2 + part3 + ' → ' + formatThai(t);
+    }
+
+    function buildExplanationColored(t) {
+      const h = Math.floor(t / 60) % 12 || 12;
+      const m = t % 60;
+      const part1 = 'เข็มสั้น' + (m ? 'ผ่านเลข ' + h + ' มาแล้ว' : 'ชี้เลข ' + h);
+      const part2 = ' · เข็มยาวชี้เลข ' + (m / 5 || 12);
+      const part3 = t >= 780 ? ' · ' + h + ' + 12 = ' + Math.floor(t / 60) : '';
+      return part1 + part2 + part3 + ' → ' + formatThaiColored(t, 'c-hr', 'c-min');
+    }
+
+    function ok() {
+      return (
+        gameState === 'SET' &&
+        !isTurning &&
+        setT >= 0.4 &&
+        setMin !== startMin &&
+        setMin !== lastCommitted
+      );
+    }
+
+    // =========================================================================
+    // 5. การอัปเดต DOM (HUD, Chip, Cap, ปุ่ม)
+    // =========================================================================
+    function fitHudText() {
+      const mains = hudEl.querySelectorAll('.hud-main');
+      const baseSize = LY === TALL ? 36 : 42;
+      for (let i = 0; i < mains.length; i++) {
+        const el = mains[i];
+        const isTallTime = LY === TALL && el.classList.contains('hud-time');
+        let fs = isTallTime ? 60 : baseSize;
+        el.style.fontSize = fs + 'px';
+        while (el.scrollWidth > el.clientWidth && fs > 18) {
+          fs -= 2;
+          el.style.fontSize = fs + 'px';
+        }
+      }
+    }
+
+    function renderHud() {
+      const ev = cur();
+      const targetMin = tg();
+      const stepNum = Math.min(evIdx + 1, 7);
+      let dotsHtml = '';
+      for (let i = 0; i < 7; i++) {
+        let cls = 'hud-dot';
+        if (i < evIdx) cls += ' done';
+        else if (i === evIdx) cls += ' curr';
+        dotsHtml += `<span class="${cls}"></span>`;
+      }
+
+      const titleStr = evIdx ? `${ev[0]} ${ev[1]}` : '🐣 ไข่จะฟักตอน';
+      const timeHtml = formatThaiColored(targetMin, 't-hr', 't-min');
+
+      if (LY === TALL) {
+        hudEl.innerHTML = `
+          <div class="hud-top">
+            <div class="hud-prog">
+              <span>ข้อ ${stepNum}/7</span>
+              <span class="hud-dots">${dotsHtml}</span>
+            </div>
+            <div class="hud-score">⭐ ${score}</div>
+          </div>
+          <div class="hud-main hud-title" style="font-size:36px;">${titleStr}</div>
+          <div class="hud-main hud-time" style="font-size:60px;">${timeHtml}</div>
+          <button type="button" id="help" aria-label="วิธีเล่น">❔</button>
+        `;
+      } else {
+        hudEl.innerHTML = `
+          <div class="hud-top">
+            <div class="hud-prog">
+              <span>ข้อ ${stepNum}/7</span>
+              <span class="hud-dots">${dotsHtml}</span>
+            </div>
+            <div class="hud-score">⭐ ${score}</div>
+          </div>
+          <div class="hud-main" style="font-size:42px;">
+            <span class="hud-title">${titleStr}</span>
+            <span class="hud-time"> · ${timeHtml}</span>
+          </div>
+          <button type="button" id="help" aria-label="วิธีเล่น">❔</button>
+        `;
+      }
+
+      const helpBtn = document.getElementById('help');
+      if (helpBtn) {
+        helpBtn.addEventListener('pointerdown', onHelpClick);
+      }
+      fitHudText();
+    }
+
+    function writeChip() {
+      const t = tg();
+      const line1 = 'นาฬิกาของหนู: ' + formatThaiColored(setMin, 'c-hr', 'c-min');
+      const hint1 =
+        setMin % 60 === t % 60
+          ? 'เข็มยาวถูกแล้ว 👍 ดูเข็มสั้นอีกที'
+          : 'ดูเข็มยาวอีกที นับทีละ 5';
+      const hint2 = t >= 780 ? ' · ตั้งแต่ 13 นาฬิกา ลบ 12 ก่อนนะ' : '';
+      chipEl.innerHTML = `<div class="msg-inner"><div>${line1}</div><div class="chip-sub">${hint1}${hint2}</div></div>`;
+    }
+
+    function writeCap(prefixText) {
+      const expHtml = buildExplanationColored(tg());
+      capEl.innerHTML = `<div class="msg-inner"><div>${prefixText} · ${expHtml}</div></div>`;
+      const inner = capEl.firstElementChild;
+      if (inner) {
+        let fs = 32;
+        inner.style.fontSize = fs + 'px';
+        while (inner.scrollHeight > capEl.clientHeight - 8 && fs > 18) {
+          fs -= 2;
+          inner.style.fontSize = fs + 'px';
+        }
+      }
+    }
+
+    function syncControlsUI() {
+      const isSet = gameState === 'SET';
+      const canPressStep = isSet && !isTurning;
+      const canPressOk = ok();
+
+      for (let i = 0; i < 5; i++) {
+        const b = candyBtns[i];
+        if (LY === TALL && gameState === 'ACT') {
+          b.style.display = 'none';
+        } else {
+          b.style.display = 'flex';
+        }
+        if (i === 2) {
+          b.disabled = !canPressOk;
+        } else {
+          b.disabled = !canPressStep;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. การจัดวางหน้าจอ (layout)
+    // =========================================================================
+    function applyBox(el, rect) {
+      el.style.left = rect[0] + 'px';
+      el.style.top = rect[1] + 'px';
+      el.style.width = rect[2] + 'px';
+      el.style.height = rect[3] + 'px';
+    }
+
+    function layout() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      LY = W + 74 >= H ? WIDE : TALL;
+      sc = Math.min(W / LY.w, H / LY.h);
+      ox = (W - LY.w * sc) / 2;
+      oy = (H - LY.h * sc) / 2;
+
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
+
+      stageEl.style.left = ox + 'px';
+      stageEl.style.top = oy + 'px';
+      stageEl.style.width = LY.w + 'px';
+      stageEl.style.height = LY.h + 'px';
+      stageEl.style.transform = `scale(${sc})`;
+
+      applyBox(hudEl, LY.hud);
+      applyBox(chipEl, LY.chip);
+      applyBox(capEl, LY.cap);
+
+      for (let i = 0; i < 5; i++) {
+        const b = candyBtns[i];
+        if (LY === TALL) {
+          const xs = [30, 142, 285, 474, 586];
+          b.style.left = xs[i] + 'px';
+          b.style.top = '1100px';
+          b.style.width = (i === 2 ? 150 : 104) + 'px';
+          b.style.height = '110px';
+        } else {
+          const ys = [611, 496, 355, 240, 125];
+          b.style.left = '1120px';
+          b.style.top = ys[i] + 'px';
+          b.style.width = '140px';
+          b.style.height = (i === 2 ? 130 : 104) + 'px';
+        }
+      }
+
+      renderHud();
+      if (chipEl.style.display === 'block') writeChip();
+      if (capEl.style.display === 'block') {
+        writeCap(missCount >= 3 ? 'มาดูด้วยกันนะ' : 'ตรงเวลาเป๊ะ!');
+      }
+      syncControlsUI();
+    }
+
+    // =========================================================================
+    // 7. กลไกการเปลี่ยนเวลาและการเปลี่ยนสถานะเกม
+    // =========================================================================
+    function step(d) {
+      if (gameState !== 'SET') return false;
+      const next = Math.max(startMin, Math.min(1435, setMin + d));
+      if (next === setMin) return false;
+      setMin = next;
+      playTick();
+      return true;
+    }
+
+    function startHourTurn(dir) {
+      if (gameState !== 'SET' || isTurning) return;
+      isTurning = true;
+      turnDir = dir;
+      turnCount = 0;
+      turnAccT = 0;
+      // เดินขั้นแรกทันทีเพื่อตอบสนองฉับไว และเดินให้ครบ 12 ครั้งใน 0.6 วิ
+      if (step(5 * turnDir)) {
+        turnCount = 1;
+      } else {
+        isTurning = false;
+      }
+    }
+
+    function enterState(nextState) {
+      gameState = nextState;
+      stateT = 0;
+
+      if (nextState === 'READ') {
+        dragId = -1;
+        isTurning = false;
+      } else if (nextState === 'SET') {
+        setT = 0;
+        dragId = -1;
+        isTurning = false;
+      } else if (nextState === 'LAPSE') {
+        dragId = -1;
+        isTurning = false;
+        lapseStartMin = worldMin;
+        lapseTargetMin = setMin;
+      } else if (nextState === 'FAIL') {
+        streak = 0;
+        missCount++;
+        writeChip();
+        playFailSound();
+      } else if (nextState === 'DEMO') {
+        demoAccT = 0;
+      } else if (nextState === 'ACT') {
+        hatched = true;
+        spawnCelebrationStars();
+        playSuccessChord();
+      } else if (nextState === 'FINALE') {
+        spawnCelebrationStars();
+        playFinaleFanfare();
+      } else if (nextState === 'END') {
+        const starsN = firstTry >= 6 ? 3 : firstTry >= 4 ? 2 : 1;
+        endStarsEl.textContent = '⭐'.repeat(starsN);
+        endScoreEl.textContent = 'คะแนน ' + score;
+        endEl.style.display = 'flex';
+        saveScore();
+      }
+
+      syncControlsUI();
+    }
+
+    function commitTime() {
+      if (!ok()) return;
+      playClick();
+      lastCommitted = setMin;
+      enterState('LAPSE');
+    }
+
+    function spawnCelebrationStars() {
+      const lcd = LY.lcd;
+      const cx = lcd[0] + lcd[2] / 2;
+      const cy = lcd[1] + lcd[3] / 2;
+      const colors = ['#ffc94d', '#ff6b8b', '#48c9b8', '#ffffff', '#cdb4ff'];
+      for (let i = 0; i < 24; i++) {
+        const ang = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25;
+        const spd = 110 + Math.random() * 190;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * 80,
+          y: cy + (Math.random() - 0.5) * 60,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          size: 8 + Math.random() * 8,
+          color: colors[i % colors.length],
+          life: 1.0 + Math.random() * 0.8,
+          maxLife: 1.8,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // บันทึกคะแนน + XP + เหรียญ เมื่อจบวัน
+    let saving = false;
+    async function saveScore() {
+      if (saving) return;
+      saving = true;
+      btnHubEl.style.display = 'block';
+      if (!studentId || !supabaseClient) {
+        endSaveEl.textContent = 'โหมดทดลองเล่น: ไม่ได้บันทึกคะแนน';
+        saving = false;
+        return;
+      }
+      endSaveEl.textContent = 'กำลังบันทึกคะแนน...';
+      try {
+        const realGameId = await resolveGameId(supabaseClient, gameId);
+        if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games');
+        const { error } = await supabaseClient
+          .from('scores')
+          .insert([{ student_id: studentId, game_id: realGameId, score: score }]);
+        if (error) throw error;
+
+        let xpMultiplier = 1, coinDivisor = 10;
+        try {
+          const { data: g } = await supabaseClient
+            .from('games').select('reward_xp_multiplier, reward_coin_divisor')
+            .eq('id', realGameId).single();
+          if (g) {
+            xpMultiplier = Number(g.reward_xp_multiplier) || 1;
+            coinDivisor = Number(g.reward_coin_divisor) || 10;
+          }
+        } catch (_) {}
+        const earnedXP = Math.round(score * xpMultiplier);
+        const earnedCoins = Math.floor(score / coinDivisor);
+
+        const { data: st, error: stErr } = await supabaseClient
+          .from('students').select('coins, xp, xp_math').eq('id', studentId).single();
+        if (stErr || !st) throw (stErr || new Error('ไม่พบนักเรียน'));
+        const updated = {
+          coins: (st.coins || 0) + earnedCoins,
+          xp: (st.xp || 0) + earnedXP,
+          xp_math: (st.xp_math || 0) + earnedXP
+        };
+        const { error: upErr } = await supabaseClient.from('students').update(updated).eq('id', studentId);
+        if (upErr) throw upErr;
+
+        try {
+          const local = JSON.parse(localStorage.getItem('schoolquest_student'));
+          if (local && local.id === studentId) {
+            Object.assign(local, updated);
+            localStorage.setItem('schoolquest_student', JSON.stringify(local));
+          }
+        } catch (_) {}
+        endSaveEl.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} XP | 🪙 ${earnedCoins} เหรียญ`;
+        endSaveEl.style.color = '#16877b';
+      } catch (err) {
+        console.error('Error saving score:', err);
+        endSaveEl.textContent = 'เกิดข้อผิดพลาดในการบันทึกคะแนน ❌ ' + (err && err.message ? err.message : '');
+        endSaveEl.style.color = '#d8466c';
+      }
+      saving = false;
+    }
+
+    function clearAllTimers() {
+      for (let i = 0; i < activeTimers.length; i++) {
+        clearTimeout(activeTimers[i]);
+      }
+      activeTimers = [];
+    }
+
+    function newGame(keepDay) {
+      clearAllTimers();
+      endEl.style.display = 'none';
+      endSaveEl.textContent = '';
+      endSaveEl.style.color = '';
+      btnHubEl.style.display = 'none';
+      if (!keepDay) {
+        dayIdx = 0;
+      }
+      evIdx = 0;
+      score = 0;
+      streak = 0;
+      firstTry = 0;
+      missCount = 0;
+      stateT = 0;
+      setT = 0;
+      const s = DAYS[dayIdx].s;
+      startMin = s[0] * 60 + s[1];
+      setMin = startMin;
+      worldMin = startMin;
+      lastCommitted = -1;
+      dragId = -1;
+      lastAng = 0;
+      dragAcc = 0;
+      isTurning = false;
+      turnCount = 0;
+      turnAccT = 0;
+      hatched = false;
+      particles = [];
+      chipEl.style.display = 'none';
+      capEl.style.display = 'none';
+      renderHud();
+      enterState('READ');
+    }
+
+    // =========================================================================
+    // 8. อัปเดตลอจิกในแต่ละเฟรม (update)
+    // =========================================================================
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.rot += 3 * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function update(dt) {
+      animClock += dt;
+      updateParticles(dt);
+
+      if (gameState === 'HOWTO' || gameState === 'PAUSED' || gameState === 'END') {
+        return;
+      }
+
+      if (gameState === 'SET') {
+        setT += dt;
+        if (isTurning) {
+          turnAccT += dt;
+          const interval = 0.6 / 12;
+          while (turnAccT >= interval && isTurning) {
+            turnAccT -= interval;
+            if (turnCount >= 12) {
+              isTurning = false;
+              break;
+            }
+            if (step(5 * turnDir)) {
+              turnCount++;
+              if (turnCount >= 12) {
+                isTurning = false;
+                break;
+              }
+            } else {
+              isTurning = false;
+              break;
+            }
+          }
+        }
+        syncControlsUI();
+        return;
+      }
+
+      stateT += dt;
+
+      if (gameState === 'READ') {
+        if (stateT >= 0.6) {
+          enterState('SET');
+        }
+      } else if (gameState === 'LAPSE') {
+        const p = Math.min(1, stateT / 1.2);
+        const ease = 1 - Math.pow(1 - p, 2);
+        worldMin = lapseStartMin + (lapseTargetMin - lapseStartMin) * ease;
+        if (p >= 1) {
+          worldMin = setMin;
+          if (setMin === tg()) {
+            streak++;
+            score += 100 + Math.min(100, 25 * (streak - 1)) + bonusPerCorrect;
+            if (missCount === 0) firstTry++;
+            renderHud();
+            writeCap('ตรงเวลาเป๊ะ!');
+            enterState('ACT');
+          } else {
+            enterState('FAIL');
+          }
+        }
+      } else if (gameState === 'FAIL') {
+        if (stateT >= 1.2) {
+          worldMin = startMin;
+          if (missCount < 3) {
+            enterState('SET');
+          } else {
+            enterState('DEMO');
+          }
+        }
+      } else if (gameState === 'DEMO') {
+        demoAccT += dt;
+        while (demoAccT >= 0.05) {
+          demoAccT -= 0.05;
+          const diff = tg() - setMin;
+          if (diff === 0) {
+            worldMin = tg();
+            writeCap('มาดูด้วยกันนะ');
+            enterState('ACT');
+            break;
+          }
+          setMin += 5 * Math.sign(diff);
+          worldMin = setMin;
+          playTick();
+          if (setMin === tg()) {
+            writeCap('มาดูด้วยกันนะ');
+            enterState('ACT');
+            break;
+          }
+        }
+      } else if (gameState === 'ACT') {
+        if (stateT >= 2.2) {
+          const solvedMin = tg();
+          startMin = solvedMin;
+          setMin = solvedMin;
+          worldMin = solvedMin;
+          evIdx++;
+          missCount = 0;
+          lastCommitted = -1;
+          renderHud();
+          if (evIdx === 7) {
+            enterState('FINALE');
+          } else {
+            enterState('READ');
+          }
+        }
+      } else if (gameState === 'FINALE') {
+        if (stateT >= 3.0) {
+          enterState('END');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. การวาดกราฟิกบน Canvas (ห้ามใช้ ctx.roundRect)
+    // =========================================================================
+    function fillRoundRect(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function lerpColor(c1, c2, t) {
+      const k = Math.max(0, Math.min(1, t));
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * k);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * k);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * k);
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function getSkyColor(m) {
+      const night = [59, 63, 116];    // #3b3f74
+      const dusk = [255, 207, 158];   // #ffcf9e
+      const day = [191, 230, 255];    // #bfe6ff
+
+      if (m < 330 || m >= 1080) return '#3b3f74';
+      if (m < 360) return lerpColor(night, dusk, (m - 330) / 30);
+      if (m < 390) return lerpColor(dusk, day, (m - 360) / 30);
+      if (m <= 1035) return '#bfe6ff';
+      if (m < 1065) return lerpColor(day, dusk, (m - 1035) / 30);
+      return lerpColor(dusk, night, (m - 1065) / 15);
+    }
+
+    function drawSky() {
+      const m = worldMin;
+      ctx.fillStyle = getSkyColor(m);
+      ctx.fillRect(-ox / sc, -oy / sc, W / sc, H / sc);
+
+      if (m < 330 || m >= 1080) {
+        const vw = W / sc;
+        const vh = H / sc;
+        const vx = -ox / sc;
+        const vy = -oy / sc;
+        for (let i = 0; i < STARS_BG.length; i++) {
+          const st = STARS_BG[i];
+          const twinkle = 0.45 + 0.55 * Math.sin(animClock * 2.8 + st[3]);
+          ctx.fillStyle = `rgba(255, 250, 210, ${twinkle.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(vx + st[0] * vw, vy + st[1] * vh, st[2], 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawToyBodyAndLcd() {
+      const b = LY.body;
+      const lcd = LY.lcd;
+
+      // เงาใต้ตัวเครื่อง
+      ctx.fillStyle = 'rgba(43, 36, 64, 0.22)';
+      fillRoundRect(b[0], b[1] + 12, b[2], b[3], 52);
+      ctx.fill();
+
+      // ตัวเครื่อง #cdb4ff ขอบ 6px #b49cf0 มน 52
+      ctx.fillStyle = '#cdb4ff';
+      fillRoundRect(b[0], b[1], b[2], b[3], 52);
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#b49cf0';
+      ctx.stroke();
+
+      // ไฮไลต์โค้งด้านบนเครื่อง
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      fillRoundRect(b[0] + 24, b[1] + 14, b[2] - 48, 22, 11);
+      ctx.fill();
+
+      // กรอบจอ lcd + 14 มน 26 #8f7ad6
+      ctx.fillStyle = '#8f7ad6';
+      fillRoundRect(lcd[0] - 14, lcd[1] - 14, lcd[2] + 28, lcd[3] + 28, 26);
+      ctx.fill();
+
+      // พื้นจอ LCD สลับสีกลางคืน (<360 หรือ >=1080)
+      const isNight = worldMin < 360 || worldMin >= 1080;
+      const lcdBg = isNight ? '#26301f' : '#b9c9a0';
+      const lcdFg = isNight ? '#b9c9a0' : '#26301f';
+
+      ctx.fillStyle = lcdBg;
+      fillRoundRect(lcd[0], lcd[1], lcd[2], lcd[3], 14);
+      ctx.fill();
+
+      // ตารางจุดจาง alpha 0.1
+      const px = lcd[3] / 20;
+      const cols = Math.floor(lcd[2] / px);
+      const rows = 20;
+      const gridOx = lcd[0] + (lcd[2] - cols * px) / 2;
+      const gridOy = lcd[1];
+      const gap = Math.max(1.5, px * 0.14);
+
+      ctx.save();
+      ctx.globalAlpha = 0.1;
+      ctx.fillStyle = lcdFg;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillRect(
+            gridOx + c * px + gap / 2,
+            gridOy + r * px + gap / 2,
+            px - gap,
+            px - gap
+          );
+        }
+      }
+      ctx.restore();
+
+      // วาดเนื้อหาบนจอ LCD
+      ctx.save();
+      fillRoundRect(lcd[0], lcd[1], lcd[2], lcd[3], 14);
+      ctx.clip();
+
+      if (gameState === 'FAIL') {
+        // วาดข้อความเตือนบน LCD ตัว 44px
+        ctx.fillStyle = lcdFg;
+        ctx.font = '700 44px Mali, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const msg = setMin < tg() ? '💤 ยังไม่ถึงเวลา' : '💦 เลยเวลาแล้ว!';
+        ctx.fillText(msg, lcd[0] + lcd[2] / 2, lcd[1] + lcd[3] / 2);
+      } else {
+        // วาดโมจิ 12x12 หรือไข่กลาง LCD
+        const sprite = hatched ? MOJI_SPRITE : EGG_SPRITE;
+        const scaleMult = gameState === 'FINALE' ? 1.32 : 1.0;
+        const dotSize = px * scaleMult;
+        const spW = 12 * dotSize;
+        const spH = 12 * dotSize;
+
+        let bounceY = 0;
+        let tilt = 0;
+        if (gameState === 'FINALE') {
+          bounceY = -Math.abs(Math.sin(animClock * 7.5)) * 26;
+          tilt = Math.sin(animClock * 7.5) * 0.08;
+        } else if (gameState === 'ACT') {
+          bounceY = -Math.abs(Math.sin(animClock * 9.0)) * 18;
+        } else if (!hatched) {
+          tilt = Math.sin(animClock * 4.5) * 0.06;
+        } else {
+          bounceY = Math.sin(animClock * 3.2) * 4;
+        }
+
+        const cx = lcd[0] + lcd[2] / 2;
+        const cy = lcd[1] + lcd[3] / 2 + bounceY;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(tilt);
+        ctx.fillStyle = lcdFg;
+        const gGap = gap * scaleMult;
+
+        for (let r = 0; r < 12; r++) {
+          const rowStr = sprite[r];
+          for (let c = 0; c < 12; c++) {
+            if (rowStr[c] === '#') {
+              ctx.fillRect(
+                -spW / 2 + c * dotSize + gGap / 2,
+                -spH / 2 + r * dotSize + gGap / 2,
+                dotSize - gGap,
+                dotSize - gGap
+              );
+            }
+          }
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawClockDial() {
+      const cx = LY.dial[0];
+      const cy = LY.dial[1];
+      const R = LY.dial[2];
+
+      // เงาหน้าปัด
+      ctx.fillStyle = 'rgba(142, 124, 195, 0.24)';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 8, R + 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // หน้าปัด #fffaf0 ขอบ 8px #ff8fa3
+      ctx.fillStyle = '#fffaf0';
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#ff8fa3';
+      ctx.stroke();
+
+      // ขีด 60 ขีด (ทุก 5 หนา #8e7cc3)
+      for (let i = 0; i < 60; i++) {
+        const a = (i * Math.PI) / 30;
+        const isMajor = i % 5 === 0;
+        const rOut = R - 10;
+        const rIn = isMajor ? R - 26 : R - 18;
+        ctx.beginPath();
+        ctx.moveTo(cx + rIn * Math.sin(a), cy - rIn * Math.cos(a));
+        ctx.lineTo(cx + rOut * Math.sin(a), cy - rOut * Math.cos(a));
+        ctx.lineWidth = isMajor ? 5 : 2;
+        ctx.strokeStyle = isMajor ? '#8e7cc3' : '#d8cef0';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      // เลข 1-12 ที่ .64R ตัว .18R #5b4b8a
+      ctx.fillStyle = '#5b4b8a';
+      ctx.font = `700 ${Math.round(0.18 * R)}px Mali, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let n = 1; n <= 12; n++) {
+        const a = (n * Math.PI) / 6;
+        const nx = cx + 0.64 * R * Math.sin(a);
+        const ny = cy - 0.64 * R * Math.cos(a);
+        ctx.fillText(String(n), nx, ny);
+      }
+
+      // missCount > 0 วงเลข 5...55 ที่ .82R #16877b
+      if (missCount > 0 || alwaysShowMinutes) {
+        ctx.fillStyle = '#16877b';
+        ctx.font = `700 ${Math.round(0.095 * R)}px Mali, sans-serif`;
+        for (let m = 5; m <= 55; m += 5) {
+          const a = (m * Math.PI) / 30;
+          const mx = cx + 0.82 * R * Math.sin(a);
+          const my = cy - 0.82 * R * Math.cos(a);
+          ctx.fillText(String(m), mx, my);
+        }
+      }
+
+      // pill กลางวัน / กลางคืน ที่ (cx, cy + .25R)
+      const X = gameState === 'SET' ? setMin : worldMin;
+      const isDayPill = X >= 360 && X < 1080;
+      const pillW = R * 0.82;
+      const pillH = R * 0.22;
+      const px = cx - pillW / 2;
+      const py = cy + 0.25 * R - pillH / 2;
+
+      ctx.fillStyle = isDayPill ? '#fff1b8' : '#3b3f74';
+      fillRoundRect(px, py, pillW, pillH, pillH / 2);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isDayPill ? '#f3d266' : '#5e64a8';
+      ctx.stroke();
+
+      ctx.fillStyle = isDayPill ? '#6a4100' : '#ffffff';
+      ctx.font = `700 ${Math.round(0.105 * R)}px Mali, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isDayPill ? '☀️ กลางวัน' : '🌙 กลางคืน', cx, cy + 0.25 * R + 1);
+
+      // คำนวณมุมเข็ม (ใช้ setMin หรือ worldMin ตามสถานะการแสดงผลเข็ม)
+      const clockM =
+        gameState === 'LAPSE' || gameState === 'ACT' || gameState === 'FINALE' || gameState === 'END'
+          ? worldMin
+          : setMin;
+
+      const minAng = ((clockM % 60) * Math.PI) / 30;
+      const hrAng = ((clockM % 720) * Math.PI) / 360;
+
+      // เข็มสั้น .5R หนา 13 #ff6b8b ขอบ #d8466c
+      drawHand(cx, cy, hrAng, 0.5 * R, 13, '#ff6b8b', '#d8466c');
+
+      // เข็มยาว .82R หนา 8 #2bb5a6 ขอบ #16877b
+      drawHand(cx, cy, minAng, 0.82 * R, 8, '#2bb5a6', '#16877b');
+
+      // หมุดตรงกลางหน้าปัด
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ff6b8b';
+      ctx.stroke();
+    }
+
+    function drawHand(cx, cy, ang, len, width, fillCol, strokeCol) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+
+      // ขอบเข็ม
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(0, -len);
+      ctx.lineWidth = width + 4;
+      ctx.strokeStyle = strokeCol;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // ตัวเข็ม
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(0, -len);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = fillCol;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife * 0.5)));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const a1 = (k * Math.PI * 2) / 5 - Math.PI / 2;
+          const a2 = a1 + Math.PI / 5;
+          const r1 = p.size;
+          const r2 = p.size * 0.45;
+          if (k === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+          else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+          ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      drawSky();
+      drawToyBodyAndLcd();
+      drawClockDial();
+      drawParticles();
+    }
+
+    // =========================================================================
+    // 10. ระบบควบคุมการลากหน้าปัด ปุ่มกด คีย์บอร์ด และการ์ด Modal
+    // =========================================================================
+    function clientToStage(clientX, clientY) {
+      return {
+        x: (clientX - ox) / sc,
+        y: (clientY - oy) / sc
+      };
+    }
+
+    function wrapAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      if (gameState !== 'SET' || isTurning) return;
+      if (dragId >= 0) return;
+
+      const pt = clientToStage(e.clientX, e.clientY);
+      const cx = LY.dial[0];
+      const cy = LY.dial[1];
+      const R = LY.dial[2];
+      const dx = pt.x - cx;
+      const dy = pt.y - cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist >= 0.3 * R && dist <= 1.25 * R) {
+        dragId = e.pointerId;
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch (err) {}
+        lastAng = Math.atan2(dx, -dy);
+        dragAcc = 0;
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== dragId) return;
+      if (gameState !== 'SET') {
+        dragId = -1;
+        return;
+      }
+      const pt = clientToStage(e.clientX, e.clientY);
+      const cx = LY.dial[0];
+      const cy = LY.dial[1];
+      const ang = Math.atan2(pt.x - cx, -(pt.y - cy));
+      const diff = wrapAngle(ang - lastAng);
+      dragAcc += diff;
+      lastAng = ang;
+
+      const tickAng = Math.PI / 6;
+      while (Math.abs(dragAcc) >= tickAng) {
+        const dir = dragAcc > 0 ? 5 : -5;
+        if (!step(dir)) {
+          dragAcc = 0;
+          break;
+        }
+        dragAcc -= dragAcc > 0 ? tickAng : -tickAng;
+      }
+    });
+
+    function endDrag(e) {
+      if (e.pointerId === dragId) {
+        dragId = -1;
+      }
+    }
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    // ปุ่มลูกกวาด 5 ปุ่ม
+    candyBtns[0].addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      startHourTurn(-1);
+    });
+
+    candyBtns[1].addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      if (isTurning) return;
+      step(-5);
+    });
+
+    candyBtns[2].addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      commitTime();
+    });
+
+    candyBtns[3].addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      if (isTurning) return;
+      step(5);
+    });
+
+    candyBtns[4].addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      if (performance.now() < blockTouchUntil) return;
+      startHourTurn(1);
+    });
+
+    // ปุ่มวิธีเล่น ❔ และปุ่มในการ์ด Modal
+    function onHelpClick(e) {
+      e.stopPropagation();
+      ensureAudio();
+      if (gameState === 'HOWTO' || gameState === 'PAUSED') return;
+      pausedFrom = gameState;
+      gameState = 'PAUSED';
+      dragId = -1;
+      btnStartEl.style.display = 'none';
+      btnResumeEl.style.display = 'block';
+      howtoEl.style.display = 'flex';
+    }
+
+    btnStartEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      playClick();
+      blockTouchUntil = performance.now() + 300;
+      howtoEl.style.display = 'none';
+      newGame(false);
+    });
+
+    btnResumeEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      playClick();
+      blockTouchUntil = performance.now() + 300;
+      howtoEl.style.display = 'none';
+      gameState = pausedFrom;
+      setT = 0;
+      syncControlsUI();
+    });
+
+    btnNextDayEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      playClick();
+      blockTouchUntil = performance.now() + 300;
+      dayIdx = (dayIdx + 1) % 2;
+      newGame(true);
+    });
+
+    // คีย์บอร์ด (เฉพาะ SET, ข้าม e.repeat, preventDefault)
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (gameState !== 'SET') return;
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        ensureAudio();
+        if (!isTurning) step(-5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        ensureAudio();
+        if (!isTurning) step(5);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        ensureAudio();
+        startHourTurn(-1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        ensureAudio();
+        startHourTurn(1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        ensureAudio();
+        commitTime();
+      }
+    });
+
+    window.addEventListener('resize', layout);
+
+    // =========================================================================
+    // 11. Main Loop และการเริ่มต้นทำงาน
+    // =========================================================================
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (!lastFrameT) lastFrameT = t;
+      const dt = Math.max(0, Math.min(0.05, (t - lastFrameT) / 1000));
+      lastFrameT = t;
+
+      try {
+        update(dt);
+        draw();
+        capEl.style.display = gameState === 'ACT' ? 'block' : 'none';
+        chipEl.style.display = ['SET', 'FAIL'].includes(gameState) && missCount ? 'block' : 'none';
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    (async function init() {
+      try {
+        await Promise.race([
+          document.fonts.load('700 40px Mali', 'นาฬิกา'),
+          new Promise((resolve) => setTimeout(resolve, 800))
+        ]);
+      } catch (e) {}
+
+      // โหลดเสร็จ gameState='HOWTO' เปิด #howto ตรง ๆ
+      gameState = 'HOWTO';
+      btnStartEl.style.display = 'block';
+      btnResumeEl.style.display = 'none';
+      howtoEl.style.display = 'flex';
+
+      layout();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
