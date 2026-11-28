@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>กระโดดข้ามท้องนา วิทยาศาสตร์ ป.6 3 มิติ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="items.js"></script>
+  <style>
+    :root {
+      --pad: clamp(8px, 2.5vw, 16px);
+      --btn: clamp(56px, 17vmin, 78px);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Mali', cursive, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #e4f6e8;
+      color: #3b2f4a;
+      touch-action: none;
+    }
+    canvas#gameCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Card */
+    #hud {
+      position: fixed;
+      top: var(--pad);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(calc(100vw - 2 * var(--pad)), 580px);
+      background: #ffffff;
+      border: 3px solid #ffd166;
+      border-radius: 18px;
+      padding: 8px 12px;
+      z-index: 30;
+      box-shadow: 0 4px 12px rgba(59, 47, 74, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hud-line1 {
+      text-align: center;
+      white-space: nowrap;
+      font-size: clamp(11px, 3.7vw, 18px);
+      font-weight: 700;
+      color: #3b2f4a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.4;
+    }
+    .hud-line2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 6px;
+      font-size: clamp(12px, 3.5vw, 16px);
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .hud-now-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .hud-now-label {
+      color: #6b5f7a;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .hud-chip {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2.5px solid #ffd166;
+      background: #fffbf0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .hud-chip img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+    .hud-from-text {
+      color: #3b2f4a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .hud-cycle-icon {
+      margin-left: auto;
+      flex-shrink: 0;
+      font-size: clamp(15px, 4vw, 20px);
+    }
+
+    /* Help Button */
+    #btnHelp {
+      position: fixed;
+      right: var(--pad);
+      top: calc(var(--pad) + 100px);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #4cc9f0;
+      border: 3px solid #ffffff;
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.18);
+      touch-action: none;
+    }
+    #btnHelp:active {
+      transform: scale(0.92);
+    }
+
+    /* Answer Panel */
+    #panel {
+      position: fixed;
+      bottom: calc(var(--pad) + var(--btn) + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 30;
+      justify-content: center;
+      align-items: stretch;
+    }
+    .ans-box {
+      width: min(150px, calc((100vw - 2 * var(--pad) - 24px) / 4));
+      background: #fffbf0;
+      border: 2.5px solid #ffd166;
+      border-radius: 14px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      box-shadow: 0 3px 8px rgba(59, 47, 74, 0.12);
+      transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
+      min-width: 0;
+    }
+    .ans-box.active-col {
+      border: 4px solid #5aa9ff;
+      transform: translateY(-3px);
+    }
+    .ans-box.sunk-col {
+      background: #e9e6ef;
+      border-color: #cbd5e1;
+      transform: none;
+    }
+    .ans-box.sunk-col img {
+      opacity: 0.35;
+      filter: grayscale(100%);
+    }
+    .ans-box img {
+      width: min(56px, 12vmin);
+      height: min(56px, 12vmin);
+      max-width: 60px;
+      max-height: 60px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .ans-label {
+      font-weight: 700;
+      font-size: clamp(11px, 3.2vw, 17px);
+      color: #3b2f4a;
+      text-align: center;
+      line-height: 1.3;
+      width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .sunk-mark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 700;
+      color: #ef4444;
+      pointer-events: none;
+      text-shadow: 0 2px 4px rgba(255,255,255,0.9);
+    }
+
+    /* Control Buttons */
+    .ctrl-btn {
+      position: fixed;
+      bottom: var(--pad);
+      width: var(--btn);
+      height: var(--btn);
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      color: #ffffff;
+      font-size: clamp(24px, 7vmin, 34px);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 35;
+      cursor: pointer;
+      box-shadow: 0 5px 12px rgba(59, 47, 74, 0.25);
+      touch-action: none;
+      transition: transform 0.08s;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.9);
+    }
+    #btnLeft {
+      left: var(--pad);
+      background: #3cc9b4;
+    }
+    #btnRight {
+      left: calc(var(--pad) + var(--btn) + 12px);
+      background: #3cc9b4;
+    }
+    #btnUp {
+      right: var(--pad);
+      background: #ffb347;
+    }
+
+    /* Landscape & Short Screen Adjustments */
+    @media (orientation: landscape) and (min-width: 960px) {
+      #panel {
+        bottom: var(--pad);
+      }
+      .ans-box {
+        width: min(124px, calc((100vw - 3 * var(--btn) - 4 * var(--pad) - 48px) / 4));
+      }
+    }
+    @media (max-height: 499px) {
+      .ans-box {
+        max-height: 64px;
+        flex-direction: row;
+        padding: 4px 6px;
+      }
+      .ans-box img {
+        width: 30px;
+        height: 30px;
+      }
+      .ans-label {
+        font-size: clamp(10px, 2.5vw, 13px);
+      }
+    }
+
+    /* Floating Caption Above Hero */
+    #cap {
+      position: fixed;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      z-index: 38;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(18px, 5.5vmin, 30px);
+      font-weight: 700;
+      text-align: center;
+      max-width: 90vw;
+    }
+    .cap-pill-info {
+      background: #fff1b8;
+      color: #3b2f4a;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #ffd166;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+      line-height: 1.4;
+    }
+    .cap-stroke-praise {
+      color: #ffffff;
+      -webkit-text-stroke: 6px #ff6f91;
+      paint-order: stroke;
+      text-shadow: 0 3px 6px rgba(0,0,0,0.2);
+      line-height: 1.4;
+    }
+    .cap-pill-encourage {
+      background: #b9a7f5;
+      color: #ffffff;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+      line-height: 1.4;
+    }
+
+    /* Cycle Complete Comparison Card */
+    #cmp {
+      position: fixed;
+      bottom: var(--pad);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(calc(100vw - 2 * var(--pad)), 600px);
+      background: #ffffff;
+      border: 5px solid #ffd166;
+      border-radius: 24px;
+      padding: 14px 18px;
+      z-index: 40;
+      box-shadow: 0 8px 24px rgba(59, 47, 74, 0.25);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cmp-title {
+      font-size: clamp(16px, 4.5vw, 22px);
+      font-weight: 700;
+      color: #d97706;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .cmp-bullet {
+      font-size: clamp(13px, 3.6vw, 17px);
+      color: #3b2f4a;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    /* How-To Modal */
+    #howto {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: #2b244073;
+      backdrop-filter: blur(4px);
+      display: flex;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .howto-card {
+      margin: auto;
+      width: min(92vw, 28rem);
+      background: #ffffff;
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(43, 36, 64, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .howto-title {
+      font-size: clamp(22px, 6vw, 28px);
+      font-weight: 700;
+      color: #2b2440;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .howto-goal {
+      font-size: clamp(14px, 3.8vw, 16px);
+      font-weight: 700;
+      color: #dd7f00;
+      text-align: center;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .howto-row {
+      background: #fff8ed;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: clamp(13px, 3.6vw, 15px);
+      color: #3b2f4a;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .howto-ico {
+      font-size: 20px;
+      flex-shrink: 0;
+      line-height: 1.3;
+    }
+    .howto-tip {
+      font-size: clamp(12px, 3.4vw, 14px);
+      color: #6b6480;
+      text-align: center;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .howto-btn {
+      width: 100%;
+      height: 56px;
+      background: #ff9f1c;
+      border: none;
+      border-bottom: 4px solid #dd7f00;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: clamp(18px, 4.8vw, 22px);
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: transform 0.1s;
+    }
+    .howto-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    /* End Screen Modal */
+    #end {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(43, 36, 64, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .end-card {
+      width: min(92vw, 760px);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 5px solid #ffd166;
+      border-radius: 26px;
+      padding: 20px 20px 0 20px;
+      box-shadow: 0 12px 32px rgba(43, 36, 64, 0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+    .end-head {
+      font-size: clamp(18px, 4.8vw, 24px);
+      font-weight: 700;
+      color: #d97706;
+      line-height: 1.4;
+    }
+    .end-stars {
+      font-size: clamp(32px, 8vw, 46px);
+      line-height: 1.2;
+    }
+    .end-score {
+      font-size: clamp(18px, 4.5vw, 22px);
+      font-weight: 700;
+      color: #3b2f4a;
+    }
+    .end-chains {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+    .end-chain-row {
+      background: #fffbf0;
+      border: 2px solid #ffd166;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: clamp(12px, 3.3vw, 15px);
+      font-weight: 700;
+      color: #3b2f4a;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .end-summary {
+      font-size: clamp(13px, 3.6vw, 16px);
+      color: #6b5f7a;
+      line-height: 1.5;
+      padding: 4px 6px;
+      overflow-wrap: anywhere;
+    }
+    .end-sticky-footer {
+      position: sticky;
+      bottom: 0;
+      background: #ffffff;
+      padding: 12px 0 18px 0;
+      margin-top: 4px;
+    }
+    .end-save { font-size: 15px; min-height: 22px; text-align: center; color: #6b6480; margin: 0 0 10px; line-height: 1.4; }
+    .btn-hub { display: none; width: 100%; height: 50px; line-height: 50px; margin-top: 10px; border-radius: 999px; background: #e6f4ea; border-bottom: 4px solid #8fd3a0; color: #2e7d4f; font-size: 18px; text-align: center; text-decoration: none; font-weight: 700; }
+    #btnReplay {
+      width: 100%;
+      height: 56px;
+      background: #ff8a5b;
+      border: none;
+      border-bottom: 4px solid #d95d39;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: clamp(18px, 4.8vw, 22px);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #btnReplay:active {
+      transform: translateY(2px);
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-line1" id="hudLine1">🎯 ข้อ 1/15 · ระบบย่อยอาหาร · ⭐ 0</div>
+    <div class="hud-line2">
+      <div class="hud-now-group">
+        <span class="hud-now-label">ตอนนี้</span>
+        <div class="hud-chip"><img id="hudFromImg" alt=""></div>
+        <span class="hud-from-text" id="hudFromText">ปาก</span>
+        <span>➜ ❓</span>
+      </div>
+      <span class="hud-cycle-icon">🔁</span>
+    </div>
+  </div>
+
+  <!-- Help Button -->
+  <button id="btnHelp" type="button" aria-label="วิธีเล่น">❔</button>
+
+  <!-- 4 Answer Cards -->
+  <div id="panel">
+    <div class="ans-box" id="ansBox0"><img id="ansImg0" alt=""><div class="ans-label" id="ansLbl0"></div></div>
+    <div class="ans-box" id="ansBox1"><img id="ansImg1" alt=""><div class="ans-label" id="ansLbl1"></div></div>
+    <div class="ans-box" id="ansBox2"><img id="ansImg2" alt=""><div class="ans-label" id="ansLbl2"></div></div>
+    <div class="ans-box" id="ansBox3"><img id="ansImg3" alt=""><div class="ans-label" id="ansLbl3"></div></div>
+  </div>
+
+  <!-- Touch / Mouse Controls -->
+  <button class="ctrl-btn" id="btnLeft" type="button" aria-label="เดินซ้าย">◀</button>
+  <button class="ctrl-btn" id="btnRight" type="button" aria-label="เดินขวา">▶</button>
+  <button class="ctrl-btn" id="btnUp" type="button" aria-label="กระโดด">▲</button>
+
+  <!-- Floating Caption Above Character -->
+  <div id="cap"></div>
+
+  <!-- Topic Summary Comparison Card -->
+  <div id="cmp">
+    <div class="cmp-title" id="cmpTitle"></div>
+    <div id="cmpBody"></div>
+  </div>
+
+  <!-- How-To Modal -->
+  <div id="howto">
+    <div class="howto-card">
+      <div class="howto-title">วิธีเล่น</div>
+      <div class="howto-goal">🎯 พาตัวละครกระโดดข้ามท้องนา ลงใบบัวที่เป็น "ขั้นต่อไป" ของกระบวนการวิทยาศาสตร์ ป.6 ทั้งระบบย่อยอาหาร ระบบหมุนเวียนเลือด การแยกสาร และการเกิดสุริยุปราคา!</div>
+      <div class="howto-row"><span class="howto-ico">⬅️➡️</span><span>กด ◀ ▶ เดินซ้าย-ขวา แล้วกด ▲ กระโดดไปข้างหน้า (ใช้ลูกศรบนคีย์บอร์ดก็ได้)</span></div>
+      <div class="howto-row"><span class="howto-ico">🚜</span><span>ข้ามทางรถไถให้ดี ๆ ถ้าโดนชน จะเด้งกลับไป 1 ช่อง ไม่เป็นไรเลย!</span></div>
+      <div class="howto-row"><span class="howto-ico">🪷</span><span>ยืนบนตลิ่ง ดูภาพและป้ายบนใบบัว แล้วกระโดดลงใบที่เป็นลำดับหรือคำตอบถัดไปให้ถูกต้อง</span></div>
+      <div class="howto-tip">💡 จบกระบวนการแล้วอย่าเพิ่งหยุดนะ — ดูว่าขั้นต่อไปจะวนกลับหรือเปลี่ยนไปสู่เรื่องไหน! 🔁</div>
+      <button class="howto-btn" id="btnStart" type="button">เริ่มเล่น! 🚀</button>
+      <button class="howto-btn" id="btnResume" type="button" style="display:none;">เข้าใจแล้ว! 👍</button>
+    </div>
+  </div>
+
+  <!-- End Screen Modal -->
+  <div id="end">
+    <div class="end-card">
+      <div class="end-head" id="endHead"></div>
+      <div class="end-stars" id="endStars"></div>
+      <div class="end-score" id="endScore"></div>
+      <div class="end-chains" id="endChains"></div>
+      <div class="end-summary" id="endSummary"></div>
+      <div class="end-sticky-footer">
+        <div id="endSave" class="end-save"></div>
+        <button id="btnReplay" type="button">เล่นใหม่อีกครั้ง 🔄</button>
+        <a id="btnHub" href="index.html" class="btn-hub">กลับศูนย์รวมเกม 🏠</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ข้อมูลเนื้อหาวิทยาศาสตร์ ป.6 (15 ข้อ 4 หมวดหลักตามหลักสูตร ป.6)
+    // =========================================================================
+    const ROWS = [
+      // หมวด 1: ระบบย่อยอาหาร (4 ข้อ)
+      { animal: "ระบบย่อยอาหาร", from: "ปากและฟัน", answer: "หลอดอาหาร", decoys: ["ลำไส้ใหญ่", "ไตและท่อไต", "หลอดลม"], type: "PASS" },
+      { animal: "ระบบย่อยอาหาร", from: "หลอดอาหาร", answer: "กระเพาะอาหาร", decoys: ["ถุงลมปอด", "หัวใจห้องบน", "กระเพาะปัสสาวะ"], type: "DIGEST" },
+      { animal: "ระบบย่อยอาหาร", from: "กระเพาะอาหาร", answer: "ลำไส้เล็ก", decoys: ["หลอดเลือดฝอย", "ท่อปัสสาวะ", "หลอดอาหาร"], type: "ABSORB" },
+      { animal: "ระบบย่อยอาหาร", from: "ลำไส้เล็ก", answer: "ลำไส้ใหญ่", decoys: ["ปากและฟัน", "กระเพาะอาหาร", "หัวใจห้องล่าง"], type: "CYCLE_END" },
+
+      // หมวด 2: ระบบหมุนเวียนเลือด (4 ข้อ)
+      { animal: "ระบบหมุนเวียนเลือด", from: "หัวใจห้องบนขวา", answer: "หัวใจห้องล่างขวา", decoys: ["หัวใจห้องบนซ้าย", "หลอดเลือดแดงใหญ่", "ลำไส้เล็ก"], type: "FLOW" },
+      { animal: "ระบบหมุนเวียนเลือด", from: "หัวใจห้องล่างขวา", answer: "ปอดฟอกเลือด", decoys: ["กระเพาะอาหาร", "หัวใจห้องบนขวา", "ไตและท่อไต"], type: "OXYGEN" },
+      { animal: "ระบบหมุนเวียนเลือด", from: "ปอดฟอกเลือด", answer: "หัวใจห้องบนซ้าย", decoys: ["หัวใจห้องล่างขวา", "ลำไส้ใหญ่", "หลอดอาหาร"], type: "FLOW" },
+      { animal: "ระบบหมุนเวียนเลือด", from: "หัวใจห้องบนซ้าย", answer: "หัวใจห้องล่างซ้าย", decoys: ["ปอดฟอกเลือด", "หัวใจห้องบนขวา", "ถุงลมปอด"], type: "CYCLE_END" },
+
+      // หมวด 3: การแยกสารเนื้อผสม (3 ข้อ)
+      { animal: "การแยกสารเนื้อผสม", from: "น้ำโคลนขุ่น", answer: "การตกตะกอน", decoys: ["การใช้แม่เหล็กดูด", "การระเหยแห้ง", "การหยิบออก"], type: "SEPARATE" },
+      { animal: "การแยกสารเนื้อผสม", from: "ผงตะไบเหล็กปนทราย", answer: "การใช้แม่เหล็กดูด", decoys: ["การรินออก", "การกรองด้วยผ้าขาวบาง", "การตกตะกอน"], type: "SEPARATE" },
+      { animal: "การแยกสารเนื้อผสม", from: "กากมะพร้าวปนน้ำกะทิ", answer: "การกรอง", decoys: ["การใช้แม่เหล็กดูด", "การระเหิด", "การตกตะกอน"], type: "CYCLE_END" },
+
+      // หมวด 4: การเกิดสุริยุปราคา (4 ข้อ)
+      { animal: "ปรากฏการณ์สุริยุปราคา", from: "ดวงอาทิตย์", answer: "ดวงจันทร์", decoys: ["ดาวอังคาร", "ดาวพฤหัสบดี", "ดาวศุกร์"], type: "ALIGN" },
+      { animal: "ปรากฏการณ์สุริยุปราคา", from: "ดวงจันทร์", answer: "เงามืดและเงามัว", decoys: ["แสงสะท้อนจากโลก", "วงแหวนดาวเสาร์", "กระเพาะอาหาร"], type: "SHADOW" },
+      { animal: "ปรากฏการณ์สุริยุปราคา", from: "เงามืดและเงามัว", answer: "โลก", decoys: ["ดวงอาทิตย์", "ดาวพุธ", "ดาวเนปจูน"], type: "ECLIPSE" },
+      { animal: "ปรากฏการณ์สุริยุปราคา", from: "โลก", answer: "วันขึ้น 15 ค่ำหรือแรม 15 ค่ำ", decoys: ["วันขึ้น 8 ค่ำ", "วันแรม 8 ค่ำ", "ทุกวันพระ"], type: "CYCLE_END" }
+    ];
+
+    // Correction on Q15 scientific accuracy for Grade 6: สุริยุปราคาเกิดเฉพาะวันแรม 15 ค่ำ (New Moon)
+    ROWS[14].answer = "วันแรม 15 ค่ำ";
+
+    const TYPE_INFO = {
+      PASS: { text: "ลำเลียงอาหารผ่าน!", anim: "BOUNCE" },
+      DIGEST: { text: "ย่อยโปรตีนด้วยเอนไซม์!", anim: "BOUNCE" },
+      ABSORB: { text: "ย่อยและดูดซึมสารอาหารสูงสุด!", anim: "GROW" },
+      FLOW: { text: "สูบฉีดเลือดตามทิศทาง!", anim: "BOUNCE" },
+      OXYGEN: { text: "แลกเปลี่ยนแก๊สออกซิเจน!", anim: "GROW" },
+      SEPARATE: { text: "เลือกวิธีแยกสารตรงสมบัติ!", anim: "BOUNCE" },
+      ALIGN: { text: "เรียงตัวในแนวเส้นตรงเดียวกัน!", anim: "BOUNCE" },
+      SHADOW: { text: "ดวงจันทร์บังแสงอาทิตย์เกิดเงา!", anim: "GROW" },
+      ECLIPSE: { text: "เงาทอดลงบนพื้นผิวโลก!", anim: "BOUNCE" },
+      CYCLE_END: { text: "ครบกระบวนการสมบูรณ์!", anim: "BURST" }
+    };
+
+    const COMPARE_CARDS = {
+      "ระบบย่อยอาหาร": "ทางเดินอาหารเริ่มจากปาก ผ่านหลอดอาหาร กระเพาะอาหาร ลำไส้เล็ก และลำไส้ใหญ่ · ลำไส้เล็กย่อยและดูดซึมสารอาหารมากที่สุด",
+      "ระบบหมุนเวียนเลือด": "หัวใจซีกขวาและปอดทำงานร่วมกันฟอกเลือดเสียให้เป็นเลือดดี · หัวใจซีกซ้ายสูบฉีดเลือดที่มีออกซิเจนสูงไปเลี้ยงทั่วร่างกาย",
+      "การแยกสารเนื้อผสม": "เลือกวิธีแยกสารให้เหมาะกับสมบัติของสาร · เช่น แม่เหล็กดูดสารแม่เหล็ก การกรองแยกของแข็งออกจากของเหลว",
+      "ปรากฏการณ์สุริยุปราคา": "สุริยุปราคาเกิดในเวลากลางวันตรงกับวันแรม 15 ค่ำ · เมื่อดวงอาทิตย์ ดวงจันทร์ และโลกโคจรมาอยู่ในแนวเส้นตรงเดียวกัน"
+    };
+
+    const END_SUMMARY_TEXT = "ยอดเยี่ยมมาก! น้อง ๆ เข้าใจลำดับการทำงานของระบบย่อยอาหาร ระบบหมุนเวียนเลือด การแยกสารเนื้อผสม และการเกิดสุริยุปราคาครบถ้วนตามหลักสูตรวิทยาศาสตร์ ป.6 แล้ว";
+    const PRAISE_LIST = ["แม่นยำมาก เก่งสุด ๆ!", "ถูกต้องตามหลักวิทย์เป๊ะ!"];
+    const ENCOURAGE_LIST = ["ลองทบทวนดูอีกทีนะ~", "ลองกระโดดไปใบอื่นดูสิ"];
+
+    // ระบุรายการที่อยู่ในน้ำ/ของเหลวเพื่อแสดงฟองน้ำรอบตัวละคร
+    const WATER_STAGES = new Set(["น้ำโคลนขุ่น", "การตกตะกอน", "กากมะพร้าวปนน้ำกะทิ", "การกรอง"]);
+
+    // ชื่อสั้นสำหรับป้ายบนใบบัวและ HUD (รักษาความชัดเจนของเนื้อหา ป.6)
+    function getShortName(name) {
+      const shortMap = {
+        "วันแรม 15 ค่ำ": "แรม 15 ค่ำ",
+        "เงามืดและเงามัว": "เงามืด-เงามัว",
+        "ผงตะไบเหล็กปนทราย": "เหล็กปนทราย",
+        "กากมะพร้าวปนน้ำกะทิ": "กากมะพร้าว",
+        "การใช้แม่เหล็กดูด": "ใช้แม่เหล็ก",
+        "หัวใจห้องบนขวา": "ห้องบนขวา",
+        "หัวใจห้องล่างขวา": "ห้องล่างขวา",
+        "หัวใจห้องบนซ้าย": "ห้องบนซ้าย",
+        "หัวใจห้องล่างซ้าย": "ห้องล่างซ้าย"
+      };
+      return shortMap[name] || name;
+    }
+
+    // =========================================================================
+    // 2. วาดภาพประกอบวิทยาศาสตร์ ป.6 ด้วย Canvas 2D (ห้ามใช้อีโมจิ)
+    // =========================================================================
+    function drawStage(ctx, name, cx, cy, size) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(size / 100, size / 100);
+
+      switch (name) {
+        case "ปากและฟัน": {
+          // ริมฝีปากและฟันขาวเรียงตัว
+          ctx.fillStyle = "#ff758f";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 40, 26, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#7f1d1d";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 30, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          for (let i = -3; i <= 3; i++) {
+            ctx.fillRect(i * 7 - 3, -14, 6, 8);
+            ctx.fillRect(i * 7 - 3, 6, 6, 8);
+          }
+          break;
+        }
+        case "หลอดอาหาร": {
+          // ท่อกล้ามเนื้อสีชมพูอมส้มพร้อมก้อนอาหาร
+          ctx.strokeStyle = "#f48c06";
+          ctx.lineWidth = 22;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(0, -36);
+          ctx.quadraticCurveTo(8, 0, 0, 36);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffccd5";
+          ctx.lineWidth = 14;
+          ctx.stroke();
+          ctx.fillStyle = "#ffd166";
+          ctx.beginPath();
+          ctx.arc(3, -4, 7, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "กระเพาะอาหาร": {
+          // กระเพาะอาหารรูปตัว J สีชมพูพีช
+          ctx.fillStyle = "#ff9ebb";
+          ctx.strokeStyle = "#d95d78";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-12, -36);
+          ctx.bezierCurveTo(32, -32, 38, 22, 6, 32);
+          ctx.bezierCurveTo(-22, 38, -32, 12, -16, -4);
+          ctx.bezierCurveTo(-8, -12, -20, -26, -12, -36);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case "ลำไส้เล็ก": {
+          // ขดลำไส้เล็กสีส้มอ่อนขดไปมา
+          ctx.strokeStyle = "#f77f00";
+          ctx.lineWidth = 11;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(-24, -22);
+          ctx.lineTo(24, -22);
+          ctx.lineTo(-24, -7);
+          ctx.lineTo(24, -7);
+          ctx.lineTo(-24, 8);
+          ctx.lineTo(24, 8);
+          ctx.lineTo(-18, 23);
+          ctx.lineTo(18, 23);
+          ctx.stroke();
+          break;
+        }
+        case "ลำไส้ใหญ่": {
+          // กรอบลำไส้ใหญ่เป็นปล้องสีน้ำตาลอมชมพู
+          ctx.strokeStyle = "#c97b63";
+          ctx.lineWidth = 15;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(-26, 28);
+          ctx.lineTo(-26, -24);
+          ctx.lineTo(26, -24);
+          ctx.lineTo(26, 20);
+          ctx.lineTo(0, 20);
+          ctx.lineTo(0, 34);
+          ctx.stroke();
+          break;
+        }
+        case "หัวใจห้องบนขวา":
+        case "หัวใจห้องล่างขวา":
+        case "หัวใจห้องบนซ้าย":
+        case "หัวใจห้องล่างซ้าย": {
+          // วาดหัวใจแบ่ง 4 ห้อง และเน้นสีห้องที่เป็นคำตอบ/โจทย์
+          ctx.fillStyle = "#ffd6de";
+          ctx.strokeStyle = "#c9184a";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 36);
+          ctx.bezierCurveTo(-42, 10, -40, -32, -12, -32);
+          ctx.bezierCurveTo(-4, -32, 0, -22, 0, -18);
+          ctx.bezierCurveTo(0, -22, 4, -32, 12, -32);
+          ctx.bezierCurveTo(40, -32, 42, 10, 0, 36);
+          ctx.fill();
+          ctx.stroke();
+
+          // ไฮไลต์ห้องหัวใจ (ซีกขวาของร่างกายอยู่ด้านซ้ายของภาพสีน้ำเงิน, ซีกซ้ายอยู่ด้านขวาสีแดงสด)
+          ctx.save();
+          ctx.clip();
+          if (name === "หัวใจห้องบนขวา") {
+            ctx.fillStyle = "#3b82f6";
+            ctx.fillRect(-45, -40, 45, 38);
+          } else if (name === "หัวใจห้องล่างขวา") {
+            ctx.fillStyle = "#1d4ed8";
+            ctx.fillRect(-45, -2, 45, 45);
+          } else if (name === "หัวใจห้องบนซ้าย") {
+            ctx.fillStyle = "#ef4444";
+            ctx.fillRect(0, -40, 45, 38);
+          } else if (name === "หัวใจห้องล่างซ้าย") {
+            ctx.fillStyle = "#b91c1c";
+            ctx.fillRect(0, -2, 45, 45);
+          }
+          // เส้นแบ่ง 4 ห้อง
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -36);
+          ctx.lineTo(0, 38);
+          ctx.moveTo(-40, -2);
+          ctx.lineTo(40, -2);
+          ctx.stroke();
+          ctx.restore();
+          break;
+        }
+        case "ปอดฟอกเลือด": {
+          // ปอดสองข้างสีชมพูและหลอดลม
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(0, -38);
+          ctx.lineTo(0, -10);
+          ctx.lineTo(-14, 0);
+          ctx.moveTo(0, -10);
+          ctx.lineTo(14, 0);
+          ctx.stroke();
+
+          ctx.fillStyle = "#ff8fa3";
+          ctx.beginPath();
+          ctx.ellipse(-20, 8, 15, 26, -0.15, 0, Math.PI * 2);
+          ctx.ellipse(20, 8, 15, 26, 0.15, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "น้ำโคลนขุ่น": {
+          // บีกเกอร์ใส่น้ำสีน้ำตาลขุ่นมีตะกอนลอย
+          ctx.fillStyle = "#b08968";
+          ctx.fillRect(-24, -10, 48, 42);
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(-24, -28, 48, 60);
+          ctx.fillStyle = "#7f5539";
+          for (let i = -14; i <= 14; i += 7) {
+            ctx.beginPath();
+            ctx.arc(i, (i % 2) * 10 + 8, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          break;
+        }
+        case "การตกตะกอน": {
+          // บีกเกอร์น้ำด้านบนใส ตะกอนนอนก้นด้านล่าง
+          ctx.fillStyle = "#bae6fd";
+          ctx.fillRect(-24, -10, 48, 30);
+          ctx.fillStyle = "#7f5539";
+          ctx.fillRect(-24, 20, 48, 12);
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(-24, -28, 48, 60);
+          break;
+        }
+        case "ผงตะไบเหล็กปนทราย": {
+          // กองทรายสีเหลืองปนผงเหล็กสีดำ
+          ctx.fillStyle = "#f4d35e";
+          ctx.beginPath();
+          ctx.moveTo(-38, 28);
+          ctx.quadraticCurveTo(0, -22, 38, 28);
+          ctx.fill();
+          ctx.fillStyle = "#1e293b";
+          for (let x = -22; x <= 22; x += 6) {
+            ctx.fillRect(x, 12 + Math.abs(x) * 0.4, 3, 3);
+            ctx.fillRect(x + 2, 4 + Math.abs(x) * 0.5, 3, 3);
+          }
+          break;
+        }
+        case "การใช้แม่เหล็กดูด": {
+          // แม่เหล็กรูปตัวยูดูดผงเหล็ก
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.arc(0, -10, 20, Math.PI, 0, false);
+          ctx.lineTo(20, 14);
+          ctx.moveTo(-20, -10);
+          ctx.lineTo(-20, 14);
+          ctx.stroke();
+          ctx.fillStyle = "#cbd5e1";
+          ctx.fillRect(-26, 8, 12, 10);
+          ctx.fillRect(14, 8, 12, 10);
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath();
+          ctx.arc(-20, 23, 5, 0, Math.PI * 2);
+          ctx.arc(20, 23, 5, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "กากมะพร้าวปนน้ำกะทิ": {
+          // ชามน้ำกะทิขาวมีเกล็ดกากมะพร้าว
+          ctx.fillStyle = "#f8fafc";
+          ctx.strokeStyle = "#0ea5e9";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 32, 0, Math.PI);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#d97706";
+          for (let i = -18; i <= 18; i += 9) {
+            ctx.fillRect(i, 6, 4, 4);
+          }
+          break;
+        }
+        case "การกรอง": {
+          // กรวยกรองและหยดน้ำใสลงบีกเกอร์
+          ctx.fillStyle = "#fde68a";
+          ctx.beginPath();
+          ctx.moveTo(-26, -32);
+          ctx.lineTo(26, -32);
+          ctx.lineTo(5, 2);
+          ctx.lineTo(-5, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(0, 14, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(-18, 22, 36, 18);
+          break;
+        }
+        case "ดวงอาทิตย์": {
+          // ดวงอาทิตย์สีส้มเหลืองส่องรัศมี
+          ctx.fillStyle = "#ffb703";
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#fb8500";
+          ctx.lineWidth = 4;
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
+            ctx.lineTo(Math.cos(a) * 38, Math.sin(a) * 38);
+            ctx.stroke();
+          }
+          break;
+        }
+        case "ดวงจันทร์": {
+          // ดวงจันทร์สีเหลืองนวลมีหลุมอุกกาบาต
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(0, 0, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#eab308";
+          ctx.beginPath();
+          ctx.arc(-10, -8, 6, 0, Math.PI * 2);
+          ctx.arc(12, 6, 5, 0, Math.PI * 2);
+          ctx.arc(-4, 14, 4, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "เงามืดและเงามัว": {
+          // กรวยเงามืดด้านในและเงามัวด้านนอก
+          ctx.fillStyle = "#94a3b8";
+          ctx.beginPath();
+          ctx.moveTo(-25, -14);
+          ctx.lineTo(36, -34);
+          ctx.lineTo(36, 34);
+          ctx.lineTo(-25, 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath();
+          ctx.moveTo(-25, -14);
+          ctx.lineTo(36, -4);
+          ctx.lineTo(36, 4);
+          ctx.lineTo(-25, 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.arc(-25, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "โลก": {
+          // ลูกโลกสีฟ้าและทวีปสีเขียว
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(0, 0, 32, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#4ade80";
+          ctx.beginPath();
+          ctx.arc(-10, -10, 12, 0, Math.PI * 2);
+          ctx.arc(14, 8, 10, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "วันแรม 15 ค่ำ": {
+          // ท้องฟ้ากลางคืนดวงจันทร์มืดสนิทและดาว
+          ctx.fillStyle = "#1e1b4b";
+          ctx.beginPath();
+          ctx.arc(0, 0, 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#334155";
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(-22, -16, 4, 4);
+          ctx.fillRect(20, -12, 4, 4);
+          ctx.fillRect(16, 18, 4, 4);
+          break;
+        }
+        default: {
+          // วงกลมพาสเทลสำรอง
+          ctx.fillStyle = "#fde68a";
+          ctx.beginPath();
+          ctx.arc(0, 0, 42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 3. ระบบเสียงสังเคราะห์ Web Audio API
+    // =========================================================================
+    let audioCtx = null;
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        console.warn("Audio init skipped:", e);
+      }
+    }
+
+    function playSound(type) {
+      try {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "hop") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === "correct") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          osc.frequency.setValueAtTime(783.99, now + 0.18);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === "wrong") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(150, now + 0.25);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else if (type === "hit") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.23);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        }
+      } catch (e) {
+        // ป้องกันเสียงพังแล้วกระทบเกม
+      }
+    }
+
+    // =========================================================================
+    // 4. ตัวแปรสถานะเกมและสเตตแมชชีน
+    // =========================================================================
+    // เชื่อมระบบโรงเรียน (Supabase + ไอเทม)
+    const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+    let supabaseClient = null;
+    try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.error(e); }
+    const urlParams = new URLSearchParams(window.location.search);
+    const studentId = urlParams.get('student_id');
+    const gameId = urlParams.get('game_id') || 'farm_jump_science';
+    // ไอเทม: HP_50 = โบนัสคะแนน +25 ต่อข้อที่ตอบถูก, TIME_20 = รถไถช้าลง 20%
+    let bonusPerCorrect = 0;
+    let tractorSpeedMul = 1;
+
+    const colX = [-3, -1, 1, 3];
+    const ROAD = (q) => 1 + 3 * q;
+    const BANK = (q) => 2 + 3 * q;
+    const POND = (q) => 3 + 3 * q;
+
+    let gameState = "HOWTO";
+    let pausedFrom = "PLAYING";
+    let lookedQ = -1;
+    let sunk = Array.from({ length: 15 }, () => new Set());
+    let padCols = [];
+    let waits = [];
+
+    let score = 0;
+    let streak = 0;
+    let qIndex = 0;
+    let firstTryCorrect = 0;
+    let missCount = 0;
+    let heroRow = 0;
+    let lastSafeRow = 0;
+    let gameTime = 0;
+    let invulnUntil = 0;
+    let lookUntil = 0;
+    let ignoreT = 0;
+    let nextKey = null;
+
+    let heroCol = 1;
+    let lastSafeCol = 1;
+    let isProcessingAnswer = false;
+    let isHopping = false;
+
+    // ตัวแปรแอนิเมชันการกระโดดและเอฟเฟกต์
+    let hopAnim = null;
+    let heroScaleAnim = { active: false, t: 0, dur: 0.45, mode: "BOUNCE" };
+    let signPopAnim = { active: false, t: 0, dur: 0.35 };
+    let sinkAnim = { active: false, col: -1, t: 0, dur: 0.4 };
+    let burstParticles = [];
+    let confettiParticles = [];
+    let capTimer = 0;
+
+    // =========================================================================
+    // 5. Three.js ฉาก 3 มิติ และพรีเรนเดอร์เท็กซ์เจอร์
+    // =========================================================================
+    let scene, camera, renderer, clock;
+    let pads = [];
+    let goldPads = [];
+    let signs = {};
+    let posts = [];
+    let tractors = [];
+    let heroSprite, heroCanvas, heroCtx, heroTex;
+    let bubbleSprite, targetRing;
+
+    const stageCanvas = {};
+    const stageDataUrl = {};
+    const cardTex = {};
+
+    function prebakeAssets() {
+      const allNames = new Set();
+      ROWS.forEach((r) => {
+        allNames.add(r.from);
+        allNames.add(r.answer);
+        r.decoys.forEach((d) => allNames.add(d));
+      });
+
+      allNames.forEach((name) => {
+        // 1) stageCanvas 256x256
+        const sc = document.createElement("canvas");
+        sc.width = 256;
+        sc.height = 256;
+        const sctx = sc.getContext("2d");
+        drawStage(sctx, name, 128, 128, 230);
+        stageCanvas[name] = sc;
+        stageDataUrl[name] = sc.toDataURL();
+
+        // 2) cardTex 512x512 สำหรับป้าย 3D บนใบบัว
+        const cc = document.createElement("canvas");
+        cc.width = 512;
+        cc.height = 512;
+        const cctx = cc.getContext("2d");
+
+        // วาดการ์ดมุมมนด้วย arcTo (ห้าม roundRect)
+        const x = 16, y = 16, w = 480, h = 480, r = 48;
+        cctx.fillStyle = "#fffbf0";
+        cctx.beginPath();
+        cctx.moveTo(x + r, y);
+        cctx.arcTo(x + w, y, x + w, y + h, r);
+        cctx.arcTo(x + w, y + h, x, y + h, r);
+        cctx.arcTo(x, y + h, x, y, r);
+        cctx.arcTo(x, y, x + w, y, r);
+        cctx.closePath();
+        cctx.fill();
+
+        cctx.lineWidth = 14;
+        cctx.strokeStyle = "#ffd166";
+        cctx.stroke();
+
+        // วาดภาพประกอบด้านบนของป้าย
+        drawStage(cctx, name, 256, 155, 240);
+
+        // วาดชื่อสั้นด้านล่าง ย่อฟอนต์ให้กว้าง <= 460px และสูงพอไม่ตัดสระบน/วรรณยุกต์
+        const label = getShortName(name);
+        let fontSize = 96;
+        cctx.textAlign = "center";
+        cctx.textBaseline = "middle";
+        while (fontSize > 32) {
+          cctx.font = `700 ${fontSize}px Mali, sans-serif`;
+          if (cctx.measureText(label).width <= 450) break;
+          fontSize -= 4;
+        }
+        cctx.fillStyle = "#1e293b";
+        cctx.fillText(label, 256, 405);
+
+        const tex = new THREE.CanvasTexture(cc);
+        tex.needsUpdate = true;
+        cardTex[name] = tex;
+      });
+    }
+
+    function updateHeroCanvas(name) {
+      heroCtx.clearRect(0, 0, 256, 256);
+      drawStage(heroCtx, name, 128, 128, 220);
+
+      // เติมตาโตและแก้มชมพูให้ตัวละครน่ารักมีชีวิตชีวา
+      heroCtx.fillStyle = "#ffffff";
+      heroCtx.beginPath();
+      heroCtx.arc(104, 118, 15, 0, Math.PI * 2);
+      heroCtx.arc(152, 118, 15, 0, Math.PI * 2);
+      heroCtx.fill();
+
+      heroCtx.fillStyle = "#1e293b";
+      heroCtx.beginPath();
+      heroCtx.arc(106, 118, 8, 0, Math.PI * 2);
+      heroCtx.arc(150, 118, 8, 0, Math.PI * 2);
+      heroCtx.fill();
+
+      heroCtx.fillStyle = "#ffffff";
+      heroCtx.beginPath();
+      heroCtx.arc(109, 115, 3, 0, Math.PI * 2);
+      heroCtx.arc(153, 115, 3, 0, Math.PI * 2);
+      heroCtx.fill();
+
+      heroCtx.fillStyle = "#ff8fb1";
+      heroCtx.beginPath();
+      heroCtx.ellipse(86, 136, 11, 6, 0, 0, Math.PI * 2);
+      heroCtx.ellipse(170, 136, 11, 6, 0, 0, Math.PI * 2);
+      heroCtx.fill();
+
+      heroTex.needsUpdate = true;
+
+      // แสดงฟองน้ำรอบตัวละครเมื่ออยู่ในสถานะน้ำ/ของเหลว
+      if (bubbleSprite) {
+        bubbleSprite.visible = WATER_STAGES.has(name);
+      }
+    }
+
+    function createCoconutTreeSprite() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+
+      // ลำต้นมะพร้าวโค้งนิด ๆ
+      ctx.strokeStyle = "#8d6e63";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(64, 246);
+      ctx.quadraticCurveTo(54, 150, 64, 72);
+      ctx.stroke();
+
+      // ลูกมะพร้าว
+      ctx.fillStyle = "#5d4037";
+      ctx.beginPath();
+      ctx.arc(58, 76, 8, 0, Math.PI * 2);
+      ctx.arc(70, 76, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ใบมะพร้าว 5 แฉก
+      ctx.fillStyle = "#43a047";
+      const angles = [-2.6, -2.0, -1.57, -1.1, -0.5];
+      angles.forEach((ang) => {
+        ctx.save();
+        ctx.translate(64, 68);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(26, 0, 28, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(2.1, 4.2, 1);
+      return sp;
+    }
+
+    function createBubbleTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "rgba(191, 239, 255, 0.35)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(64, 64, 56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.beginPath();
+      ctx.arc(44, 44, 10, 0, Math.PI * 2);
+      ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function buildScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xbfe8ff);
+      scene.fog = new THREE.Fog(0xcdeeff, 16, 46);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+      const canvasEl = document.getElementById("gameCanvas");
+      renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      // แสงสำหรับรถไถ MeshLambertMaterial
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x8fd37a, 0.7);
+      scene.add(hemi);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.45);
+      dirLight.position.set(10, 20, 10);
+      scene.add(dirLight);
+
+      // สร้างพื้นแถว -3..47
+      const rowGeo = new THREE.BoxGeometry(60, 0.4, 2);
+      const matGrassA = new THREE.MeshBasicMaterial({ color: 0xa8e07a });
+      const matGrassB = new THREE.MeshBasicMaterial({ color: 0x98d46c });
+      const matRoad = new THREE.MeshBasicMaterial({ color: 0xd9b98c });
+      const matTrack = new THREE.MeshBasicMaterial({ color: 0xf5e6c8 });
+      const matPond = new THREE.MeshBasicMaterial({ color: 0x7fd0e8 });
+      const matWave = new THREE.MeshBasicMaterial({ color: 0xc5f0ff });
+      const matTuft = new THREE.MeshBasicMaterial({ color: 0x6fbf4a });
+
+      const trackGeo = new THREE.BoxGeometry(60, 0.02, 0.22);
+      const waveGeo = new THREE.BoxGeometry(1.4, 0.02, 0.12);
+      const tuftGeo = new THREE.ConeGeometry(0.14, 0.35, 4);
+
+      for (let r = -3; r <= 47; r++) {
+        const z = -2 * r;
+        const isRoad = r > 0 && r % 3 === 1;
+        const isPond = r > 0 && r % 3 === 0;
+
+        if (isRoad) {
+          const roadMesh = new THREE.Mesh(rowGeo, matRoad);
+          roadMesh.position.set(0, -0.2, z);
+          scene.add(roadMesh);
+
+          const t1 = new THREE.Mesh(trackGeo, matTrack);
+          t1.position.set(0, 0.01, z - 0.45);
+          scene.add(t1);
+
+          const t2 = new THREE.Mesh(trackGeo, matTrack);
+          t2.position.set(0, 0.01, z + 0.45);
+          scene.add(t2);
+        } else if (isPond) {
+          const pondMesh = new THREE.Mesh(rowGeo, matPond);
+          pondMesh.position.set(0, -0.25, z);
+          scene.add(pondMesh);
+
+          for (let wx = -14; wx <= 14; wx += 4.5) {
+            const wMesh = new THREE.Mesh(waveGeo, matWave);
+            wMesh.position.set(wx + (r % 2) * 1.2, -0.04, z + ((wx % 2) * 0.4));
+            scene.add(wMesh);
+          }
+        } else {
+          const grassMesh = new THREE.Mesh(rowGeo, r % 2 === 0 ? matGrassA : matGrassB);
+          grassMesh.position.set(0, -0.2, z);
+          scene.add(grassMesh);
+
+          // กอหญ้า V 6 กอ
+          const tuftOffsets = [-11, -7.5, -5.2, 5.2, 7.5, 11];
+          tuftOffsets.forEach((tx, idx) => {
+            const g = new THREE.Group();
+            const b1 = new THREE.Mesh(tuftGeo, matTuft);
+            b1.position.set(-0.07, 0.15, 0);
+            b1.rotation.z = 0.28;
+            const b2 = new THREE.Mesh(tuftGeo, matTuft);
+            b2.position.set(0.07, 0.15, 0);
+            b2.rotation.z = -0.28;
+            g.add(b1, b2);
+            g.position.set(tx, 0, z + (idx % 2 === 0 ? 0.35 : -0.35));
+            scene.add(g);
+          });
+
+          // แถวหญ้าคู่มีต้นมะพร้าวสลับข้าง
+          if (Math.abs(r) % 2 === 0) {
+            const tree = createCoconutTreeSprite();
+            const side = (r / 2) % 2 === 0 ? 7.5 : -7.5;
+            tree.position.set(side, 2.0, z);
+            scene.add(tree);
+          }
+        }
+      }
+
+      // ใบบัวปกติ 4 ใบ (วัสดุชุดเดียว)
+      const padGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.06, 24, 1, false, Math.PI + 0.35, 2 * Math.PI - 0.7);
+      const padMat = new THREE.MeshBasicMaterial({ color: 0x5cbf6b });
+      const padCenterGeo = new THREE.CircleGeometry(0.47, 20);
+      const padCenterMat = new THREE.MeshBasicMaterial({ color: 0x8ee08f });
+
+      for (let i = 0; i < 4; i++) {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(padGeo, padMat);
+        const center = new THREE.Mesh(padCenterGeo, padCenterMat);
+        center.rotation.x = -Math.PI / 2;
+        center.position.y = 0.035;
+        g.add(base, center);
+        g.visible = false;
+        scene.add(g);
+        pads.push(g);
+      }
+
+      // ใบบัวทอง 15 ใบ (สำหรับข้อที่ผ่านแล้ว)
+      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      const goldCenterMat = new THREE.MeshBasicMaterial({ color: 0xfff1b8 });
+      for (let q = 0; q < 15; q++) {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(padGeo, goldMat);
+        const center = new THREE.Mesh(padCenterGeo, goldCenterMat);
+        center.rotation.x = -Math.PI / 2;
+        center.position.y = 0.035;
+        g.add(base, center);
+        g.visible = false;
+        scene.add(g);
+        goldPads.push(g);
+      }
+
+      // ป้าย 3D 1 Sprite ต่อชื่อ และเสา 4 ต้น
+      Object.keys(cardTex).forEach((name) => {
+        const smat = new THREE.SpriteMaterial({ map: cardTex[name], transparent: true });
+        const sp = new THREE.Sprite(smat);
+        sp.scale.set(1.8, 1.8, 1);
+        sp.visible = false;
+        scene.add(sp);
+        signs[name] = sp;
+      });
+
+      const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.8, 10);
+      const postMat = new THREE.MeshBasicMaterial({ color: 0x9c7a54 });
+      for (let i = 0; i < 4; i++) {
+        const pm = new THREE.Mesh(postGeo, postMat);
+        pm.visible = false;
+        scene.add(pm);
+        posts.push(pm);
+      }
+
+      // รถไถ 2 คันต่อข้อ
+      const bodyGeo = new THREE.BoxGeometry(1.8, 0.6, 1.1);
+      const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff8a5b });
+      const cabGeo = new THREE.BoxGeometry(0.8, 0.66, 0.96);
+      const cabMat = new THREE.MeshLambertMaterial({ color: 0xffd166 });
+      const wheelBackGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.25, 16);
+      const wheelFrontGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.22, 16);
+      const wheelMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+      for (let q = 0; q < 15; q++) {
+        const dir = q % 2 ? -1 : 1;
+        const startXs = [-8 * dir, 3 * dir];
+        startXs.forEach((sx) => {
+          const tg = new THREE.Group();
+          const body = new THREE.Mesh(bodyGeo, bodyMat);
+          body.position.y = 0.45;
+          const cab = new THREE.Mesh(cabGeo, cabMat);
+          cab.position.set(-0.35, 1.0, 0);
+
+          const wBL = new THREE.Mesh(wheelBackGeo, wheelMat);
+          wBL.rotation.x = Math.PI / 2;
+          wBL.position.set(-0.45, 0.42, 0.58);
+
+          const wBR = new THREE.Mesh(wheelBackGeo, wheelMat);
+          wBR.rotation.x = Math.PI / 2;
+          wBR.position.set(-0.45, 0.42, -0.58);
+
+          const wFL = new THREE.Mesh(wheelFrontGeo, wheelMat);
+          wFL.rotation.x = Math.PI / 2;
+          wFL.position.set(0.55, 0.3, 0.52);
+
+          const wFR = new THREE.Mesh(wheelFrontGeo, wheelMat);
+          wFR.rotation.x = Math.PI / 2;
+          wFR.position.set(0.55, 0.3, -0.52);
+
+          tg.add(body, cab, wBL, wBR, wFL, wFR);
+          tg.rotation.y = dir === 1 ? 0 : Math.PI;
+          tg.position.set(sx, 0, -2 * ROAD(q));
+          scene.add(tg);
+          tractors.push({ mesh: tg, q, x: sx, dir });
+        });
+      }
+
+      // ตัวละครหลัก heroSprite
+      heroCanvas = document.createElement("canvas");
+      heroCanvas.width = 256;
+      heroCanvas.height = 256;
+      heroCtx = heroCanvas.getContext("2d");
+      heroTex = new THREE.CanvasTexture(heroCanvas);
+
+      const hMat = new THREE.SpriteMaterial({ map: heroTex, transparent: true });
+      heroSprite = new THREE.Sprite(hMat);
+      heroSprite.scale.set(1.5, 1.5, 1);
+      heroSprite.position.set(colX[1], 0.85, 0);
+      heroSprite.renderOrder = 10;
+      scene.add(heroSprite);
+
+      // ฟองน้ำรอบตัวละคร
+      const bTex = createBubbleTexture();
+      const bMat = new THREE.SpriteMaterial({ map: bTex, transparent: true, opacity: 0.3 });
+      bubbleSprite = new THREE.Sprite(bMat);
+      bubbleSprite.scale.set(2, 2, 1);
+      bubbleSprite.visible = false;
+      heroSprite.add(bubbleSprite);
+
+      // วงเล็งสีขาวบนใบบัวตรงหน้า
+      const ringGeo = new THREE.RingGeometry(0.9, 1.0, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+      targetRing = new THREE.Mesh(ringGeo, ringMat);
+      targetRing.rotation.x = -Math.PI / 2;
+      targetRing.position.set(colX[1], 0.06, -2 * POND(0));
+      scene.add(targetRing);
+
+      updateHeroCanvas(ROWS[0].from);
+    }
+
+    // =========================================================================
+    // 6. การอัปเดต UI (HUD, แผงคำตอบ, ป้ายลอย #cap, การ์ดเปรียบเทียบ #cmp)
+    // =========================================================================
+    function updateHUD() {
+      const idx = Math.min(qIndex, 14);
+      const rowData = ROWS[idx];
+      document.getElementById("hudLine1").textContent = `🎯 ข้อ ${idx + 1}/15 · ${rowData.animal} · ⭐ ${score}`;
+      document.getElementById("hudFromImg").src = stageDataUrl[rowData.from] || "";
+      document.getElementById("hudFromText").textContent = getShortName(rowData.from);
+    }
+
+    function updatePanel() {
+      const idx = Math.min(qIndex, 14);
+      const cols = padCols[idx] || [];
+      const onBank = heroRow === BANK(idx);
+
+      for (let i = 0; i < 4; i++) {
+        const box = document.getElementById(`ansBox${i}`);
+        const img = document.getElementById(`ansImg${i}`);
+        const lbl = document.getElementById(`ansLbl${i}`);
+        const name = cols[i] || "";
+
+        // ลบเครื่องหมาย ✕ เดิมออกก่อน
+        const oldMark = box.querySelector(".sunk-mark");
+        if (oldMark) oldMark.remove();
+
+        img.src = stageDataUrl[name] || "";
+        lbl.textContent = getShortName(name);
+
+        box.classList.remove("active-col", "sunk-col");
+        if (sunk[idx] && sunk[idx].has(name)) {
+          box.classList.add("sunk-col");
+          const mark = document.createElement("div");
+          mark.className = "sunk-mark";
+          mark.textContent = "✕";
+          box.appendChild(mark);
+        } else if (onBank && heroCol === i) {
+          box.classList.add("active-col");
+        }
+      }
+    }
+
+    function showCaption(lines) {
+      const capEl = document.getElementById("cap");
+      capEl.innerHTML = "";
+      lines.forEach((item) => {
+        const div = document.createElement("div");
+        if (item.style === "praise") div.className = "cap-stroke-praise";
+        else if (item.style === "encourage") div.className = "cap-pill-encourage";
+        else div.className = "cap-pill-info";
+        div.textContent = item.text;
+        capEl.appendChild(div);
+      });
+      capTimer = 1.6;
+    }
+
+    function showCompareCard(animalName) {
+      const cmpEl = document.getElementById("cmp");
+      const titleEl = document.getElementById("cmpTitle");
+      const bodyEl = document.getElementById("cmpBody");
+
+      titleEl.textContent = `ครบกระบวนการ! ${animalName}`;
+      bodyEl.innerHTML = "";
+      const text = COMPARE_CARDS[animalName] || "";
+      text.split(" · ").forEach((part) => {
+        const div = document.createElement("div");
+        div.className = "cmp-bullet";
+        div.textContent = `• ${part}`;
+        bodyEl.appendChild(div);
+      });
+
+      cmpEl.style.display = "flex";
+      waits.push({
+        t: 3.0,
+        fn: () => {
+          cmpEl.style.display = "none";
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. กลไกการเล่นและสเตตแมชชีน
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame() {
+      initAudio();
+      bonusPerCorrect = 0;
+      tractorSpeedMul = 1;
+      try {
+        applyItems(gameId, {
+          HP_50: () => { bonusPerCorrect = 25; },
+          TIME_20: () => { tractorSpeedMul = 0.8; }
+        });
+      } catch (e) { console.error(e); }
+      padCols = ROWS.map((r) => shuffleArray([r.answer, ...r.decoys]));
+      gameState = "PLAYING";
+      startQuestion(0);
+    }
+
+    function newGame() {
+      document.getElementById("end").style.display = "none";
+      document.getElementById("endSave").textContent = "";
+      document.getElementById("btnHub").style.display = "none";
+      document.getElementById("cmp").style.display = "none";
+      document.getElementById("cap").innerHTML = "";
+
+      gameState = "HOWTO";
+      pausedFrom = "PLAYING";
+      lookedQ = -1;
+      sunk = Array.from({ length: 15 }, () => new Set());
+      padCols = [];
+      waits = [];
+
+      score = 0;
+      streak = 0;
+      qIndex = 0;
+      firstTryCorrect = 0;
+      missCount = 0;
+      heroRow = 0;
+      lastSafeRow = 0;
+      gameTime = 0;
+      invulnUntil = 0;
+      lookUntil = 0;
+      ignoreT = 0;
+      nextKey = null;
+
+      heroCol = 1;
+      lastSafeCol = 1;
+      isProcessingAnswer = false;
+      isHopping = false;
+      hopAnim = null;
+      sinkAnim.active = false;
+      burstParticles.forEach((p) => scene.remove(p.mesh));
+      burstParticles = [];
+      confettiParticles.forEach((p) => scene.remove(p.mesh));
+      confettiParticles = [];
+
+      goldPads.forEach((gp) => {
+        gp.visible = false;
+      });
+
+      heroSprite.position.set(colX[1], 0.85, 0);
+      heroSprite.scale.set(1.5, 1.5, 1);
+      updateHeroCanvas(ROWS[0].from);
+
+      startGame();
+    }
+
+    function startQuestion(q) {
+      const idx = Math.max(0, Math.min(14, q));
+      const rowData = ROWS[idx];
+
+      updateHeroCanvas(rowData.from);
+
+      // ซ่อนป้ายทุกชื่อก่อน
+      Object.values(signs).forEach((sp) => {
+        sp.visible = false;
+      });
+
+      const cols = padCols[idx];
+      const pondZ = -2 * POND(idx);
+
+      for (let i = 0; i < 4; i++) {
+        const name = cols[i];
+        const up = !sunk[idx].has(name);
+
+        pads[i].position.set(colX[i], 0.02, pondZ);
+        pads[i].scale.set(1, 1, 1);
+        pads[i].rotation.set(0, 0, 0);
+        pads[i].visible = up;
+
+        const sp = signs[name];
+        if (sp) {
+          sp.position.set(colX[i], 1.6, pondZ - 0.8);
+          sp.scale.set(1.8, 1.8, 1);
+          sp.visible = up;
+        }
+
+        posts[i].position.set(colX[i], 0.4, pondZ - 0.8);
+        posts[i].visible = up;
+      }
+
+      updateHUD();
+      updatePanel();
+      isProcessingAnswer = false;
+    }
+
+    function hopTo(row, col, dur, onDone) {
+      isHopping = true;
+      hopAnim = {
+        startX: heroSprite.position.x,
+        startZ: heroSprite.position.z,
+        endX: colX[col],
+        endZ: -2 * row,
+        targetRow: row,
+        targetCol: col,
+        t: 0,
+        dur: dur,
+        onDone: onDone
+      };
+    }
+
+    function move(k) {
+      if (isProcessingAnswer || gameState !== "PLAYING" || ignoreT > 0) return;
+      if (isHopping) {
+        nextKey = k;
+        return;
+      }
+
+      const idx = Math.min(qIndex, 14);
+      const onPond = heroRow > 0 && heroRow % 3 === 0;
+
+      if (k === "LEFT") {
+        if (onPond || heroCol <= 0) return;
+        playSound("hop");
+        hopTo(heroRow, heroCol - 1, 0.22, land);
+      } else if (k === "RIGHT") {
+        if (onPond || heroCol >= 3) return;
+        playSound("hop");
+        hopTo(heroRow, heroCol + 1, 0.22, land);
+      } else if (k === "UP") {
+        if (heroRow >= POND(idx)) return;
+        if (gameTime < lookUntil) return;
+        playSound("hop");
+        hopTo(heroRow + 1, heroCol, 0.22, land);
+      }
+    }
+
+    function spawnBurstParticles(x, y, z) {
+      const geo = new THREE.SphereGeometry(0.14, 10, 10);
+      const colors = [0xffd166, 0xff8a5b, 0x4cc9f0, 0x8ee08f, 0xff6f91, 0xb9a7f5];
+      for (let i = 0; i < 6; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        const angle = (i / 6) * Math.PI * 2;
+        scene.add(m);
+        burstParticles.push({
+          mesh: m,
+          vx: Math.cos(angle) * 2.5,
+          vy: 3.5,
+          vz: Math.sin(angle) * 2.5,
+          life: 0.75
+        });
+      }
+    }
+
+    function spawnConfetti() {
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.04);
+      const colors = [0xff6f91, 0xffd166, 0x4cc9f0, 0x3cc9b4, 0xb9a7f5];
+      for (let i = 0; i < 60; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(
+          heroSprite.position.x + (Math.random() - 0.5) * 8,
+          4 + Math.random() * 4,
+          heroSprite.position.z + (Math.random() - 0.5) * 6
+        );
+        scene.add(m);
+        confettiParticles.push({
+          mesh: m,
+          vy: -1.8 - Math.random() * 1.5,
+          vr: (Math.random() - 0.5) * 6
+        });
+      }
+    }
+
+    function land() {
+      const idx = Math.min(qIndex, 14);
+      updatePanel();
+
+      // แถวถนนรถไถ
+      if (heroRow === ROAD(idx)) {
+        return;
+      }
+
+      // แถวบึงใบบัวของข้อปัจจุบัน
+      if (heroRow === POND(idx)) {
+        const pick = padCols[idx][heroCol];
+        if (sunk[idx].has(pick)) {
+          hopTo(BANK(idx), heroCol, 0.3, () => {
+            updatePanel();
+          });
+          return;
+        }
+
+        isProcessingAnswer = true;
+        const rowData = ROWS[idx];
+        const ok = pick === rowData.answer;
+
+        if (ok) {
+          playSound("correct");
+          streak += 1;
+          score += 100 + Math.max(0, streak - 1) * 25 + bonusPerCorrect;
+          if (missCount === 0) firstTryCorrect += 1;
+          lastSafeRow = heroRow;
+          lastSafeCol = heroCol;
+
+          // เปลี่ยนเป็นใบบัวทอง
+          pads[heroCol].visible = false;
+          goldPads[idx].position.set(colX[heroCol], 0.025, -2 * POND(idx));
+          goldPads[idx].visible = true;
+
+          // ซ่อนป้ายและเสาของข้อนี้
+          padCols[idx].forEach((n, cIdx) => {
+            if (signs[n]) signs[n].visible = false;
+            posts[cIdx].visible = false;
+          });
+
+          // อัปเดตภาพตัวละครและเอฟเฟกต์
+          const tInfo = TYPE_INFO[rowData.type] || { text: "ถูกต้อง!", anim: "BOUNCE" };
+          if (rowData.type !== "CYCLE_END") {
+            updateHeroCanvas(rowData.answer);
+          } else {
+            spawnBurstParticles(heroSprite.position.x, heroSprite.position.y, heroSprite.position.z);
+          }
+          heroScaleAnim = { active: true, t: 0, dur: 0.45, mode: tInfo.anim };
+
+          // ข้อความลอยเหนือหัว
+          const praise = PRAISE_LIST[Math.floor(Math.random() * PRAISE_LIST.length)];
+          const capLines = [
+            { text: tInfo.text, style: "info" },
+            { text: praise, style: "praise" }
+          ];
+          if (WATER_STAGES.has(rowData.from) && !WATER_STAGES.has(rowData.answer)) {
+            capLines.push({ text: "พ้นน้ำแล้ว!", style: "info" });
+          }
+          showCaption(capLines);
+
+          const finishedAnimal = rowData.animal;
+          const isCycleEnd = rowData.type === "CYCLE_END";
+
+          qIndex += 1;
+          missCount = 0;
+          updateHUD();
+
+          waits.push({
+            t: 0.9,
+            fn: () => {
+              if (isCycleEnd) {
+                showCompareCard(finishedAnimal);
+              }
+              if (qIndex < 15) {
+                startQuestion(qIndex);
+              } else {
+                spawnConfetti();
+                waits.push({
+                  t: 1.2,
+                  fn: showEndScreen
+                });
+              }
+            }
+          });
+        } else {
+          // ตอบผิด: ไม่หักคะแนน ส่ายใบบัวแล้วจม เด้งกลับตลิ่ง
+          playSound("wrong");
+          streak = 0;
+          missCount += 1;
+          sunk[idx].add(pick);
+          updatePanel();
+
+          sinkAnim = { active: true, col: heroCol, t: 0, dur: 0.4 };
+          const enc = ENCOURAGE_LIST[Math.floor(Math.random() * ENCOURAGE_LIST.length)];
+          showCaption([{ text: enc, style: "encourage" }]);
+
+          hopTo(BANK(idx), heroCol, 0.4, () => {
+            startQuestion(idx);
+          });
+        }
+        return;
+      }
+
+      // แถวอื่นปลอดภัย (START, BANK, ใบบัวทองที่ผ่านมาแล้ว)
+      lastSafeRow = heroRow;
+      lastSafeCol = heroCol;
+
+      if (heroRow === BANK(idx) && lookedQ !== idx) {
+        lookedQ = idx;
+        lookUntil = gameTime + 0.5;
+        signPopAnim = { active: true, t: 0, dur: 0.35 };
+      }
+    }
+
+    function showEndScreen() {
+      gameState = "END";
+      const endEl = document.getElementById("end");
+      document.getElementById("endHead").textContent = `ครบ 4 หมวดวิทยาศาสตร์ ป.6 แล้ว! ถูกตั้งแต่ครั้งแรก ${firstTryCorrect}/15`;
+
+      let stars = "⭐";
+      if (firstTryCorrect >= 13) stars = "⭐⭐⭐";
+      else if (firstTryCorrect >= 8) stars = "⭐⭐";
+      document.getElementById("endStars").textContent = stars;
+      document.getElementById("endScore").textContent = `คะแนน ${score}`;
+
+      // สร้างสรุปลำดับแต่ละหมวด 4 แถว
+      const chainsEl = document.getElementById("endChains");
+      chainsEl.innerHTML = "";
+      const groups = ["ระบบย่อยอาหาร", "ระบบหมุนเวียนเลือด", "การแยกสารเนื้อผสม", "ปรากฏการณ์สุริยุปราคา"];
+      groups.forEach((grp) => {
+        const items = ROWS.filter((r) => r.animal === grp).map((r) => r.from);
+        const lastAns = ROWS.filter((r) => r.animal === grp).pop().answer;
+        items.push(lastAns);
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "end-chain-row";
+        rowDiv.textContent = `${grp}: ${items.join(" ➜ ")} 🔁`;
+        chainsEl.appendChild(rowDiv);
+      });
+
+      document.getElementById("endSummary").textContent = END_SUMMARY_TEXT;
+      endEl.style.display = "flex";
+      saveScore();
+    }
+
+    // บันทึกคะแนน + XP (วิทยาศาสตร์) + เหรียญ
+    let saving = false;
+    async function saveScore() {
+      if (saving) return;
+      saving = true;
+      const saveEl = document.getElementById("endSave");
+      document.getElementById("btnHub").style.display = "block";
+      if (!studentId || !supabaseClient) {
+        saveEl.textContent = "โหมดทดลองเล่น: ไม่ได้บันทึกคะแนน";
+        saving = false;
+        return;
+      }
+      saveEl.textContent = "กำลังบันทึกคะแนน...";
+      try {
+        const realGameId = await resolveGameId(supabaseClient, gameId);
+        if (!realGameId) throw new Error("ไม่พบเกมนี้ในตาราง games");
+        const { error } = await supabaseClient.from("scores").insert([{ student_id: studentId, game_id: realGameId, score: score }]);
+        if (error) throw error;
+
+        let xpMultiplier = 1, coinDivisor = 10;
+        try {
+          const { data: g } = await supabaseClient.from("games").select("reward_xp_multiplier, reward_coin_divisor").eq("id", realGameId).single();
+          if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
+        } catch (_) {}
+        const earnedXP = Math.round(score * xpMultiplier);
+        const earnedCoins = Math.floor(score / coinDivisor);
+
+        const { data: st, error: stErr } = await supabaseClient.from("students").select("coins, xp, xp_science").eq("id", studentId).single();
+        if (stErr || !st) throw (stErr || new Error("ไม่พบนักเรียน"));
+        const updated = { coins: (st.coins || 0) + earnedCoins, xp: (st.xp || 0) + earnedXP, xp_science: (st.xp_science || 0) + earnedXP };
+        const { error: upErr } = await supabaseClient.from("students").update(updated).eq("id", studentId);
+        if (upErr) throw upErr;
+        try {
+          const local = JSON.parse(localStorage.getItem("schoolquest_student"));
+          if (local && local.id === studentId) { Object.assign(local, updated); localStorage.setItem("schoolquest_student", JSON.stringify(local)); }
+        } catch (_) {}
+        saveEl.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} XP | 🪙 ${earnedCoins} เหรียญ`;
+        saveEl.style.color = "#16877b";
+      } catch (err) {
+        console.error("Error saving score:", err);
+        saveEl.textContent = "เกิดข้อผิดพลาดในการบันทึกคะแนน ❌ " + (err && err.message ? err.message : "");
+        saveEl.style.color = "#d8466c";
+      }
+      saving = false;
+    }
+
+    // =========================================================================
+    // 8. อัปเดตเฟรม (update) และกล้อง
+    // =========================================================================
+    function update(dt) {
+      gameTime += dt;
+      if (ignoreT > 0) ignoreT = Math.max(0, ignoreT - dt);
+
+      // อัปเดต waits
+      for (let i = waits.length - 1; i >= 0; i--) {
+        waits[i].t -= dt;
+        if (waits[i].t <= 0) {
+          const fn = waits[i].fn;
+          waits.splice(i, 1);
+          fn();
+        }
+      }
+
+      // อัปเดตการกระโดด
+      if (isHopping && hopAnim) {
+        hopAnim.t += dt;
+        const p = Math.min(1, hopAnim.t / hopAnim.dur);
+        heroSprite.position.x = hopAnim.startX + (hopAnim.endX - hopAnim.startX) * p;
+        heroSprite.position.z = hopAnim.startZ + (hopAnim.endZ - hopAnim.startZ) * p;
+        heroSprite.position.y = 0.85 + Math.sin(Math.PI * p) * 0.9;
+
+        if (p >= 1) {
+          heroRow = hopAnim.targetRow;
+          heroCol = hopAnim.targetCol;
+          heroSprite.position.set(colX[heroCol], 0.85, -2 * heroRow);
+          isHopping = false;
+          const cb = hopAnim.onDone;
+          hopAnim = null;
+          if (cb) cb();
+
+          const k = nextKey;
+          nextKey = null;
+          if (k && !isHopping && !isProcessingAnswer) {
+            move(k);
+          }
+        }
+      }
+
+      // เอฟเฟกต์ขยาย/เด้งตัวละครเมื่อตอบถูก
+      if (heroScaleAnim.active) {
+        heroScaleAnim.t += dt;
+        const p = Math.min(1, heroScaleAnim.t / heroScaleAnim.dur);
+        let s = 1.5;
+        if (heroScaleAnim.mode === "GROW") {
+          s = 1.5 * (0.6 + 0.4 * p);
+        } else {
+          s = 1.5 * (1 + Math.sin(Math.PI * p) * 0.25);
+        }
+        heroSprite.scale.set(s, s, 1);
+        if (p >= 1) {
+          heroScaleAnim.active = false;
+          heroSprite.scale.set(1.5, 1.5, 1);
+        }
+      }
+
+      // เอฟเฟกต์ป้ายเด้งพร้อมกันเมื่อขึ้นตลิ่ง
+      if (signPopAnim.active) {
+        signPopAnim.t += dt;
+        const p = Math.min(1, signPopAnim.t / signPopAnim.dur);
+        const s = 1.8 * (0.4 + 0.6 * Math.sin((p * Math.PI) / 2));
+        const idx = Math.min(qIndex, 14);
+        if (padCols[idx]) {
+          padCols[idx].forEach((n) => {
+            if (signs[n] && signs[n].visible) {
+              signs[n].scale.set(s, s, 1);
+            }
+          });
+        }
+        if (p >= 1) signPopAnim.active = false;
+      }
+
+      // เอฟเฟกต์ใบบัวส่ายและจมเมื่อตอบผิด
+      if (sinkAnim.active) {
+        sinkAnim.t += dt;
+        const p = Math.min(1, sinkAnim.t / sinkAnim.dur);
+        const c = sinkAnim.col;
+        if (pads[c]) {
+          pads[c].rotation.z = Math.sin(p * Math.PI * 6) * 0.25;
+          pads[c].position.y = 0.02 - p * 0.35;
+          const sc = Math.max(0.01, 1 - p);
+          pads[c].scale.set(sc, sc, sc);
+          if (p >= 1) {
+            pads[c].visible = false;
+            sinkAnim.active = false;
+          }
+        }
+      }
+
+      // อัปเดตรถไถและการชน
+      const idx = Math.min(qIndex, 14);
+      tractors.forEach((tr) => {
+        tr.x += 2 * tractorSpeedMul * tr.dir * dt;
+        if (tr.dir === 1 && tr.x > 11) tr.x = -11;
+        if (tr.dir === -1 && tr.x < -11) tr.x = 11;
+        tr.mesh.position.x = tr.x;
+
+        if (
+          !isHopping &&
+          heroRow === ROAD(idx) &&
+          gameTime > invulnUntil &&
+          tr.q === idx &&
+          Math.abs(tr.x - heroSprite.position.x) < 1.35
+        ) {
+          playSound("hit");
+          invulnUntil = gameTime + 1.2;
+          showCaption([{ text: "ปุ๊ด! ระวังรถไถนะ~", style: "praise" }]);
+          hopTo(lastSafeRow, lastSafeCol, 0.5, () => {
+            updatePanel();
+          });
+        }
+      });
+
+      // อัปเดตวงเล็งบนใบบัวตรงหน้า
+      if (heroRow === BANK(idx) && !isProcessingAnswer) {
+        targetRing.visible = true;
+        targetRing.position.set(colX[heroCol], 0.06, -2 * POND(idx));
+        const pulse = 1 + Math.sin(gameTime * 8) * 0.08;
+        targetRing.scale.set(pulse, pulse, 1);
+      } else {
+        targetRing.visible = false;
+      }
+
+      // อัปเดตอนุภาค
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const bp = burstParticles[i];
+        bp.life -= dt;
+        bp.vy -= 9.8 * dt;
+        bp.mesh.position.x += bp.vx * dt;
+        bp.mesh.position.y += bp.vy * dt;
+        bp.mesh.position.z += bp.vz * dt;
+        if (bp.life <= 0) {
+          scene.remove(bp.mesh);
+          burstParticles.splice(i, 1);
+        }
+      }
+
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const cp = confettiParticles[i];
+        cp.mesh.position.y += cp.vy * dt;
+        cp.mesh.rotation.x += cp.vr * dt;
+        cp.mesh.rotation.y += cp.vr * dt;
+        if (cp.mesh.position.y < -1) {
+          scene.remove(cp.mesh);
+          confettiParticles.splice(i, 1);
+        }
+      }
+
+      // อัปเดตเวลาแสดงป้ายข้อความเหนือหัว
+      if (capTimer > 0) {
+        capTimer -= dt;
+        if (capTimer <= 0) {
+          document.getElementById("cap").innerHTML = "";
+        }
+      }
+    }
+
+    function updateCameraAndCaption() {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const hudB = document.getElementById("hud").getBoundingClientRect().bottom;
+      const panelT = document.getElementById("panel").getBoundingClientRect().top;
+      const band = Math.max(60, panelT - 6 - hudB);
+      const cy = hudB + band / 2;
+      const portrait = H >= 0.95 * W;
+      const d = portrait ? 18.6 : 15.2;
+      const f = Math.min(((W / 2) * d) / 5.4, band / 2 / Math.tan((17 * Math.PI) / 180));
+
+      camera.fov = (2 * Math.atan(H / 2 / f) * 180) / Math.PI;
+      camera.aspect = W / H;
+      camera.setViewOffset(W, H, 0, H / 2 - cy, W, H);
+      camera.updateProjectionMatrix();
+
+      const camX = heroSprite.position.x * 0.25;
+      const z = heroSprite.position.z;
+      const isCmpOpen = document.getElementById("cmp").style.display === "flex";
+      const eye = isCmpOpen
+        ? new THREE.Vector3(camX, 18, z + 15)
+        : portrait
+        ? new THREE.Vector3(camX, 12, z + 11)
+        : new THREE.Vector3(camX, 9, z + 9);
+
+      camera.position.lerp(eye, 0.1);
+      camera.lookAt(camera.position.x, 0, camera.position.z - (portrait ? 15 : 12));
+
+      // Project ตำแหน่งเหนือหัวตัวละครสำหรับ #cap ทุกเฟรม
+      const capEl = document.getElementById("cap");
+      if (capEl.children.length > 0) {
+        const headPos = new THREE.Vector3(
+          heroSprite.position.x,
+          heroSprite.position.y + 0.95,
+          heroSprite.position.z
+        );
+        headPos.project(camera);
+        const sx = (headPos.x * 0.5 + 0.5) * W;
+        const sy = (-headPos.y * 0.5 + 0.5) * H;
+        capEl.style.left = `${sx}px`;
+        capEl.style.top = `${sy}px`;
+      }
+    }
+
+    // =========================================================================
+    // 9. การตั้งค่าการควบคุม (Event Listeners ครั้งเดียว) และลูปหลัก
+    // =========================================================================
+    function bindEvents() {
+      const btnLeft = document.getElementById("btnLeft");
+      const btnRight = document.getElementById("btnRight");
+      const btnUp = document.getElementById("btnUp");
+      const btnHelp = document.getElementById("btnHelp");
+      const btnStart = document.getElementById("btnStart");
+      const btnResume = document.getElementById("btnResume");
+      const btnReplay = document.getElementById("btnReplay");
+      const howtoEl = document.getElementById("howto");
+
+      btnLeft.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        move("LEFT");
+      });
+      btnRight.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        move("RIGHT");
+      });
+      btnUp.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        move("UP");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          move("LEFT");
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          move("RIGHT");
+        } else if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
+          move("UP");
+        }
+      });
+
+      btnHelp.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (gameState === "HOWTO" || gameState === "PAUSED") return;
+        pausedFrom = gameState;
+        gameState = "PAUSED";
+        btnStart.style.display = "none";
+        btnResume.style.display = "block";
+        howtoEl.style.display = "flex";
+      });
+
+      btnStart.addEventListener("click", (e) => {
+        e.stopPropagation();
+        howtoEl.style.display = "none";
+        ignoreT = 0.3;
+        startGame();
+      });
+
+      btnResume.addEventListener("click", (e) => {
+        e.stopPropagation();
+        howtoEl.style.display = "none";
+        ignoreT = 0.3;
+        gameState = pausedFrom;
+      });
+
+      btnReplay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        newGame();
+      });
+    }
+
+    function onResize() {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function init() {
+      clock = new THREE.Clock();
+      prebakeAssets();
+      buildScene();
+      bindEvents();
+      updateHUD();
+      onResize();
+      window.addEventListener("resize", onResize);
+
+      // เปิดการ์ดวิธีเล่นเป็นหน้าแรก
+      gameState = "HOWTO";
+      document.getElementById("howto").style.display = "flex";
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      try {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        if (gameState === "PLAYING") {
+          update(dt);
+        }
+        updateCameraAndCaption();
+        renderer.render(scene, camera);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // โหลดฟอนต์ Mali แล้วเริ่มต้นเกมครั้งเดียว
+    (async function boot() {
+      await Promise.race([
+        document.fonts.load("700 64px Mali").catch(() => 0),
+        new Promise((res) => setTimeout(res, 1500))
+      ]);
+      init();
+      animate();
+    })();
+  </script>
+</body>
+</html>
