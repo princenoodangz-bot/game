@@ -1,0 +1,29 @@
+/* รายชื่อเกมทั้งหมด — แก้ที่ไฟล์นี้ที่เดียว หน้า games.html และ versus.html จะอัปเดตเอง
+   เพิ่มเกมใหม่: copy 1 บรรทัดด้านล่าง แล้วแก้ค่า
+   - title   ชื่อเกม            - desc    คำอธิบายสั้นๆ
+   - subject คณิตศาสตร์ | วิทยาศาสตร์ | ภาษาไทย | ทั่วไป
+   - grade   เช่น 'ป.5'          - players 1 = เล่นคนเดียว, 2 = แข่งกัน 2 คน
+   - url     ชื่อไฟล์เกมในรีโปนี้  - cover   ไฟล์ภาพใน covers/ (ไม่มีใช้ covers/default.svg)
+   - score   true = เกมบันทึกคะแนนลง SchoolQuest (ต้องเข้าผ่านหน้าล็อกอิน) */
+const GAMES = [
+  { title:'ศึกคณิตศาสตร์ ฟ้า VS ส้ม', desc:'แข่งตอบโจทย์ให้ไวกว่าเพื่อน 5 ด่าน: ร้อยละ ชนิดของมุม วัดมุมด้วยไม้โปรแทรกเตอร์',
+    subject:'คณิตศาสตร์', grade:'ป.5–ป.6', players:2, url:'mathduel.html', cover:'covers/mathduel.svg', score:false },
+  { title:'ลูกโป่งรวมร้อย', desc:'เกมคณิตศาสตร์ ป.5 (Math Game)',
+    subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'Math Game.html', cover:'covers/math.svg', score:true },
+  { title:'นกน้อยนักคำนวณ', desc:'ช่วยนกน้อยบินผ่านด่านด้วยการคำนวณ',
+    subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'little_bird_math_p5.html', cover:'covers/bird.svg', score:true },
+  { title:'เบ็ดแม่เหล็กจอมพลัง', desc:'เศษส่วนกับเบ็ดแม่เหล็ก',
+    subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'magnet_fractions.html', cover:'covers/magnet.svg', score:false },
+  { title:'ยานยิงคูณเลข', desc:'ยิงคำตอบการคูณให้ถูกต้อง',
+    subject:'คณิตศาสตร์', grade:'', players:1, url:'multiply_shooter.html', cover:'covers/shooter.svg', score:true },
+  { title:'สัตว์เลี้ยงพิกเซลตั้งเวลา', desc:'ตั้งนาฬิกาให้ตรงเวลาให้น้องโมจิ',
+    subject:'คณิตศาสตร์', grade:'', players:1, url:'pixel_pet_clock.html', cover:'covers/clock.svg', score:true },
+  { title:'กระโดดข้ามท้องนา 3 มิติ', desc:'เกมวิทยาศาสตร์ ป.6',
+    subject:'วิทยาศาสตร์', grade:'ป.6', players:1, url:'farm_jump_science.html', cover:'covers/farm.svg', score:false },
+  { title:'ลูกแก้วกลิ้งเขาวงกตเอียง 3 มิติ', desc:'เกมวิทยาศาสตร์ ป.5',
+    subject:'วิทยาศาสตร์', grade:'ป.5', players:1, url:'ลูกแก้วกลิ้งเขาวงกตเอียง 3 มิติ.html', cover:'covers/maze.svg', score:false },
+  { title:'วิ่งตะลุยด่านสะกดคำ 3 มิติ', desc:'วิ่งเก็บตัวอักษรสะกดคำ',
+    subject:'ภาษาไทย', grade:'ป.5', players:1, url:'วิ่งตะลุยด่านสะกดคำ 3 มิติ.html', cover:'covers/runner.svg', score:true },
+  { title:'Heart Defender: ภารกิจพิทักษ์หัวใจ', desc:'ป้องกันหัวใจจากศัตรู',
+    subject:'ทั่วไป', grade:'', players:1, url:'heart_defender_game.html', cover:'covers/heart.svg', score:true },
+];

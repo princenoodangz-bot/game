@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>รวมเกมทั้งหมด · SchoolQuest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#0f0c29}
+body{margin:0;min-height:100vh;font-family:'Kanit','Sukhumvit Set',Thonburi,sans-serif;color:#f1f2ff;
+ background:radial-gradient(700px 400px at 85% -60px,rgba(124,92,255,.5),transparent 70%),radial-gradient(600px 400px at -10% 20%,rgba(34,211,238,.25),transparent 70%),linear-gradient(180deg,#1e1b5e,#0f0c29 80%) fixed}
+.wrap{max-width:1100px;margin:0 auto;padding:26px 18px 60px}
+h1{margin:0;font-size:clamp(26px,5vw,42px);font-weight:800}
+.sub{margin:6px 0 18px;opacity:.8}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
+.chip{font:inherit;font-weight:600;font-size:15px;padding:6px 16px;border-radius:99px;border:1.5px solid rgba(255,255,255,.3);background:transparent;color:#f1f2ff}
+.chip.on{background:#fff;color:#1e1b5e;border-color:#fff}
+#q{font:inherit;flex:1;min-width:160px;padding:8px 16px;border-radius:99px;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;outline:none}
+#q::placeholder{color:rgba(255,255,255,.55)}
+.count{opacity:.7;font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:22px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 16px 36px rgba(0,0,0,.35)}
+.card:active{transform:scale(.97)}
+.cover{position:relative;aspect-ratio:4/3;background:#222 center/cover no-repeat}
+.badge{position:absolute;top:8px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px}
+.b2{left:8px;background:#f472b6;color:#fff}.bs{right:8px;background:rgba(255,255,255,.92);color:#334155}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.body h2{margin:0;font-size:18px;font-weight:800;line-height:1.25}
+.body p{margin:0;opacity:.78;font-size:14px;line-height:1.35}
+.meta{font-size:12px;opacity:.65;margin-top:auto;padding-top:6px}
+.empty{opacity:.7;padding:30px 0}
+details{margin-top:28px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 16px;font-size:15px}
+summary{font-weight:600;cursor:pointer}
+code{background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
+.foot{margin-top:22px;font-size:14px;opacity:.75}.foot a{color:#a5f3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎮 รวมเกมทั้งหมด</h1>
+  <p class="sub">เลือกเกมเพื่อเปิดเล่นหรือตรวจเช็ค — เปิดได้เลยไม่ต้องล็อกอิน</p>
+  <div class="bar" id="bar"></div>
+  <p class="count" id="count"></p>
+  <div class="grid" id="grid"></div>
+  <details>
+    <summary>➕ วิธีเพิ่มเกมใหม่</summary>
+    <p>1) อัปโหลดไฟล์เกม (เช่น <code>game2.html</code>) และรูปปก (เช่น <code>covers/game2.svg</code>) ลงรีโป<br>
+       2) เปิด <code>games-list.js</code> แล้ว copy 1 บล็อกในลิสต์ <code>GAMES</code> แก้ชื่อ คำอธิบาย วิชา <code>players</code> (1 หรือ 2) และ <code>url</code><br>
+       3) บันทึก — หน้านี้และหน้า <code>versus.html</code> (เกมแข่ง 2 คน) อัปเดตเอง</p>
+    <p>หมายเหตุ: เกมที่ติดป้าย "เก็บคะแนน" จะบันทึกคะแนนเมื่อเข้าผ่านหน้า SchoolQuest เท่านั้น ถ้าเปิดจากหน้านี้จะเล่นได้แต่ไม่บันทึกคะแนน</p>
+  </details>
+  <p class="foot"><a href="dashboard.html">‹ หน้า SchoolQuest (ล็อกอินนักเรียน)</a> · <a href="versus.html">⚔️ หน้าเกมแข่ง 2 คน</a></p>
+</div>
+<script src="games-list.js"></script>
+<script>
+const FILTERS=['ทั้งหมด','⚔️ แข่ง 2 คน','คณิตศาสตร์','วิทยาศาสตร์','ภาษาไทย','ทั่วไป'];
+let cur='ทั้งหมด', term='';
+const bar=document.getElementById('bar'), grid=document.getElementById('grid'), count=document.getElementById('count');
+function renderBar(){
+  bar.innerHTML='';
+  FILTERS.forEach(f=>{const b=document.createElement('button');b.className='chip'+(f===cur?' on':'');b.textContent=f;b.onclick=()=>{cur=f;renderBar();render();};bar.appendChild(b);});
+  const q=document.createElement('input');q.id='q';q.placeholder='🔍 ค้นหาเกม…';q.value=term;q.oninput=()=>{term=q.value;render();};bar.appendChild(q);
+  if(term){q.focus();q.setSelectionRange(term.length,term.length);}
+}
+function render(){
+  const t=term.trim().toLowerCase();
+  const list=GAMES.filter(g=>(cur==='ทั้งหมด'||(cur.startsWith('⚔️')?g.players===2:g.subject===cur))
+    &&(!t||(g.title+' '+g.desc+' '+g.subject).toLowerCase().includes(t)));
+  count.textContent=`แสดง ${list.length} จาก ${GAMES.length} เกม`;
+  grid.innerHTML='';
+  if(!list.length){grid.innerHTML='<p class="empty">ไม่พบเกมที่ค้นหา</p>';return;}
+  list.forEach(g=>{
+    const a=document.createElement('a');a.className='card';a.href=encodeURI(g.url);
+    const cov=g.cover||'covers/default.svg';
+    a.innerHTML=`<div class="cover" style="background-image:url('${encodeURI(cov)}')">${g.players===2?'<span class="badge b2">⚔️ 2 คน</span>':''}${g.score?'<span class="badge bs">⭐ เก็บคะแนน</span>':''}</div>
+      <div class="body"><h2></h2><p></p><div class="meta"></div></div>`;
+    a.querySelector('h2').textContent=g.title;a.querySelector('p').textContent=g.desc;
+    a.querySelector('.meta').textContent=[g.subject,g.grade,g.url].filter(Boolean).join(' · ');
+    grid.appendChild(a);
+  });
+}
+renderBar();render();
+</script>
+</body>
+</html>
