@@ -49,3 +49,6 @@ body{font-family:'Kanit','Prompt',sans-serif !important;background:var(--sq-bg1)
 
 /* loading overlay */
 #loading-overlay{background:linear-gradient(160deg,var(--sq-bg2),var(--sq-bg1)) !important}
+
+/* game cards */
+.sq-gamecard{border:2px solid rgba(255,255,255,.7);box-shadow:0 10px 26px rgba(10,5,50,.4) !important;cursor:pointer}
