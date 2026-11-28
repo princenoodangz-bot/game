@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ศึกคณิตศาสตร์ ฟ้า VS ส้ม</title>
+<style>
+:root{--blue:#2563eb;--blueL:#e6efff;--org:#ea7a0c;--orgL:#fff0dd;--ink:#1b2333;--ok:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1b2333;font-family:"Sukhumvit Set",Thonburi,"Noto Sans Thai","Sarabun",system-ui,sans-serif;color:var(--ink);touch-action:manipulation}
+#game{position:fixed;inset:0;display:flex;flex-direction:column}
+.side{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:24px 14px 12px;overflow:hidden}
+.p1{background:var(--blueL);order:2}
+.p2{background:var(--orgL);order:0;transform:rotate(180deg)}
+.hud{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:clamp(14px,2.5vmin,23px);height:32px;flex:none}
+.badge{padding:2px 14px;border-radius:99px;color:#fff}
+.p1 .badge{background:var(--blue)} .p2 .badge{background:var(--org)}
+.opp{opacity:.75}
+.main{flex:1;min-height:0;display:flex;gap:12px;margin-top:4px}
+.vis{flex:1.15;min-width:0;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:16px;box-shadow:0 3px 0 rgba(0,0,0,.1);overflow:hidden}
+.vis svg{width:100%;height:100%;display:block;touch-action:none}
+.qa{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.qtext{font-weight:800;font-size:clamp(16px,3vmin,28px);line-height:1.3;display:flex;flex-direction:column;justify-content:center;min-height:2.6em}
+.qtext small{display:block;font-weight:600;font-size:.72em;opacity:.8}
+.ans{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+.ans.one{grid-template-columns:1fr}
+.ans button{font:inherit;font-weight:800;font-size:clamp(20px,4.3vmin,40px);border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.18);min-height:48px;padding:0 6px;touch-action:manipulation}
+.p1 .ans button{border:3px solid var(--blue)} .p2 .ans button{border:3px solid var(--org)}
+.ans button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.ans button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.ans button.bad{background:#fee2e2;color:#9ca3af;border-color:var(--bad);text-decoration:line-through}
+.ans.lock button:not(.ok){opacity:.4;pointer-events:none}
+.card{width:100%;text-align:center;font-weight:800;font-size:clamp(22px,5vmin,46px);line-height:1.4;padding:10px 14px}
+.card .big{font-size:1.6em;line-height:1.1}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .25em;line-height:1.1}
+.frac i{display:block;width:100%;height:.09em;background:currentColor;margin:.06em 0}
+svg text.so,svg text.si{font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#eaf4ff;stroke-width:3px}
+svg text.so{fill:#1d4fb8} svg text.si{fill:#c2410c}
+.toast{position:absolute;left:50%;top:20px;transform:translate(-50%,0) scale(.9);padding:5px 22px;border-radius:18px;font-weight:800;font-size:clamp(18px,3.4vmin,32px);color:#fff;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:4;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.toast.good{background:var(--ok)} .toast.badc{background:var(--bad)} .toast.info{background:#475569}
+.ov{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:26px 20px 12px;background:rgba(255,255,255,.97)}
+.ov.show{display:flex}
+.p1 .ov{background:rgba(230,239,255,.98)} .p2 .ov{background:rgba(255,240,221,.98)}
+.ov h1{margin:0;font-size:clamp(26px,5.6vmin,52px)}
+.ov h2{margin:0;font-size:clamp(20px,4.2vmin,38px)}
+.ov p{margin:0;font-size:clamp(13px,2.5vmin,22px);line-height:1.35}
+.ov .ico{font-size:clamp(40px,10vmin,90px);line-height:1}
+.ov .sm{opacity:.65;font-size:clamp(12px,2vmin,18px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{font:inherit;font-weight:800;font-size:clamp(14px,2.6vmin,24px);padding:6px 16px;border-radius:99px;background:#fff;border:3px solid var(--ink);color:var(--ink)}
+.chip.on{background:var(--ink);color:#fff}
+.bigbtn{font:inherit;font-weight:800;font-size:clamp(22px,4.4vmin,40px);padding:8px 44px;border-radius:99px;border:0;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.p1 .bigbtn{background:var(--blue)} .p2 .bigbtn{background:var(--org)}
+.bigbtn.wait{background:#94a3b8!important}
+.score{font-size:clamp(28px,7vmin,64px);font-weight:900}
+#mid{position:absolute;left:0;right:0;top:50%;height:16px;margin-top:-8px;background:#1b2333;z-index:10;display:flex;justify-content:center;align-items:center}
+#fill{height:8px;width:100%;background:#facc15;border-radius:4px}
+@media (orientation:portrait){.main{flex-direction:column}.vis{flex:1.2}}
+</style>
+</head>
+<body>
+<div id="game"><div id="mid"><div id="fill"></div></div></div>
+<script>
+'use strict';
+const $=(s,e=document)=>e.querySelector(s);
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const rad=d=>d*Math.PI/180;
+const fmt=v=>v.toLocaleString('en-US');
+
+/* ---------- เสียง ---------- */
+let AC;
+function beep(f,d,type='sine',v=.12,delay=0){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);}catch(e){}}
+const sfx={ok(){beep(660,.12,'triangle');beep(880,.2,'triangle',.12,.1)},bad(){beep(180,.25,'sawtooth',.08)},tap(){beep(520,.05,'triangle',.06)},end(){[523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.12,i*.12))}};
+document.addEventListener('pointerdown',()=>{try{AC&&AC.state==='suspended'&&AC.resume()}catch(e){}},{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>{if(!e.target.closest('svg'))e.preventDefault()},{passive:false});
+
+/* ---------- ข้อมูลด่าน ---------- */
+const LEVELS=[null,
+ {name:'ร้อยละ',icon:'💯'},
+ {name:'รู้จักชนิดของมุม',icon:'📐'},
+ {name:'อ่านค่าไม้โปรแทรกเตอร์',icon:'📏'},
+ {name:'วัดมุมด้วยไม้โปรแทรกเตอร์',icon:'🎯'},
+ {name:'ศึกสุดท้าย รวมทุกเรื่อง',icon:'🏆'}];
+const ROUNDS=5, LOCK_MS=2000, TOL=3;
+const NAMES=['ฟ้า','ส้ม'], DOT=['🔵','🟠'];
+function planFor(l){
+  if(l===1)return shuffle(['of','of','score','frac','frac']);
+  if(l===2)return Array(ROUNDS).fill('kind');
+  if(l===3)return Array(ROUNDS).fill('read');
+  if(l===4)return Array(ROUNDS).fill('drag');
+  return shuffle(['disc','pay','calc','read','drag']);
+}
+
+/* ---------- ไม้โปรแทรกเตอร์ (SVG) ---------- */
+const PC={cx:200,cy:210,R:178,L:182};
+const pt=(r,phi)=>[PC.cx+r*Math.cos(rad(phi)),PC.cy-r*Math.sin(rad(phi))];
+const f1=n=>n.toFixed(1);
+const PROT=(()=>{
+  let tL='',tM='',tS='',lab='';
+  for(let d=0;d<=180;d++){
+    const len=d%10===0?16:d%5===0?11:6;
+    const [x1,y1]=pt(PC.R,d),[x2,y2]=pt(PC.R-len,d);
+    const s=`M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
+    if(d%10===0)tL+=s;else if(d%5===0)tM+=s;else tS+=s;
+    if(d%10===0){
+      const [ox,oy]=pt(PC.R-28,d),[ix,iy]=pt(PC.R-46,d);
+      lab+=`<text class="so" x="${f1(ox)}" y="${f1(oy)}">${180-d}</text><text class="si" x="${f1(ix)}" y="${f1(iy)}">${d}</text>`;
+    }
+  }
+  const {cx,cy,R}=PC;
+  return `<path d="M${cx-R-6} ${cy+18}V${cy}A${R+6} ${R+6} 0 0 1 ${cx+R+6} ${cy}V${cy+18}Z" fill="#dcecff" stroke="#3b82c4" stroke-width="2"/>`+
+   `<path d="${tS}" stroke="#334155" stroke-width=".8" fill="none"/><path d="${tM}" stroke="#334155" stroke-width="1.2" fill="none"/><path d="${tL}" stroke="#0f172a" stroke-width="1.6" fill="none"/>`+
+   `<line x1="${cx-R-6}" y1="${cy}" x2="${cx+R+6}" y2="${cy}" stroke="#3b82c4" stroke-width="1.5"/>`+lab+
+   `<circle cx="${cx}" cy="${cy}" r="4" fill="#0f172a"/>`;
+})();
+function readSVG(ang,base){
+  const phi=base==='R'?ang:180-ang, bd=base==='R'?0:180, sweep=base==='R'?0:1;
+  const [bx,by]=pt(PC.L,bd),[rx,ry]=pt(PC.L,phi),[ax,ay]=pt(24,bd),[ex,ey]=pt(24,phi);
+  return `<svg viewBox="0 0 400 232">${PROT}<path d="M${f1(ax)} ${f1(ay)}A24 24 0 0 ${sweep} ${f1(ex)} ${f1(ey)}" fill="none" stroke="#e11d48" stroke-width="3"/>`+
+   `<line x1="${PC.cx}" y1="${PC.cy}" x2="${f1(bx)}" y2="${f1(by)}" stroke="#111" stroke-width="4" stroke-linecap="round"/>`+
+   `<line x1="${PC.cx}" y1="${PC.cy}" x2="${f1(rx)}" y2="${f1(ry)}" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/></svg>`;
+}
+function dragSVG(base){
+  const bd=base==='R'?0:180,[bx,by]=pt(PC.L,bd),[rx,ry]=pt(PC.L,90);
+  return `<svg viewBox="0 0 400 232" class="drag">${PROT}`+
+   `<line x1="${PC.cx}" y1="${PC.cy}" x2="${f1(bx)}" y2="${f1(by)}" stroke="#111" stroke-width="4" stroke-linecap="round"/>`+
+   `<line class="ray" x1="${PC.cx}" y1="${PC.cy}" x2="${f1(rx)}" y2="${f1(ry)}" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/>`+
+   `<circle class="hd" cx="${f1(rx)}" cy="${f1(ry)}" r="15" fill="#e11d48" fill-opacity=".85" stroke="#fff" stroke-width="3"/></svg>`;
+}
+function kindSVG(ang){
+  const cx=200,cy=170,L=140,r=44,rot=rnd(-20,20),flip=Math.random()<.5;
+  const ex=cx+L*Math.cos(rad(ang)),ey=cy-L*Math.sin(rad(ang));
+  const ax=cx+r*Math.cos(rad(ang)),ay=cy-r*Math.sin(rad(ang));
+  const mark=ang===90?`<path d="M${cx+28} ${cy}V${cy-28}H${cx}" fill="none" stroke="#e11d48" stroke-width="4"/>`
+   :`<path d="M${cx+r} ${cy}A${r} ${r} 0 0 0 ${f1(ax)} ${f1(ay)}" fill="none" stroke="#e11d48" stroke-width="4"/>`;
+  return `<svg viewBox="0 0 400 235"><g transform="${flip?'translate(400 0) scale(-1 1) ':''}rotate(${rot} ${cx} ${cy})">`+
+   `<line x1="${cx}" y1="${cy}" x2="${cx+L}" y2="${cy}" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/>`+
+   `<line x1="${cx}" y1="${cy}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/>${mark}`+
+   `<circle cx="${cx}" cy="${cy}" r="7" fill="#2563eb"/></g></svg>`;
+}
+
+/* ---------- สร้างโจทย์ ---------- */
+function numChoices(ans,o={}){
+  const min=o.min??1,max=o.max??1e9,step=o.step||1;
+  const ok=v=>Number.isInteger(v)&&v>=min&&v<=max&&v!==ans;
+  const set=new Set([ans]);let n=0;
+  for(const c of shuffle(o.extra||[])){if(n<2&&ok(c)&&!set.has(c)){set.add(c);n++;}}
+  let t=0;while(set.size<4&&t++<200){const v=ans+pick([-3,-2,-1,1,2,3])*step;if(ok(v))set.add(v);}
+  let k=4;while(set.size<4&&k<80){[ans+k*step,ans-k*step].forEach(v=>{if(set.size<4&&ok(v))set.add(v)});k++;}
+  return shuffle([...set]);
+}
+const stepFor=a=>a>=100?10:a>=40?5:a>=15?2:1;
+const card=h=>`<div class="card">${h}</div>`;
+const fr=(a,b)=>`<span class="frac"><span>${a}</span><i></i><span>${b}</span></span>`;
+function choiceQ(o){
+  const arr=numChoices(o.ans,o.opts||{});
+  return {kind:'choice',time:o.time,vis:o.vis,text:o.text||'',choices:arr.map(o.fmt||String),correct:arr.indexOf(o.ans)};
+}
+const PICK_STEP5=[20,25,30,35,40,45,50,55,60,65,70,75,80,85,95,100,105,110,115,120,125,130,135,140,145,150,155,160];
+function buildQ(type){
+  switch(type){
+  case 'of':{
+    const p=pick([5,10,20,25,30,40,50,60,75,80]),n=pick([40,60,80,100,120,140,160,200,240,300,400]),a=n*p/100;
+    return choiceQ({time:25,ans:a,vis:card(`<div class="big">💯</div>${p}% ของ ${n}<br>เท่ากับเท่าไร?`),text:'เลือกคำตอบที่ถูกต้อง',
+      opts:{extra:[n-a,a*2,Math.round(n/p)],step:stepFor(a)}});}
+  case 'score':{
+    let t,p,a;do{t=pick([20,40,50,100,200]);p=pick([10,20,25,30,40,50,60,75,80,90]);a=t*p/100;}while(!Number.isInteger(a));
+    return choiceQ({time:25,ans:p,vis:card(`<div class="big">📝</div>สอบได้ ${a} คะแนน<br>จากคะแนนเต็ม ${t}<br>คิดเป็นร้อยละเท่าไร?`),text:'เลือกคำตอบที่ถูกต้อง',
+      opts:{extra:[100-p],step:5,min:5,max:95},fmt:v=>v+'%'});}
+  case 'frac':{
+    const [a,b,p]=pick([[1,2,50],[1,4,25],[3,4,75],[1,5,20],[2,5,40],[3,5,60],[4,5,80],[1,10,10],[3,10,30],[7,10,70],[9,10,90],[1,20,5]]);
+    return choiceQ({time:25,ans:p,vis:card(`<div class="big">🍰</div>${fr(a,b)} คิดเป็น<br>ร้อยละเท่าไร?`),text:'เปลี่ยนเศษส่วนเป็นร้อยละ',
+      opts:{step:5,min:5,max:95},fmt:v=>v+'%'});}
+  case 'disc':{
+    const p=pick([5,10,15,20,25,30,40,50]),n=pick([200,300,400,500,600,800,1000,1200,1500,2000]),a=n*p/100;
+    return choiceQ({time:35,ans:a,vis:card(`<div class="big">🏷️</div>ขนมราคา ${fmt(n)} บาท<br>ลดราคา ${p}%<br>ลดไปกี่บาท?`),text:'โจทย์ส่วนลด',
+      opts:{extra:[n-a],step:stepFor(a)*(a>=100?5:1)},fmt:v=>fmt(v)+' บาท'});}
+  case 'pay':{
+    const p=pick([5,10,15,20,25,30,40,50]),n=pick([200,300,400,500,600,800,1000,1200,1500,2000]),a=n*p/100,pay=n-a;
+    return choiceQ({time:35,ans:pay,vis:card(`<div class="big">👕</div>เสื้อราคา ${fmt(n)} บาท<br>ลดราคา ${p}%<br>ต้องจ่ายกี่บาท?`),text:'โจทย์ส่วนลด',
+      opts:{extra:[a],step:stepFor(a)*(a>=100?5:1)},fmt:v=>fmt(v)+' บาท'});}
+  case 'kind':{
+    const k=pick(['acute','acute','right','obtuse','obtuse','straight']);
+    const ang=k==='acute'?rnd(15,80):k==='right'?90:k==='obtuse'?rnd(100,165):180;
+    return {kind:'choice',time:15,vis:kindSVG(ang),text:'มุมนี้เป็นมุมชนิดใด?',choices:['มุมแหลม','มุมฉาก','มุมป้าน','มุมตรง'],correct:['acute','right','obtuse','straight'].indexOf(k)};}
+  case 'read':{
+    const ang=pick([10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170]);
+    const base=Math.random()<.5?'R':'L';
+    return choiceQ({time:25,ans:ang,vis:readSVG(ang,base),text:`มุมสีแดงกว้างกี่องศา?<small>เริ่มนับจากเส้นสีดำ (เส้นฐาน)</small>`,
+      opts:{extra:[180-ang],step:5,min:5,max:175},fmt:v=>v+'°'});}
+  case 'drag':{
+    const ang=pick([20,25,30,35,40,45,50,55,60,65,70,75,80,100,105,110,115,120,125,130,135,140,145,150,155,160]);
+    const base=Math.random()<.5?'R':'L';
+    return {kind:'drag',time:45,vis:dragSVG(base),base,target:ang,
+      text:`ลากเส้นสีแดงให้ได้มุม ${ang}°<small>เส้นฐาน (สีดำ) อยู่ด้าน${base==='R'?'ขวา':'ซ้าย'} · ลากเสร็จแล้วกด ตกลง</small>`};}
+  case 'calc':{
+    const k=pick(['line','tri','right']);let ans,text;
+    if(k==='line'){const a=pick([20,30,35,40,50,55,60,65,70,75,110,120,130,140,150]);ans=180-a;text=`เส้นตรงถูกแบ่งเป็น 2 มุม<br>มุมหนึ่งกว้าง ${a}°<br>อีกมุมกว้างกี่องศา?`;}
+    else if(k==='tri'){let a,b;do{a=pick([30,35,40,45,50,55,60,65,70,75]);b=pick([30,35,40,45,50,55,60,65,70,75]);}while(a+b>=150);ans=180-a-b;text=`สามเหลี่ยมมีมุม ${a}° และ ${b}°<br>มุมที่สามกว้างกี่องศา?`;}
+    else{const a=pick([15,20,25,30,35,40,45,50,55,60,65,70,75]);ans=90-a;text=`มุมฉากแบ่งเป็น 2 มุม<br>มุมหนึ่งกว้าง ${a}°<br>อีกมุมกว้างกี่องศา?`;}
+    return choiceQ({time:30,ans,vis:card(`<div class="big">📐</div>${text}`),text:'คำนวณหาขนาดมุม',opts:{step:5,min:5,max:175},fmt:v=>v+'°'});}
+  }
+}
+
+/* ---------- สถานะเกม ---------- */
+const G={start:0,ready:[false,false],mode:'menu',levelList:[],li:0,level:1,round:0,plan:[],score:[0,0],levelScore:[0,0],wins:[0,0],q:null,roundOpen:false,tok:0,tm:null,raf:0,t0:0,dur:1};
+const game=$('#game'),fill=$('#fill');
+const S=[0,1].map(i=>{
+  const el=document.createElement('section');el.className='side '+(i?'p2':'p1');
+  el.innerHTML=`<header class="hud"><span class="badge me"></span><span class="lv"></span><span class="opp"></span></header>
+  <div class="main"><div class="vis"></div><div class="qa"><div class="qtext"></div><div class="ans"></div></div></div>
+  <div class="toast"></div><div class="ov show"></div>`;
+  game.appendChild(el);
+  return {el,me:$('.me',el),lv:$('.lv',el),opp:$('.opp',el),vis:$('.vis',el),qtext:$('.qtext',el),ans:$('.ans',el),toastEl:$('.toast',el),ov:$('.ov',el),phi:90,tt:0};
+});
+
+function hud(){
+  S.forEach((s,i)=>{
+    s.me.textContent=`${DOT[i]} ${NAMES[i]} ${G.levelScore[i]}`;
+    s.opp.textContent=`${NAMES[1-i]} ${G.levelScore[1-i]}`;
+    s.lv.textContent=`ด่าน ${G.level} · ข้อ ${Math.min(G.round+1,ROUNDS)}/${ROUNDS}`;
+  });
+}
+function toast(i,msg,cls,ms=1600){
+  const s=S[i];clearTimeout(s.tt);s.toastEl.textContent=msg;s.toastEl.className='toast show '+cls;
+  s.tt=setTimeout(()=>s.toastEl.classList.remove('show'),ms);
+}
+function showOv(i,html){S[i].ov.innerHTML=html;S[i].ov.classList.add('show');}
+function hideOv(){S.forEach(s=>s.ov.classList.remove('show'));}
+
+/* ---------- เมนู ---------- */
+function menuHTML(i){
+  const chips=[['0','ทุกด่าน'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5']]
+    .map(([v,t])=>`<button class="chip ${+v===G.start?'on':''}" data-act="chip" data-v="${v}">${t}</button>`).join('');
+  const r=G.ready[i];
+  return `<h1>⚔️ ศึกคณิตศาสตร์</h1><p><b>${DOT[0]} ฟ้า VS ส้ม ${DOT[1]}</b> · ใครตอบถูกก่อนได้แต้ม</p>
+  <div class="chips">${chips}</div>
+  <p class="sm">1 ร้อยละ · 2 ชนิดของมุม · 3 อ่านไม้โปรแทรกเตอร์ · 4 วัดมุม · 5 ผสม</p>
+  <button class="bigbtn ${r?'wait':''}" data-act="ready">${r?'รอเพื่อน…':'พร้อม!'}</button>
+  <p class="sm">${DOT[i]} ${NAMES[i]}: กด "พร้อม" เมื่อพร้อมแข่ง · <a href="versus.html" style="color:inherit">‹ เลือกเกมอื่น</a></p>`;
+}
+function renderMenu(){G.mode='menu';S.forEach((s,i)=>showOv(i,menuHTML(i)));S.forEach(s=>{s.vis.innerHTML='';s.qtext.innerHTML='';s.ans.innerHTML='';});G.level=1;G.round=0;G.levelScore=[0,0];hud();fill.style.width='100%';fill.style.background='#facc15';}
+S.forEach((s,i)=>{
+  s.ov.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();sfx.tap();
+    const act=b.dataset.act;
+    if(act==='chip'){G.start=+b.dataset.v;renderMenu();}
+    else if(act==='ready'){G.ready[i]=!G.ready[i];renderMenu();if(G.ready[0]&&G.ready[1])startGame();}
+    else if(act==='again'){G.ready=[false,false];renderMenu();}
+  });
+});
+
+/* ---------- ดำเนินเกม ---------- */
+function startGame(){
+  G.score=[0,0];G.wins=[0,0];G.levelList=G.start===0?[1,2,3,4,5]:[G.start];G.li=0;beginLevel();
+}
+function beginLevel(){
+  G.mode='intro';G.level=G.levelList[G.li];G.round=0;G.levelScore=[0,0];G.plan=planFor(G.level);hud();
+  const L=LEVELS[G.level];
+  S.forEach((s,i)=>{s.vis.innerHTML='';s.qtext.innerHTML='';s.ans.innerHTML='';
+    showOv(i,`<div class="ico">${L.icon}</div><h1>ด่าน ${G.level}</h1><h2>${L.name}</h2><p>แข่งกัน ${ROUNDS} ข้อ ตอบถูกก่อนได้ 1 แต้ม<br>ตอบผิดต้องรอ ${LOCK_MS/1000} วินาที</p>`);});
+  clearTimeout(G.tm);G.tm=setTimeout(startRound,2600);
+}
+function startRound(){
+  hideOv();G.mode='play';G.tok++;G.q=buildQ(G.plan[G.round]);G.roundOpen=true;hud();
+  S.forEach((s,i)=>renderSide(i));
+  startTimer(G.q.time);
+}
+function renderSide(i){
+  const s=S[i],q=G.q;
+  s.toastEl.classList.remove('show');
+  s.vis.innerHTML=q.vis;s.qtext.innerHTML=q.text;
+  s.ans.className='ans'+(q.kind==='drag'?' one':'');s.ans.innerHTML='';
+  if(q.kind==='choice'){
+    q.choices.forEach((c,idx)=>{const b=document.createElement('button');b.textContent=c;
+      b.addEventListener('pointerdown',e=>{e.preventDefault();answer(i,idx,b);});s.ans.appendChild(b);});
+  }else{
+    const b=document.createElement('button');b.textContent='✔ ตกลง';
+    b.addEventListener('pointerdown',e=>{e.preventDefault();submitDrag(i);});s.ans.appendChild(b);
+    initDrag(i);
+  }
+}
+function startTimer(sec){
+  cancelAnimationFrame(G.raf);G.t0=performance.now();G.dur=sec*1000;
+  const f=()=>{const r=Math.max(0,1-(performance.now()-G.t0)/G.dur);
+    fill.style.width=(r*100)+'%';fill.style.background=r<.25?'#ef4444':r<.5?'#fb923c':'#facc15';
+    if(r<=0){timeUp();return;}G.raf=requestAnimationFrame(f);};
+  G.raf=requestAnimationFrame(f);
+}
+function lockSide(i){
+  const s=S[i],tok=G.tok;s.ans.classList.add('lock');
+  setTimeout(()=>{if(tok===G.tok&&G.roundOpen)s.ans.classList.remove('lock');},LOCK_MS);
+}
+function answer(i,idx,btn){
+  if(!G.roundOpen||S[i].ans.classList.contains('lock'))return;
+  if(idx===G.q.correct)return win(i);
+  btn.classList.add('bad');btn.disabled=true;sfx.bad();lockSide(i);toast(i,'ยังไม่ถูก รอ 2 วินาที','badc',LOCK_MS-200);
+}
+function measured(i){return G.q.base==='R'?S[i].phi:180-S[i].phi;}
+function submitDrag(i){
+  if(!G.roundOpen||S[i].ans.classList.contains('lock'))return;
+  const diff=Math.abs(measured(i)-G.q.target);
+  if(diff<=TOL)return win(i);
+  sfx.bad();lockSide(i);toast(i,diff<=10?'ใกล้แล้ว! ลองอีกที':'ยังไม่ใช่ ลองใหม่','badc',LOCK_MS-200);
+}
+function win(i){
+  G.roundOpen=false;cancelAnimationFrame(G.raf);G.score[i]++;G.levelScore[i]++;sfx.ok();hud();
+  reveal();toast(i,'ถูกต้อง! +1 ⭐','good',1900);toast(1-i,'เพื่อนตอบถูกก่อน','info',1900);
+  clearTimeout(G.tm);G.tm=setTimeout(afterRound,2100);
+}
+function timeUp(){
+  if(!G.roundOpen)return;G.roundOpen=false;sfx.bad();reveal();
+  toast(0,'หมดเวลา!','info',2200);toast(1,'หมดเวลา!','info',2200);
+  clearTimeout(G.tm);G.tm=setTimeout(afterRound,2400);
+}
+function reveal(){
+  const q=G.q;
+  S.forEach((s,i)=>{
+    s.ans.classList.add('lock');
+    if(q.kind==='choice'){const b=s.ans.children[q.correct];if(b){b.classList.remove('bad');b.disabled=false;b.classList.add('ok');}}
+    else{
+      const svg=$('svg',s.vis);if(!svg)return;
+      const [x,y]=pt(PC.L,q.base==='R'?q.target:180-q.target);
+      svg.insertAdjacentHTML('beforeend',`<line x1="${PC.cx}" y1="${PC.cy}" x2="${f1(x)}" y2="${f1(y)}" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/><text x="200" y="228" text-anchor="middle" font-size="20" font-weight="800" fill="#16a34a">คำตอบ ${q.target}°</text>`);
+    }
+  });
+}
+function afterRound(){
+  G.round++;if(G.round>=ROUNDS)endLevel();else startRound();
+}
+
+/* ---------- ลากเส้นวัดมุม ---------- */
+function initDrag(i){
+  const s=S[i],svg=$('svg',s.vis);s.phi=90;
+  const ray=$('.ray',svg),hd=$('.hd',svg);let active=false;
+  const upd=e=>{
+    const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=svg.getScreenCTM();if(!m)return;
+    const q=p.matrixTransform(m.inverse()),dx=q.x-PC.cx,dy=PC.cy-q.y;
+    let phi=dy<=0?(dx>=0?0:180):Math.atan2(dy,dx)*180/Math.PI;
+    phi=Math.max(0,Math.min(180,Math.round(phi)));s.phi=phi;
+    const [x,y]=pt(PC.L,phi);ray.setAttribute('x2',f1(x));ray.setAttribute('y2',f1(y));hd.setAttribute('cx',f1(x));hd.setAttribute('cy',f1(y));
+  };
+  svg.addEventListener('pointerdown',e=>{if(!G.roundOpen)return;active=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}upd(e);});
+  svg.addEventListener('pointermove',e=>{if(active&&G.roundOpen)upd(e);});
+  const end=()=>{active=false;};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+
+/* ---------- จบด่าน / จบเกม ---------- */
+function endLevel(){
+  G.mode='levelEnd';const [a,b]=G.levelScore,w=a>b?0:b>a?1:-1;if(w>=0)G.wins[w]++;
+  const last=G.li===G.levelList.length-1;
+  if(last){showFinal();return;}
+  sfx.end();
+  S.forEach((s,i)=>{
+    const msg=w===i?'🎉 คุณชนะด่านนี้!':w===-1?'🤝 ด่านนี้เสมอกัน':'💪 ด่านนี้เพื่อนชนะ สู้ต่อ!';
+    showOv(i,`<h1>จบด่าน ${G.level}</h1><div class="score">${G.levelScore[i]} : ${G.levelScore[1-i]}</div><h2>${msg}</h2>
+     <p>คะแนนรวม ${G.score[i]} : ${G.score[1-i]} · ชนะแล้ว ${G.wins[i]} ด่าน</p><p class="sm">เตรียมตัวสำหรับด่านต่อไป…</p>`);
+  });
+  clearTimeout(G.tm);G.tm=setTimeout(()=>{G.li++;beginLevel();},4300);
+}
+function showFinal(){
+  G.mode='final';sfx.end();
+  const [a,b]=G.score;let w=a>b?0:b>a?1:(G.wins[0]>G.wins[1]?0:G.wins[1]>G.wins[0]?1:-1);
+  S.forEach((s,i)=>{
+    const head=w===i?'🏆 คุณชนะ!':w===-1?'🤝 เสมอกัน!':'💪 สู้ใหม่นะ!';
+    const sub=w===i?'เก่งมาก ผู้ชนะ!':w===-1?'ฝีมือสูสีกันมาก':'ใกล้เคียงแล้ว ลองอีกครั้ง';
+    showOv(i,`<div class="ico">${w===i?'🥇':w===-1?'🤝':'🥈'}</div><h1>${head}</h1><div class="score">${G.score[i]} : ${G.score[1-i]}</div>
+     <p>${sub} · ชนะ ${G.wins[i]} จาก ${G.levelList.length} ด่าน</p><button class="bigbtn" data-act="again">เล่นอีกครั้ง</button>`);
+  });
+}
+
+renderMenu();
+</script>
+</body>
+</html>

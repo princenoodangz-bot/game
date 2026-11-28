@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เกมแข่งกัน 2 คน · SchoolQuest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#0f0c29}
+body{margin:0;min-height:100vh;font-family:'Kanit','Sukhumvit Set',Thonburi,sans-serif;color:#f1f2ff;
+ background:radial-gradient(700px 400px at 85% -60px,rgba(124,92,255,.5),transparent 70%),radial-gradient(600px 400px at -10% 20%,rgba(34,211,238,.25),transparent 70%),linear-gradient(180deg,#1e1b5e,#0f0c29 80%) fixed}
+.wrap{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{margin:0;font-size:clamp(28px,5vw,44px);font-weight:800}
+.sub{margin:6px 0 26px;opacity:.8;font-size:clamp(14px,2.2vw,18px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.card{display:flex;flex-direction:column;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:24px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 18px 40px rgba(0,0,0,.35);transition:transform .15s}
+.card:active{transform:scale(.97)}
+.cover{aspect-ratio:4/3;background:#222 center/cover no-repeat}
+.body{padding:14px 16px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body h2{margin:0;font-size:22px;font-weight:800}
+.body p{margin:0;opacity:.8;font-size:15px;line-height:1.4}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;background:rgba(34,211,238,.18);color:#a5f3fc}
+.play{margin-top:auto;text-align:center;font-weight:800;font-size:18px;padding:10px;border-radius:14px;background:linear-gradient(90deg,#34d399,#14b8a6);color:#053d33}
+.soon{opacity:.55;border-style:dashed;align-items:center;justify-content:center;text-align:center;min-height:240px;gap:6px;padding:20px}
+.soon .ic{font-size:48px}
+.foot{margin-top:30px;font-size:14px;opacity:.7}
+.foot a{color:#a5f3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔️ เกมแข่งกัน 2 คน</h1>
+  <p class="sub">วาง iPad ไว้ตรงกลาง แล้วแข่งกันคนละฝั่ง — เลือกเกมได้เลย</p>
+  <div class="grid" id="grid"></div>
+  <p class="foot"><a href="dashboard.html">‹ ไปหน้า SchoolQuest (ล็อกอินนักเรียน)</a></p>
+</div>
+<script>
+/* เพิ่มเกมใหม่: copy ก้อนใดก้อนหนึ่งด้านล่าง แล้วแก้ title / desc / tags / url / cover
+   - url   = ชื่อไฟล์เกมในรีโปนี้ (เช่น 'multiply_duel.html')
+   - cover = ไฟล์ภาพในโฟลเดอร์ covers/ */
+const GAMES = [
+  { title:'ศึกคณิตศาสตร์ ฟ้า VS ส้ม',
+    desc:'แข่งตอบโจทย์ให้ไวกว่าเพื่อน 5 ด่าน: ร้อยละ ชนิดของมุม และวัดมุมด้วยไม้โปรแทรกเตอร์',
+    tags:['คณิตศาสตร์','2 ผู้เล่น','ป.5–ป.6'],
+    url:'mathduel.html', cover:'covers/mathduel.svg' },
+  // { title:'เกมที่ 2', desc:'…', tags:['…'], url:'game2.html', cover:'covers/game2.svg' },
+];
+const grid = document.getElementById('grid');
+GAMES.forEach(g=>{
+  const a=document.createElement('a'); a.className='card'; a.href=g.url;
+  a.innerHTML=`<div class="cover" style="background-image:url('${g.cover}')"></div>
+   <div class="body"><h2></h2><div class="tags"></div><p></p><div class="play">▶ เล่นเลย</div></div>`;
+  a.querySelector('h2').textContent=g.title; a.querySelector('p').textContent=g.desc;
+  g.tags.forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;a.querySelector('.tags').appendChild(s);});
+  grid.appendChild(a);
+});
+const soon=document.createElement('div'); soon.className='card soon';
+soon.innerHTML='<div class="ic">🛠️</div><h2>เกมใหม่เร็วๆ นี้</h2><p>กำลังสร้างเกมถัดไป</p>';
+grid.appendChild(soon);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+<defs><g id="d"><path d="M-95 0A95 95 0 0 1 95 0Z" fill="#dcecff" stroke="#3b82c4" stroke-width="4"/>
+<line x1="-95" y1="0" x2="95" y2="0" stroke="#3b82c4" stroke-width="3"/>
+<line x1="0" y1="0" x2="95" y2="0" stroke="#111" stroke-width="6" stroke-linecap="round"/>
+<line x1="0" y1="0" x2="48" y2="-83" stroke="#e11d48" stroke-width="6" stroke-linecap="round"/>
+<path d="M34 0A34 34 0 0 0 17 -29" fill="none" stroke="#e11d48" stroke-width="4"/><circle r="6" fill="#111"/></g></defs>
+<rect width="400" height="150" fill="#ffe3bf"/><rect y="150" width="400" height="150" fill="#cfe0ff"/>
+<use href="#d" transform="translate(200,268)"/>
+<use href="#d" transform="translate(200,32) rotate(180)"/>
+<text x="30" y="215" font-size="48" font-weight="800" fill="#2563eb" font-family="sans-serif">60°</text>
+<g transform="rotate(180 200 150)"><text x="30" y="215" font-size="48" font-weight="800" fill="#ea7a0c" font-family="sans-serif">25%</text></g>
+<rect y="142" width="400" height="16" fill="#1b2333"/><rect x="30" y="146" width="340" height="8" rx="4" fill="#facc15"/>
+<circle cx="200" cy="150" r="24" fill="#1b2333"/><text x="200" y="159" font-size="24" text-anchor="middle" font-weight="800" fill="#fff" font-family="sans-serif">VS</text>
+</svg>
