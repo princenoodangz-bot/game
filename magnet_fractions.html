@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>เบ็ดแม่เหล็กจอมพลัง - คณิตศาสตร์ ป.5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@700;800&family=Noto+Sans+Thai:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="items.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg,#4b3a9e,#2A3550);
+      font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+      font-weight: 700;
+      color: #FFF6E6;
+      line-height: 1.5;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* HUD บนจอ */
+    #hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .hud-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: calc(100% - 50px);
+    }
+
+    .chip {
+      height: 44px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      color: #5b3a8c;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      font-weight: 800;
+      font-size: clamp(11px, 3.2vw, 18px);
+      line-height: 1.5;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      box-shadow: 0 3px 0 rgba(16, 22, 38, 0.45);
+      border: 2.5px solid #ffb3d9;
+      flex-shrink: 1;
+    }
+
+    #btnHelp {
+      pointer-events: auto;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: #29B6F6;
+      border-bottom: 4px solid #1B8FC9;
+      color: #FFFFFF;
+      font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      line-height: 1.5;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.1s ease;
+    }
+
+    #btnHelp:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    /* Overlay Modals (#howto & #end) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(43, 36, 64, 0.45);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    #howto {
+      z-index: 70;
+    }
+
+    #end {
+      z-index: 50;
+      display: none;
+    }
+
+    .modal-card {
+      background: #FFFFFF;
+      margin: auto;
+      width: min(92vw, 28rem);
+      border-radius: 28px;
+      padding: 24px;
+      color: #2b2440;
+      box-shadow: 0 18px 40px rgba(17, 22, 38, 0.45);
+      line-height: 1.5;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    #end .modal-card {
+      width: min(92vw, 24rem);
+      text-align: center;
+    }
+
+    .modal-title {
+      margin: 0 0 6px 0;
+      font-size: clamp(24px, 6vw, 30px);
+      font-weight: 800;
+      color: #2b2440;
+      text-align: center;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .howto-goal {
+      margin: 0 0 14px 0;
+      font-size: clamp(15px, 4vw, 17px);
+      font-weight: 800;
+      color: #dd7f00;
+      text-align: center;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .howto-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .howto-step {
+      background: #fff8ed;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: clamp(14px, 3.8vw, 16px);
+      font-weight: 700;
+      color: #2b2440;
+      line-height: 1.5;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .howto-emoji {
+      font-size: 24px;
+      flex-shrink: 0;
+      line-height: 1.2;
+    }
+
+    .howto-tip {
+      margin: 0 0 18px 0;
+      font-size: clamp(13px, 3.5vw, 15px);
+      font-weight: 700;
+      color: #6b6480;
+      background: #f5f3fa;
+      padding: 10px 14px;
+      border-radius: 14px;
+      line-height: 1.5;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 56px;
+      padding: 10px 18px;
+      background: #ff9f1c;
+      border: none;
+      border-bottom: 4px solid #dd7f00;
+      border-radius: 999px;
+      color: #FFFFFF;
+      font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+      font-size: clamp(18px, 4.8vw, 21px);
+      font-weight: 800;
+      line-height: 1.5;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      box-shadow: 0 6px 14px rgba(221, 127, 0, 0.3);
+      transition: transform 0.1s ease;
+    }
+
+    .primary-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .end-stars {
+      font-size: 44px;
+      line-height: 1.3;
+      margin: 8px 0 10px 0;
+      letter-spacing: 4px;
+    }
+
+    .end-score {
+      font-size: clamp(22px, 5.5vw, 26px);
+      font-weight: 800;
+      color: #2b2440;
+      margin: 0 0 8px 0;
+      line-height: 1.5;
+    }
+
+    .end-score span {
+      color: #ff9f1c;
+    }
+
+    .end-save { font-size: 16px; min-height: 24px; margin: -8px 0 14px; color: #6b6480; line-height: 1.4; }
+    .btn-hub { display: none; width: 100%; height: 52px; line-height: 52px; margin-top: 10px; border-radius: 999px; background: #e6defa; border-bottom: 4px solid #b49cf0; color: #5b4b8a; font-size: 19px; text-align: center; text-decoration: none; }
+    .end-summary {
+      font-size: clamp(14px, 3.8vw, 16px);
+      font-weight: 700;
+      color: #6b6480;
+      margin: 0 0 20px 0;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-chips">
+      <div class="chip" id="chipStage">ด่าน 1/3</div>
+      <div class="chip" id="chipCount">เก็บเศษส่วนแท้ 0/16</div>
+      <div class="chip" id="chipScore">⭐ 0</div>
+    </div>
+    <button id="btnHelp" type="button" aria-label="วิธีเล่น">❔</button>
+  </div>
+
+  <!-- การ์ดวิธีเล่น (#howto) -->
+  <div id="howto" class="overlay-backdrop">
+    <div class="modal-card">
+      <h1 class="modal-title">วิธีเล่น</h1>
+      <p class="howto-goal">🎯 หย่อนแม่เหล็กเก็บเฉพาะจำนวนที่เป็น 'เศษส่วนแท้' ให้ครบ!</p>
+      <div class="howto-steps">
+        <div class="howto-step">
+          <span class="howto-emoji">🧲</span>
+          <span>แตะเพื่อหย่อนแม่เหล็กลงในกล่อง</span>
+        </div>
+        <div class="howto-step">
+          <span class="howto-emoji">🪝</span>
+          <span>จำนวนที่เป็น 'เศษส่วนแท้' จะดูดติดขึ้นมาเอง</span>
+        </div>
+        <div class="howto-step">
+          <span class="howto-emoji">🫙</span>
+          <span>เก็บเศษส่วนแท้ใส่โหลให้ครบทุกชิ้น</span>
+        </div>
+      </div>
+      <p class="howto-tip">💡 เศษเกินกับจำนวนคละเป็นเศษส่วนเหมือนกัน แต่ตัวเศษไม่น้อยกว่าตัวส่วนนะ! ต้องเป็นเศษส่วนแท้เท่านั้น</p>
+      <button id="btnStart" class="primary-btn" type="button">เริ่มเล่น! 🚀</button>
+      <button id="btnResume" class="primary-btn" type="button" style="display: none;">เข้าใจแล้ว! 👍</button>
+    </div>
+  </div>
+
+  <!-- การ์ดจบเกม (#end) -->
+  <div id="end" class="overlay-backdrop">
+    <div class="modal-card">
+      <h2 class="modal-title">เก่งมาก! 🎉</h2>
+      <div class="end-stars" id="endStars">⭐⭐⭐</div>
+      <p class="end-score">คะแนน <span id="endScoreVal">0</span></p>
+      <p class="end-summary" id="endSummaryText">เก็บเศษส่วนแท้ครบ 16 ชิ้น · คีบผิด 0 ครั้ง</p>
+      <div id="endSave" class="end-save"></div>
+      <button id="btnRestart" class="primary-btn" type="button">เล่นอีกครั้ง 🔄</button>
+      <a id="btnHub" href="index.html" class="btn-hub">กลับศูนย์รวมเกม 🏠</a>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // ตัวแปรหลักของวิชาและหัวข้อ (คณิตศาสตร์ ป.5 - เศษส่วนแท้)
+      // =========================================================================
+      // เชื่อมระบบโรงเรียน (Supabase + ไอเทม)
+      const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+      const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+      let supabaseClient = null;
+      try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.error(e); }
+      const urlParams = new URLSearchParams(window.location.search);
+      const studentId = urlParams.get('student_id');
+      const gameId = urlParams.get('game_id') || 'magnet_fractions';
+      // ไอเทม: HP_50 = โบนัสคะแนน +25 ต่อชิ้นที่เก็บได้, TIME_20 = ตัวช่วย โชว์ ✨ บนแผ่นที่เป็นเศษส่วนแท้
+      let bonusPerItem = 0;
+      let showHints = false;
+
+      const TARGET_CONCEPT = "เศษส่วนแท้"; // คำหลักที่ปรากฏทั่วทั้งเกม
+      const TOTAL_STAGES = 3;
+
+      // ข้อมูลแต่ละด่าน: ด่าน 1 (แท้ 5 + ลวง 3), ด่าน 2 (แท้ 5 + ลวง 4 เศษเกิน), ด่าน 3 (แท้ 6 + ลวง 5 เศษเกิน+จำนวนคละ)
+      // รวมเศษส่วนแท้ทั้งหมด = 16 ชิ้น
+      // ฟิลด์: { name: ชื่อสั้น (เศษส่วน), emoji: อีโมจิคณิตศาสตร์จริง, valid: true/false }
+      const STAGE_DATA = [
+        // ด่าน 1: เศษส่วนแท้ 5 ชิ้น vs เศษส่วนที่มีค่าเท่ากับ 1 / 0 / ตัวเศษเท่ากับตัวส่วน 3 ชิ้น
+        [
+          { name: "1/2", emoji: "🍕", valid: true },
+          { name: "2/3", emoji: "🍰", valid: true },
+          { name: "3/4", emoji: "🍫", valid: true },
+          { name: "2/5", emoji: "🍉", valid: true },
+          { name: "4/7", emoji: "🍊", valid: true },
+          { name: "2/2", emoji: "🍎", valid: false }, // ตัวลวง: เศษเกิน (ตัวเศษ = ตัวส่วน)
+          { name: "4/4", emoji: "🍩", valid: false }, // ตัวลวง: เศษเกิน (ตัวเศษ = ตัวส่วน)
+          { name: "5/3", emoji: "🍪", valid: false }  // ตัวลวง: เศษเกิน (ตัวเศษ > ตัวส่วน)
+        ],
+        // ด่าน 2: เศษส่วนแท้ 5 ชิ้น vs เศษเกินชัดเจน 4 ชิ้น
+        [
+          { name: "3/8", emoji: "🥧", valid: true },
+          { name: "5/6", emoji: "🧀", valid: true },
+          { name: "4/9", emoji: "🍓", valid: true },
+          { name: "7/10", emoji: "🍋", valid: true },
+          { name: "5/12", emoji: "🍇", valid: true },
+          { name: "7/4", emoji: "🍔", valid: false }, // ตัวลวง: เศษเกิน
+          { name: "9/5", emoji: "🌭", valid: false }, // ตัวลวง: เศษเกิน
+          { name: "6/6", emoji: "🥪", valid: false }, // ตัวลวง: เศษเกิน (เท่ากับ 1)
+          { name: "11/8", emoji: "🥨", valid: false } // ตัวลวง: เศษเกิน
+        ],
+        // ด่าน 3: เศษส่วนแท้ 6 ชิ้น vs เศษเกิน + จำนวนคละ 5 ชิ้น
+        [
+          { name: "5/9", emoji: "📐", valid: true },
+          { name: "7/12", emoji: "📏", valid: true },
+          { name: "8/15", emoji: "🧮", valid: true },
+          { name: "9/11", emoji: "🔢", valid: true },
+          { name: "11/14", emoji: "📊", valid: true },
+          { name: "13/20", emoji: "🎯", valid: true },
+          { name: "1 1/2", emoji: "📦", valid: false }, // ตัวลวง: จำนวนคละ
+          { name: "2 3/4", emoji: "🧊", valid: false }, // ตัวลวง: จำนวนคละ
+          { name: "15/11", emoji: "🎲", valid: false }, // ตัวลวง: เศษเกิน
+          { name: "10/10", emoji: "🪙", valid: false }, // ตัวลวง: เศษเกิน (เท่ากับ 1)
+          { name: "3 1/5", emoji: "🧩", valid: false }  // ตัวลวง: จำนวนคละ
+        ]
+      ];
+
+      // ตรวจสอบจำนวนเป้าหมายรวมทั้งหมดล่วงหน้า (5 + 5 + 6 = 16)
+      const TOTAL_VALID_ALL_STAGES = STAGE_DATA.reduce(
+        (sum, list) => sum + list.filter((item) => item.valid).length,
+        0
+      );
+
+      // =========================================================================
+      // DOM Elements
+      // =========================================================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const hudEl = document.getElementById("hud");
+      const chipStage = document.getElementById("chipStage");
+      const chipCount = document.getElementById("chipCount");
+      const chipScore = document.getElementById("chipScore");
+      const btnHelp = document.getElementById("btnHelp");
+
+      const howtoModal = document.getElementById("howto");
+      const btnStart = document.getElementById("btnStart");
+      const btnResume = document.getElementById("btnResume");
+
+      const endModal = document.getElementById("end");
+      const endStars = document.getElementById("endStars");
+      const endScoreVal = document.getElementById("endScoreVal");
+      const endSummaryText = document.getElementById("endSummaryText");
+      const btnRestart = document.getElementById("btnRestart");
+      const endSave = document.getElementById("endSave");
+      const btnHub = document.getElementById("btnHub");
+
+      // =========================================================================
+      // ระบบเสียง Web Audio API (สร้างเมื่อแตะครั้งแรกใน try/catch)
+      // =========================================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          // ปลอดภัยหากเบราว์เซอร์บล็อกเสียง
+        }
+      }
+
+      function playTone(type) {
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === "drop") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          } else if (type === "grab") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (type === "score") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.07);
+            osc.frequency.setValueAtTime(783.99, now + 0.14);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+            osc.start(now);
+            osc.stop(now + 0.34);
+          } else if (type === "wrong") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(210, now);
+            osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          } else if (type === "levelup") {
+            osc.type = "triangle";
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, idx) => {
+              osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            });
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.start(now);
+            osc.stop(now + 0.46);
+          }
+        } catch (e) {
+          // ข้ามข้อผิดพลาดของเสียง
+        }
+      }
+
+      // =========================================================================
+      // ตัวแปรขนาดจอและเรขาคณิตของฉาก (อัปเดตเมื่อ resize)
+      // =========================================================================
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let layout = {
+        railY: 64,
+        railLeft: 20,
+        railRight: 300,
+        boxX: 12,
+        boxY: 200,
+        boxW: 250,
+        boxH: 360,
+        innerX: 22,
+        innerY: 210,
+        innerW: 230,
+        innerH: 334,
+        jarX: 280,
+        jarY: 320,
+        jarW: 80,
+        jarH: 240,
+        jarCenterX: 320,
+        magW: 72,
+        magH: 62,
+        restTipY: 150,
+        tileSize: 60,
+        cellW: 80,
+        cellH: 80
+      };
+
+      function computeLayout() {
+        W = Math.max(320, window.innerWidth);
+        H = Math.max(480, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const railY = Math.max(58, 0.105 * H);
+        const marginSide = Math.max(10, 0.03 * W);
+        const jarW = Math.max(76, Math.min(150, 0.21 * W));
+        const jarH = Math.max(150, Math.min(0.42 * H, 300));
+        const bottomY = 0.92 * H;
+        const jarX = W - marginSide - jarW;
+        const jarY = bottomY - jarH;
+
+        const gapBetweenBoxAndJar = Math.max(10, 0.022 * W);
+        const boxX = marginSide;
+        const boxY = Math.max(railY + 95, 0.32 * H);
+        const boxW = Math.max(170, jarX - gapBetweenBoxAndJar - boxX);
+        const boxH = Math.max(180, bottomY - boxY);
+
+        const pad = 12;
+        const innerX = boxX + pad;
+        const innerY = boxY + pad + 4;
+        const innerW = Math.max(140, boxW - pad * 2);
+        const innerH = Math.max(140, boxH - pad * 2 - 10);
+
+        const magW = clamp(0.14 * Math.min(W, H), 62, 116);
+        const magH = 0.86 * magW;
+        const restTipY = railY + Math.min(96, 0.14 * H);
+
+        layout = {
+          railY,
+          railLeft: boxX + magW * 0.45,
+          railRight: jarX + jarW * 0.5,
+          boxX,
+          boxY,
+          boxW,
+          boxH,
+          innerX,
+          innerY,
+          innerW,
+          innerH,
+          jarX,
+          jarY,
+          jarW,
+          jarH,
+          jarCenterX: jarX + jarW * 0.5,
+          magW,
+          magH,
+          restTipY,
+          tileSize: layout.tileSize,
+          cellW: layout.cellW,
+          cellH: layout.cellH
+        };
+
+        repositionItems();
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      // =========================================================================
+      // สเตตแมชชีนและตัวแปรเกม (ป้องกันบั๊กตามข้อ 1-4)
+      // =========================================================================
+      // ป้องกันบั๊ก (2): ใช้ตัวแปร gameState ตัวเดียวควบคุมวงจรการเล่นทั้งหมด
+      let gameState = "HOWTO"; // 'HOWTO' | 'PAUSED' | 'IDLE' | 'DROPPING' | 'GRAB' | 'LIFTING' | 'DELIVERING' | 'LEVELUP' | 'END'
+      let pausedFrom = "HOWTO";
+      let inputLockTimer = 0; // ป้องกันแตะทะลุหลังปิดการ์ด 0.3 วินาที
+
+      // ป้องกันบั๊ก (4): ตัวแปรสถานะเกมเริ่มต้นอย่างถูกต้อง ไม่เกินขอบเขตด่าน
+      let currentStage = 1; // 1 ถึง 3 เท่านั้น
+      let score = 0;
+      let combo = 0;
+      let wrongCount = 0;
+      let totalCollectedValid = 0;
+      let stageCollectedValid = 0;
+      let stageTotalValid = 0;
+      let levelTimer = 0;
+
+      // สิ่งของในกล่องปัจจุบัน
+      let items = [];
+
+      // สถานะหัวคีบแม่เหล็ก
+      const claw = {
+        x: 160,
+        tipY: 140,
+        targetX: 160,
+        targetTipY: 140,
+        startX: 160,
+        startTipY: 140,
+        timer: 0,
+        duration: 0.4,
+        heldItem: null,
+        deliverPhase: "MOVE_TO_JAR", // 'MOVE_TO_JAR' | 'DROP_INTO_JAR' | 'RETURN_BOX'
+        jarBounce: 0
+      };
+
+      // เอฟเฟกต์ภาพ (ข้อความลอย, พลุ, วงแหวน, จอสั่น, ชิ้นที่ตกลงโหล)
+      let floatingTexts = [];
+      let particles = [];
+      let rings = [];
+      let fallingJarItems = [];
+      let shakeTimer = 0;
+      let shakeMag = 0;
+
+      // =========================================================================
+      // ฟังก์ชันจัดการสิ่งของในด่าน (ป้องกันบั๊ก 1, 3, 4)
+      // =========================================================================
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      // ป้องกันบั๊ก (1): สร้างชุดสิ่งของครบทั้งชุดเป็น array กระจายตามตารางไม่ทับกัน
+      function buildStageItems(stageNum) {
+        const safeIndex = clamp(stageNum - 1, 0, STAGE_DATA.length - 1);
+        const rawList = shuffleArray(STAGE_DATA[safeIndex]);
+        const n = rawList.length;
+
+        const cols = Math.max(2, Math.round(Math.sqrt((n * layout.innerW) / layout.innerH)));
+        const rows = Math.max(1, Math.ceil(n / cols));
+        const cellW = layout.innerW / cols;
+        const cellH = layout.innerH / rows;
+        const tileSize = clamp(0.74 * Math.min(cellW, cellH), 44, 88);
+
+        layout.cellW = cellW;
+        layout.cellH = cellH;
+        layout.tileSize = tileSize;
+
+        const maxJitterX = Math.max(0, 0.32 * (cellW - tileSize));
+        const maxJitterY = Math.max(0, 0.30 * (cellH - tileSize));
+
+        const built = [];
+        for (let k = 0; k < n; k++) {
+          const data = rawList[k];
+          const col = k % cols;
+          const row = Math.floor(k / cols);
+
+          const baseCenterX = layout.innerX + (col + 0.5) * cellW;
+          const baseCenterY = layout.innerY + (row + 0.5) * cellH;
+          const jx = (Math.random() * 2 - 1) * maxJitterX;
+          const jy = (Math.random() * 2 - 1) * maxJitterY;
+
+          const x = clamp(
+            baseCenterX + jx,
+            layout.innerX + tileSize * 0.52,
+            layout.innerX + layout.innerW - tileSize * 0.52
+          );
+          const y = clamp(
+            baseCenterY + jy,
+            layout.innerY + tileSize * 0.52,
+            layout.innerY + layout.innerH - tileSize * 0.52
+          );
+
+          // เก็บพิกัดสัดส่วน (0-1) เพื่อคำนวณใหม่เมื่อ resize โดยไม่ล้นขอบ
+          const relX = (x - layout.innerX) / layout.innerW;
+          const relY = (y - layout.innerY) / layout.innerH;
+
+          built.push({
+            id: k,
+            name: data.name,
+            emoji: data.emoji,
+            valid: Boolean(data.valid),
+            relX: clamp(relX, 0.05, 0.95),
+            relY: clamp(relY, 0.05, 0.95),
+            x,
+            y,
+            size: tileSize,
+            angle: (Math.random() * 2 - 1) * 0.14,
+            collected: false,
+            scored: false,
+            wobbleTimer: 0
+          });
+        }
+
+        // ตรวจสอบว่าต้องมีเป้าหมายที่ถูกต้องอย่างน้อย 1 ชิ้นเสมอ
+        const validCount = built.filter((it) => it.valid).length;
+        stageTotalValid = Math.max(1, validCount);
+        stageCollectedValid = 0;
+        items = built;
+      }
+
+      // คำนวณตำแหน่งจริงจากสัดส่วนเมื่อหน้าจอเปลี่ยนขนาด
+      function repositionItems() {
+        if (!items || items.length === 0) return;
+        const n = items.length;
+        const cols = Math.max(2, Math.round(Math.sqrt((n * layout.innerW) / layout.innerH)));
+        const rows = Math.max(1, Math.ceil(n / cols));
+        const cellW = layout.innerW / cols;
+        const cellH = layout.innerH / rows;
+        const tileSize = clamp(0.74 * Math.min(cellW, cellH), 44, 88);
+
+        layout.cellW = cellW;
+        layout.cellH = cellH;
+        layout.tileSize = tileSize;
+
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          it.size = tileSize;
+          if (!it.collected) {
+            it.x = clamp(
+              layout.innerX + it.relX * layout.innerW,
+              layout.innerX + tileSize * 0.52,
+              layout.innerX + layout.innerW - tileSize * 0.52
+            );
+            it.y = clamp(
+              layout.innerY + it.relY * layout.innerH,
+              layout.innerY + tileSize * 0.52,
+              layout.innerY + layout.innerH - tileSize * 0.52
+            );
+          }
+        }
+
+        claw.x = clamp(claw.x, layout.boxX + layout.magW * 0.5, layout.jarCenterX);
+        if (gameState === "IDLE" || gameState === "HOWTO" || gameState === "LEVELUP") {
+          claw.tipY = layout.restTipY;
+        }
+      }
+
+      function resetClawToIdle() {
+        claw.heldItem = null;
+        claw.timer = 0;
+        claw.tipY = layout.restTipY;
+        claw.x = clamp(
+          claw.x,
+          layout.boxX + layout.magW * 0.5,
+          layout.boxX + layout.boxW - layout.magW * 0.5
+        );
+        gameState = "IDLE";
+      }
+
+      // =========================================================================
+      // ฟังก์ชันเลือกเป้าหมายเดียว (pickTarget) ใช้ร่วมกันทั้งเส้นนำทาง หย่อน และ GRAB
+      // =========================================================================
+      function getHitRadius() {
+        return Math.min(0.62 * layout.tileSize, 0.46 * layout.cellW);
+      }
+
+      function pickTarget(aimX) {
+        const r = getHitRadius();
+        let best = null;
+        let minY = Infinity;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (it.collected) continue;
+          if (Math.abs(it.x - aimX) <= r) {
+            if (it.y < minY) {
+              minY = it.y;
+              best = it;
+            }
+          }
+        }
+        return best;
+      }
+
+      // =========================================================================
+      // เริ่มหย่อนแม่เหล็ก
+      // =========================================================================
+      function triggerDrop(targetX) {
+        if (gameState !== "IDLE" || inputLockTimer > 0) return;
+        ensureAudio();
+
+        const minBoxX = layout.boxX + layout.magW * 0.45;
+        const maxBoxX = layout.boxX + layout.boxW - layout.magW * 0.45;
+        const clampedX = clamp(targetX, minBoxX, maxBoxX);
+
+        claw.x = clampedX;
+        claw.startX = clampedX;
+        claw.startTipY = layout.restTipY;
+        claw.targetX = clampedX;
+
+        const targetItem = pickTarget(clampedX);
+        const maxBottomY = layout.innerY + layout.innerH - layout.tileSize * 0.35;
+        const destTipY = targetItem
+          ? clamp(targetItem.y - targetItem.size * 0.25, layout.restTipY + 24, maxBottomY)
+          : maxBottomY;
+
+        claw.targetTipY = destTipY;
+        const dist = Math.max(0, destTipY - layout.restTipY);
+        const maxDist = Math.max(1, maxBottomY - layout.restTipY);
+        claw.duration = clamp(0.28 + (dist / maxDist) * 0.42, 0.28, 0.7);
+        claw.timer = 0;
+        claw.heldItem = null;
+
+        playTone("drop");
+        gameState = "DROPPING";
+      }
+
+      // =========================================================================
+      // เอฟเฟกต์และการแจ้งเตือนบนจอ
+      // =========================================================================
+      function addCenterBanner(text, colorType) {
+        floatingTexts.push({
+          text,
+          x: W * 0.5,
+          y: 0.42 * H,
+          vy: -28,
+          life: 1.2,
+          maxLife: 1.2,
+          size: clamp(0.055 * W, 22, 34),
+          color: colorType === "gold" ? "#FFD25A" : "#FFF4E0",
+          isCenter: true
+        });
+      }
+
+      function addScorePopup(text, x, y) {
+        floatingTexts.push({
+          text,
+          x,
+          y,
+          vy: -48,
+          life: 1.0,
+          maxLife: 1.0,
+          size: clamp(0.045 * W, 18, 26),
+          color: "#FFD25A",
+          isCenter: false
+        });
+      }
+
+      function spawnSuccessBurst(x, y) {
+        rings.push({
+          x,
+          y,
+          r: layout.tileSize * 0.35,
+          maxR: layout.tileSize * 1.4,
+          life: 0.55,
+          maxLife: 0.55
+        });
+
+        const colors = ["#FFD25A", "#FFF4E0", "#4FC3F7"];
+        for (let i = 0; i < 14; i++) {
+          const ang = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.3;
+          const spd = 90 + Math.random() * 140;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            size: 5 + Math.random() * 5,
+            color: colors[i % colors.length],
+            life: 0.65,
+            maxLife: 0.65,
+            rot: Math.random() * Math.PI
+          });
+        }
+        shakeTimer = 0.18;
+        shakeMag = 4;
+      }
+
+      function updateHUD() {
+        chipStage.textContent = `ด่าน ${currentStage}/${TOTAL_STAGES}`;
+        chipCount.textContent = `เก็บ${TARGET_CONCEPT} ${totalCollectedValid}/${TOTAL_VALID_ALL_STAGES}`;
+        chipScore.textContent = `⭐ ${score}`;
+      }
+
+      // =========================================================================
+      // เริ่มเกมใหม่ (newGame) - รีเซ็ตทุกอย่างสะอาดหมดจด
+      // =========================================================================
+      function newGame() {
+        endModal.style.display = "none";
+        howtoModal.style.display = "none";
+        hudEl.style.display = "flex";
+
+        bonusPerItem = 0;
+        showHints = false;
+        try {
+          applyItems(gameId, {
+            HP_50: () => { bonusPerItem = 25; },
+            TIME_20: () => { showHints = true; }
+          });
+        } catch (e) { console.error(e); }
+        endSave.textContent = "";
+        endSave.style.color = "";
+        btnHub.style.display = "none";
+
+        currentStage = 1;
+        score = 0;
+        combo = 0;
+        wrongCount = 0;
+        totalCollectedValid = 0;
+        stageCollectedValid = 0;
+        stageTotalValid = 0;
+        levelTimer = 0;
+
+        floatingTexts = [];
+        particles = [];
+        rings = [];
+        fallingJarItems = [];
+        shakeTimer = 0;
+        claw.jarBounce = 0;
+
+        computeLayout();
+        buildStageItems(currentStage);
+        claw.x = layout.boxX + layout.boxW * 0.5;
+        resetClawToIdle();
+        updateHUD();
+        inputLockTimer = 0.3;
+      }
+
+      // =========================================================================
+      // อัปเดตตรรกะเกม (เรียกใน requestAnimationFrame ด้วย dt)
+      // =========================================================================
+      function update(dt) {
+        if (inputLockTimer > 0) {
+          inputLockTimer = Math.max(0, inputLockTimer - dt);
+        }
+
+        if (shakeTimer > 0) {
+          shakeTimer = Math.max(0, shakeTimer - dt);
+        }
+
+        if (claw.jarBounce > 0) {
+          claw.jarBounce = Math.max(0, claw.jarBounce - dt * 3.5);
+        }
+
+        // อัปเดตการสั่นของวัตถุที่ถูกคีบผิด
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].wobbleTimer > 0) {
+            items[i].wobbleTimer = Math.max(0, items[i].wobbleTimer - dt);
+          }
+        }
+
+        // อัปเดตข้อความลอย
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+          }
+        }
+
+        // อัปเดตอนุภาคดาว
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 260 * dt;
+          p.rot += 4 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+          }
+        }
+
+        // อัปเดตวงแหวนขยาย
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const rg = rings[i];
+          rg.life -= dt;
+          if (rg.life <= 0) {
+            rings.splice(i, 1);
+          }
+        }
+
+        // อัปเดตชิ้นส่วนที่ตกลงในโหล
+        for (let i = fallingJarItems.length - 1; i >= 0; i--) {
+          const fi = fallingJarItems[i];
+          fi.progress += dt * 2.6;
+          if (fi.progress >= 1) {
+            fallingJarItems.splice(i, 1);
+          }
+        }
+
+        // ถ้าหยุดพัก (HOWTO หรือ PAUSED) ข้ามการอัปเดตสเตตแมชชีนหลัก
+        if (gameState === "HOWTO" || gameState === "PAUSED" || gameState === "END") {
+          return;
+        }
+
+        // สเตต: LEVELUP (นับถอยหลังด้วย dt ใน update เท่านั้น)
+        if (gameState === "LEVELUP") {
+          levelTimer -= dt;
+          if (levelTimer <= 0) {
+            if (currentStage < TOTAL_STAGES) {
+              currentStage += 1;
+              buildStageItems(currentStage);
+              claw.x = layout.boxX + layout.boxW * 0.5;
+              resetClawToIdle();
+              updateHUD();
+            } else {
+              finishGame();
+            }
+          }
+          return;
+        }
+
+        // สเตต: DROPPING (หย่อนลงกล่อง)
+        if (gameState === "DROPPING") {
+          claw.timer += dt;
+          const t = clamp(claw.timer / Math.max(0.05, claw.duration), 0, 1);
+          const ease = 1 - Math.pow(1 - t, 2);
+          claw.tipY = claw.startTipY + (claw.targetTipY - claw.startTipY) * ease;
+
+          if (t >= 1) {
+            claw.tipY = claw.targetTipY;
+            gameState = "GRAB";
+          }
+          return;
+        }
+
+        // สเตต: GRAB (ตรวจจับวัตถุครั้งเดียว)
+        if (gameState === "GRAB") {
+          const hit = pickTarget(claw.x);
+          if (!hit) {
+            // หย่อนโดนที่ว่าง -> คว้าลม~
+            addCenterBanner("คว้าลม~", "cream");
+            claw.heldItem = null;
+          } else if (hit.valid && !hit.collected && !hit.scored) {
+            // ป้องกันบั๊ก (3): ติดธง collected และ scored ทันทีเพื่อไม่ให้นับซ้ำ
+            hit.collected = true;
+            hit.scored = true;
+            claw.heldItem = hit;
+
+            combo += 1;
+            const bonus = Math.min(150, (combo - 1) * 15);
+            const gained = 100 + bonus + bonusPerItem;
+            score += gained;
+            stageCollectedValid += 1;
+            totalCollectedValid += 1;
+
+            playTone("grab");
+            spawnSuccessBurst(hit.x, hit.y);
+            addScorePopup(`+${gained}`, hit.x, hit.y - 16);
+            if (combo >= 2) {
+              addCenterBanner(`คอมโบ x${combo}! 🔥`, "gold");
+            }
+            updateHUD();
+          } else if (!hit.valid) {
+            // คีบผิด! (ไม่ใช่เศษส่วนแท้)
+            combo = 0;
+            wrongCount += 1;
+            claw.heldItem = null;
+            hit.wobbleTimer = 0.55;
+            playTone("wrong");
+            addCenterBanner(`ตุ๊บ! ไม่ใช่${TARGET_CONCEPT}นะ`, "cream");
+
+            // เลื่อนหลบออกจาก aimX จนห่าง >= r + 0.1 * size ไปด้านที่ยังมีที่ว่างในกล่อง
+            const r = getHitRadius();
+            const safeDist = r + 0.12 * hit.size;
+            const minX = layout.innerX + hit.size * 0.52;
+            const maxX = layout.innerX + layout.innerW - hit.size * 0.52;
+
+            let newX = hit.x;
+            const spaceRight = maxX - claw.x;
+            const spaceLeft = claw.x - minX;
+            if (spaceRight >= spaceLeft) {
+              newX = clamp(claw.x + safeDist, minX, maxX);
+            } else {
+              newX = clamp(claw.x - safeDist, minX, maxX);
+            }
+            hit.x = newX;
+            hit.relX = clamp((hit.x - layout.innerX) / layout.innerW, 0.05, 0.95);
+          }
+
+          // เตรียมยกกลับขึ้นราง
+          claw.startTipY = claw.tipY;
+          claw.targetTipY = layout.restTipY;
+          claw.duration = 0.36;
+          claw.timer = 0;
+          gameState = "LIFTING";
+          return;
+        }
+
+        // สเตต: LIFTING (ยกขึ้นรางด้านบน)
+        if (gameState === "LIFTING") {
+          claw.timer += dt;
+          const t = clamp(claw.timer / Math.max(0.05, claw.duration), 0, 1);
+          const ease = t * (2 - t);
+          claw.tipY = claw.startTipY + (claw.targetTipY - claw.startTipY) * ease;
+
+          if (claw.heldItem) {
+            claw.heldItem.x = claw.x;
+            claw.heldItem.y = claw.tipY + claw.heldItem.size * 0.42;
+          }
+
+          if (t >= 1) {
+            claw.tipY = layout.restTipY;
+            if (claw.heldItem) {
+              claw.startX = claw.x;
+              claw.targetX = layout.jarCenterX;
+              claw.duration = 0.42;
+              claw.timer = 0;
+              claw.deliverPhase = "MOVE_TO_JAR";
+              gameState = "DELIVERING";
+            } else {
+              resetClawToIdle();
+            }
+          }
+          return;
+        }
+
+        // สเตต: DELIVERING (พาไปหยอดโหลทางขวา แล้ววิ่งกลับกล่อง)
+        if (gameState === "DELIVERING") {
+          claw.timer += dt;
+          const t = clamp(claw.timer / Math.max(0.05, claw.duration), 0, 1);
+          const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+
+          if (claw.deliverPhase === "MOVE_TO_JAR") {
+            claw.x = claw.startX + (claw.targetX - claw.startX) * ease;
+            if (claw.heldItem) {
+              claw.heldItem.x = claw.x;
+              claw.heldItem.y = claw.tipY + claw.heldItem.size * 0.42;
+            }
+
+            if (t >= 1) {
+              // ปล่อยของลงโหล
+              if (claw.heldItem) {
+                fallingJarItems.push({
+                  emoji: claw.heldItem.emoji,
+                  name: claw.heldItem.name,
+                  startX: claw.x,
+                  startY: claw.tipY + claw.heldItem.size * 0.42,
+                  endY: layout.jarY + layout.jarH * 0.65,
+                  size: claw.heldItem.size,
+                  progress: 0
+                });
+                claw.heldItem = null;
+                claw.jarBounce = 1.0;
+                playTone("score");
+              }
+
+              // ตรวจสอบว่าเก็บครบเป้าหมายของด่านหรือยัง
+              if (stageCollectedValid >= stageTotalValid) {
+                if (currentStage < TOTAL_STAGES) {
+                  addCenterBanner("ผ่านด่าน! 🎉", "gold");
+                  playTone("levelup");
+                  levelTimer = 1.3;
+                  gameState = "LEVELUP";
+                  return;
+                } else {
+                  score += 200;
+                  updateHUD();
+                  addCenterBanner("เก่งมาก! 🏆", "gold");
+                  playTone("levelup");
+                  levelTimer = 1.3;
+                  gameState = "LEVELUP";
+                  return;
+                }
+              }
+
+              // วิ่งกลับเหนือกล่องไม้
+              claw.startX = claw.x;
+              claw.targetX = layout.boxX + layout.boxW * 0.5;
+              claw.duration = 0.34;
+              claw.timer = 0;
+              claw.deliverPhase = "RETURN_BOX";
+            }
+          } else if (claw.deliverPhase === "RETURN_BOX") {
+            claw.x = claw.startX + (claw.targetX - claw.startX) * ease;
+            if (t >= 1) {
+              resetClawToIdle();
+            }
+          }
+        }
+      }
+
+      function finishGame() {
+        gameState = "END";
+        let stars = 1;
+        if (wrongCount <= 1) {
+          stars = 3;
+        } else if (wrongCount <= 3) {
+          stars = 2;
+        }
+
+        endStars.textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+        endScoreVal.textContent = String(score);
+        endSummaryText.textContent = `เก็บ${TARGET_CONCEPT}ครบ ${TOTAL_VALID_ALL_STAGES} ชิ้น · คีบผิด ${wrongCount} ครั้ง`;
+        endModal.style.display = "flex";
+        saveScore();
+      }
+
+      // บันทึกคะแนน + XP + เหรียญ
+      let saving = false;
+      async function saveScore() {
+        if (saving) return;
+        saving = true;
+        btnHub.style.display = "block";
+        if (!studentId || !supabaseClient) {
+          endSave.textContent = "โหมดทดลองเล่น: ไม่ได้บันทึกคะแนน";
+          saving = false;
+          return;
+        }
+        endSave.textContent = "กำลังบันทึกคะแนน...";
+        try {
+          const realGameId = await resolveGameId(supabaseClient, gameId);
+          if (!realGameId) throw new Error("ไม่พบเกมนี้ในตาราง games");
+          const { error } = await supabaseClient.from("scores").insert([{ student_id: studentId, game_id: realGameId, score: score }]);
+          if (error) throw error;
+
+          let xpMultiplier = 1, coinDivisor = 10;
+          try {
+            const { data: g } = await supabaseClient.from("games").select("reward_xp_multiplier, reward_coin_divisor").eq("id", realGameId).single();
+            if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
+          } catch (_) {}
+          const earnedXP = Math.round(score * xpMultiplier);
+          const earnedCoins = Math.floor(score / coinDivisor);
+
+          const { data: st, error: stErr } = await supabaseClient.from("students").select("coins, xp, xp_math").eq("id", studentId).single();
+          if (stErr || !st) throw (stErr || new Error("ไม่พบนักเรียน"));
+          const updated = { coins: (st.coins || 0) + earnedCoins, xp: (st.xp || 0) + earnedXP, xp_math: (st.xp_math || 0) + earnedXP };
+          const { error: upErr } = await supabaseClient.from("students").update(updated).eq("id", studentId);
+          if (upErr) throw upErr;
+          try {
+            const local = JSON.parse(localStorage.getItem("schoolquest_student"));
+            if (local && local.id === studentId) { Object.assign(local, updated); localStorage.setItem("schoolquest_student", JSON.stringify(local)); }
+          } catch (_) {}
+          endSave.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} XP | 🪙 ${earnedCoins} เหรียญ`;
+          endSave.style.color = "#16877b";
+        } catch (err) {
+          console.error("Error saving score:", err);
+          endSave.textContent = "เกิดข้อผิดพลาดในการบันทึกคะแนน ❌ " + (err && err.message ? err.message : "");
+          endSave.style.color = "#d8466c";
+        }
+        saving = false;
+      }
+
+      // =========================================================================
+      // ฟังก์ชันช่วยวาด Canvas 2D (ห้ามใช้ ctx.roundRect ใช้วิธี arcTo เท่านั้น)
+      // =========================================================================
+      function drawRoundedRectPath(x, y, w, h, r) {
+        const radius = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      // วาดข้อความไทย/ตัวเลขบน Canvas พร้อมวัดความกว้างไม่ให้ตัดสระบน/ล่าง
+      function drawFittedLabel(text, x, y, maxWidth, baseFontSize, color, strokeColor) {
+        let fontSize = Math.max(9, Math.floor(baseFontSize));
+        ctx.font = `800 ${fontSize}px 'Mali', 'Noto Sans Thai', sans-serif`;
+        while (fontSize > 9 && ctx.measureText(text).width > maxWidth) {
+          fontSize -= 1;
+          ctx.font = `800 ${fontSize}px 'Mali', 'Noto Sans Thai', sans-serif`;
+        }
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if (strokeColor) {
+          ctx.lineJoin = "round";
+          ctx.lineWidth = Math.max(3, fontSize * 0.22);
+          ctx.strokeStyle = strokeColor;
+          ctx.strokeText(text, x, y);
+        }
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+      }
+
+      // วาดแผ่นวัตถุ (ตัวเลขเศษส่วน + อีโมจิ)
+      function drawTile(item, isHighlighted) {
+        ctx.save();
+        const wobbleAngle = item.wobbleTimer > 0 ? Math.sin(item.wobbleTimer * 36) * 0.22 : 0;
+        ctx.translate(item.x, item.y);
+        ctx.rotate(item.angle + wobbleAngle);
+
+        const s = item.size;
+        const half = s * 0.5;
+        const rad = 0.28 * s;
+
+        // เงาแผ่น
+        ctx.fillStyle = "rgba(18, 12, 8, 0.38)";
+        drawRoundedRectPath(-half, -half + 4, s, s, rad);
+        ctx.fill();
+
+        // พื้นแผ่นครีมมันวาว
+        ctx.fillStyle = "#FFF4E0";
+        drawRoundedRectPath(-half, -half, s, s, rad);
+        ctx.fill();
+
+        // แถบไฮไลต์ครึ่งบน
+        ctx.save();
+        drawRoundedRectPath(-half, -half, s, s, rad);
+        ctx.clip();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.fillRect(-half, -half, s, half * 0.92);
+        ctx.restore();
+
+        // ขอบแผ่น
+        ctx.lineWidth = isHighlighted ? 3.5 : 2;
+        ctx.strokeStyle = isHighlighted ? "#FFB300" : "#ffb3d9";
+        drawRoundedRectPath(-half, -half, s, s, rad);
+        ctx.stroke();
+
+        // วงแหวนทองรอบแผ่นเป้าหมายเมื่อเล็งโดน
+        if (isHighlighted) {
+          ctx.save();
+          ctx.strokeStyle = "#FFD25A";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          drawRoundedRectPath(-half - 5, -half - 5, s + 10, s + 10, rad + 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // อีโมจิ
+        const emojiSize = Math.floor(s * 0.40);
+        ctx.font = `800 ${emojiSize}px 'Mali', 'Noto Sans Thai', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#3A2F2A";
+        ctx.fillText(item.emoji, 0, -s * 0.16);
+
+        if (showHints && item.valid) {
+          ctx.font = `${Math.floor(s * 0.26)}px sans-serif`;
+          ctx.fillText("✨", half * 0.62, -half * 0.62);
+        }
+
+        // ชื่อเศษส่วนใต้ภาพ
+        const textMaxW = 0.88 * s;
+        const baseTextSize = Math.max(11, s * 0.27);
+        drawFittedLabel(item.name, 0, s * 0.24, textMaxW, baseTextSize, "#3A2F2A", null);
+
+        ctx.restore();
+      }
+
+      // วาดแม่เหล็กเกือกม้าสีแดง Π
+      function drawMagnet(x, tipY) {
+        const w = layout.magW;
+        const h = layout.magH;
+        const topY = tipY - h;
+        const armW = w * 0.27;
+        const tipH = h * 0.24;
+        const archOuterR = w * 0.5;
+        const archInnerR = archOuterR - armW;
+        const archCenterY = topY + archOuterR;
+
+        ctx.save();
+
+        // แถบแม่เหล็กสีแดงทรงเกือกม้า
+        ctx.beginPath();
+        ctx.arc(x, archCenterY, archOuterR, Math.PI, 0, false);
+        ctx.lineTo(x + archOuterR, tipY - tipH);
+        ctx.lineTo(x + archInnerR, tipY - tipH);
+        ctx.lineTo(x + archInnerR, archCenterY);
+        ctx.arc(x, archCenterY, archInnerR, 0, Math.PI, true);
+        ctx.lineTo(x - archOuterR, tipY - tipH);
+        ctx.closePath();
+
+        ctx.fillStyle = "#E23B47";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#A5232D";
+        ctx.stroke();
+
+        // ไฮไลต์เงามันบนโค้งแม่เหล็ก
+        ctx.beginPath();
+        ctx.arc(x, archCenterY, archOuterR - armW * 0.35, Math.PI * 1.15, Math.PI * 1.85, false);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // ปลายขั้วแม่เหล็กสีขาว 2 ข้าง
+        ctx.fillStyle = "#FDF2EE";
+        ctx.strokeStyle = "#A5232D";
+        ctx.lineWidth = 2.5;
+
+        // ขั้วซ้าย
+        drawRoundedRectPath(x - archOuterR, tipY - tipH, armW, tipH, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // ขั้วขวา
+        drawRoundedRectPath(x + archInnerR, tipY - tipH, armW, tipH, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // ห่วงคล้องโซ่ด้านบน
+        ctx.beginPath();
+        ctx.arc(x, topY - 4, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "#B9C2D8";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#4A5678";
+        ctx.stroke();
+
+        ctx.restore();
+        return topY - 4;
+      }
+
+      // วาดโหลเก็บเศษส่วนแท้ทางขวา
+      function drawJar() {
+        const { jarX, jarY, jarW, jarH, jarCenterX } = layout;
+        const bounceOffset = Math.sin(claw.jarBounce * Math.PI) * 7;
+
+        ctx.save();
+        ctx.translate(0, bounceOffset);
+
+        // เงาโหล
+        ctx.fillStyle = "rgba(15, 20, 35, 0.45)";
+        drawRoundedRectPath(jarX + 3, jarY + 8, jarW, jarH, 20);
+        ctx.fill();
+
+        // พื้นหลังโหลเข้ม
+        ctx.fillStyle = "#3b2f7a";
+        drawRoundedRectPath(jarX, jarY, jarW, jarH, 20);
+        ctx.fill();
+
+        // ระดับเศษส่วนแท้ที่เติมจากก้นโหลตามสัดส่วนที่เก็บได้
+        const fillRatio = clamp(totalCollectedValid / Math.max(1, TOTAL_VALID_ALL_STAGES), 0, 1);
+        if (fillRatio > 0) {
+          ctx.save();
+          drawRoundedRectPath(jarX + 4, jarY + 18, jarW - 8, jarH - 22, 16);
+          ctx.clip();
+
+          const fillH = (jarH - 26) * fillRatio;
+          const fillTop = jarY + jarH - 4 - fillH;
+
+          const grad = ctx.createLinearGradient(0, fillTop, 0, jarY + jarH);
+          grad.addColorStop(0, "#ffe08a");
+          grad.addColorStop(1, "#ff9ec7");
+          ctx.fillStyle = grad;
+          ctx.fillRect(jarX, fillTop, jarW, fillH + 4);
+
+          // ก้อนเหรียญ/แผ่นเศษส่วนสะสมในโหล
+          ctx.fillStyle = "rgba(255, 246, 230, 0.35)";
+          const rows = Math.ceil(fillRatio * 6);
+          for (let r = 0; r < rows; r++) {
+            const py = jarY + jarH - 14 - r * 18;
+            if (py > fillTop) {
+              drawRoundedRectPath(jarX + 12 + (r % 2) * 10, py, jarW - 34, 11, 5);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+
+        // กระจกโหลโปร่งแสง
+        ctx.fillStyle = "rgba(191, 230, 255, 0.16)";
+        drawRoundedRectPath(jarX, jarY, jarW, jarH, 20);
+        ctx.fill();
+
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(191, 230, 255, 0.65)";
+        drawRoundedRectPath(jarX, jarY, jarW, jarH, 20);
+        ctx.stroke();
+
+        // แถบแสงสะท้อนกระจกแนวตั้ง
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        drawRoundedRectPath(jarX + 10, jarY + 26, 7, jarH - 44, 4);
+        ctx.fill();
+
+        // ฝาโหลด้านบน
+        ctx.fillStyle = "#E9F4FF";
+        drawRoundedRectPath(jarX + 6, jarY - 10, jarW - 12, 18, 8);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#8BA8C7";
+        drawRoundedRectPath(jarX + 6, jarY - 10, jarW - 12, 18, 8);
+        ctx.stroke();
+
+        // ป้ายชื่อโหล
+        drawFittedLabel(
+          `โหล${TARGET_CONCEPT}`,
+          jarCenterX,
+          jarY + 34,
+          jarW - 12,
+          14,
+          "#FFF6E6",
+          "#1B243B"
+        );
+
+        // ตัวเลขจำนวนที่เก็บได้ตัวใหญ่กลางโหล
+        drawFittedLabel(
+          `${totalCollectedValid}`,
+          jarCenterX,
+          jarY + jarH * 0.60,
+          jarW - 16,
+          Math.min(34, jarW * 0.42),
+          "#FFFFFF",
+          "#1B243B"
+        );
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // วาดภาพทั้งหมดบน Canvas 2D
+      // =========================================================================
+      function render() {
+        ctx.save();
+
+        // เอฟเฟกต์จอสั่นเบาๆ เมื่อเก็บได้ถูกต้อง
+        if (shakeTimer > 0) {
+          const sx = (Math.random() * 2 - 1) * shakeMag;
+          const sy = (Math.random() * 2 - 1) * shakeMag;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. พื้นหลังกรมท่าเข้ม + วงรีแสงด้านหลัง
+        const bgG = ctx.createLinearGradient(0, 0, 0, H);
+        bgG.addColorStop(0, "#5b45b8");
+        bgG.addColorStop(0.55, "#3a4aa0");
+        bgG.addColorStop(1, "#243a7a");
+        ctx.fillStyle = bgG;
+        ctx.fillRect(0, 0, W, H);
+        // ดาวและเมฆฟู ๆ
+        for (let i = 0; i < 26; i++) {
+          const sx = ((i * 97) % 100) / 100 * W, sy = ((i * 53) % 100) / 100 * H;
+          ctx.fillStyle = `rgba(255,255,255,${0.3 + ((i * 7) % 5) * 0.1})`;
+          ctx.beginPath(); ctx.arc(sx, sy, 1 + (i % 3), 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(W * 0.46, H * 0.56, W * 0.46, H * 0.36, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 158, 199, 0.22)";
+        ctx.fill();
+        ctx.restore();
+
+        // 2. แบนเนอร์เป้าหมายเหนือกล่องไม้
+        const bannerText = `เก็บเฉพาะจำนวนที่เป็น${TARGET_CONCEPT}!`;
+        const bannerY = layout.boxY - Math.max(22, 0.036 * H);
+        drawFittedLabel(
+          bannerText,
+          layout.boxX + layout.boxW * 0.5,
+          bannerY,
+          layout.boxW + 16,
+          clamp(0.044 * W, 16, 24),
+          "#FFE08A",
+          "#4a2a7a"
+        );
+
+        // 3. กล่องไม้สมบัติ
+        const { boxX, boxY, boxW, boxH, innerX, innerY, innerW, innerH } = layout;
+
+        // ขอบล่างหนาของกล่องไม้
+        ctx.fillStyle = "#d96a98";
+        drawRoundedRectPath(boxX, boxY + 8, boxW, boxH, 26);
+        ctx.fill();
+
+        // ตัวกล่องไม้หลัก
+        ctx.fillStyle = "#ff8fb8";
+        drawRoundedRectPath(boxX, boxY, boxW, boxH, 26);
+        ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+
+        // แถบไฮไลต์ขอบบนกล่องไม้
+        ctx.save();
+        drawRoundedRectPath(boxX, boxY, boxW, boxH, 26);
+        ctx.clip();
+        ctx.fillStyle = "#ffb3d1";
+        ctx.fillRect(boxX, boxY, boxW, 14);
+        ctx.restore();
+
+        // ช่องด้านในกล่องไม้
+        ctx.fillStyle = "#5a3d8f";
+        drawRoundedRectPath(innerX, innerY, innerW, innerH, 18);
+        ctx.fill();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#3b2566";
+        drawRoundedRectPath(innerX, innerY, innerW, innerH, 18);
+        ctx.stroke();
+
+        // 4. เส้นนำทางและเป้าหมายตอน IDLE
+        const targetPreview = gameState === "IDLE" ? pickTarget(claw.x) : null;
+        if (gameState === "IDLE") {
+          const guideEndY = targetPreview
+            ? targetPreview.y - targetPreview.size * 0.48
+            : innerY + innerH - 12;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([7, 7]);
+          ctx.moveTo(claw.x, claw.tipY + 4);
+          ctx.lineTo(claw.x, Math.max(claw.tipY + 10, guideEndY));
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(255, 244, 224, 0.24)";
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 5. วาดแผ่นสิ่งของในกล่องที่ยังไม่ถูกเก็บ
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (!it.collected) {
+            const isHighlighted = targetPreview && targetPreview.id === it.id;
+            drawTile(it, isHighlighted);
+          }
+        }
+
+        // 6. วาดชิ้นที่กำลังตกลงในโหล
+        for (let i = 0; i < fallingJarItems.length; i++) {
+          const fi = fallingJarItems[i];
+          const curY = fi.startY + (fi.endY - fi.startY) * fi.progress;
+          const scale = Math.max(0.25, 1 - fi.progress * 0.65);
+          ctx.save();
+          ctx.translate(fi.startX, curY);
+          ctx.scale(scale, scale);
+          ctx.globalAlpha = Math.max(0, 1 - fi.progress * 0.8);
+          drawTile(
+            {
+              x: 0,
+              y: 0,
+              size: fi.size,
+              angle: fi.progress * 0.8,
+              wobbleTimer: 0,
+              valid: true,
+              emoji: fi.emoji,
+              name: fi.name
+            },
+            false
+          );
+          ctx.restore();
+        }
+
+        // 7. วาดโหลทางขวา
+        drawJar();
+
+        // 8. รางเหล็กด้านบน + โซ่ + รถเลื่อน + แม่เหล็กเกือกม้า
+        const railY = layout.railY;
+        const railH = 18;
+        const railX = layout.railLeft - 14;
+        const railW = layout.railRight - layout.railLeft + 28;
+
+        // แท่งรางหลัก
+        ctx.fillStyle = "#4A5678";
+        drawRoundedRectPath(railX, railY - railH * 0.5, railW, railH, railH * 0.5);
+        ctx.fill();
+
+        // ไฮไลต์บนราง
+        ctx.fillStyle = "#6A7AA0";
+        drawRoundedRectPath(railX + 6, railY - railH * 0.5 + 2, railW - 12, 5, 3);
+        ctx.fill();
+
+        // หัวท้ายรางทรงกลม
+        [railX + 4, railX + railW - 4].forEach((endX) => {
+          ctx.beginPath();
+          ctx.arc(endX, railY, 11, 0, Math.PI * 2);
+          ctx.fillStyle = "#6A7AA0";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#333D57";
+          ctx.stroke();
+        });
+
+        // โซ่ห้อยจากรางถึงแม่เหล็ก
+        const magnetTopY = claw.tipY - layout.magH - 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(claw.x, railY);
+        ctx.lineTo(claw.x, Math.max(railY, magnetTopY));
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#B9C2D8";
+        ctx.stroke();
+
+        // ห่วงรีตามแนวโซ่
+        for (let cy = railY + 12; cy < magnetTopY - 6; cy += 14) {
+          ctx.beginPath();
+          ctx.ellipse(claw.x, cy, 4.5, 6.5, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#DCE3F2";
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // รถเลื่อนบนราง
+        ctx.fillStyle = "#FFD25A";
+        drawRoundedRectPath(claw.x - 16, railY - 12, 32, 24, 8);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#B87A14";
+        drawRoundedRectPath(claw.x - 16, railY - 12, 32, 24, 8);
+        ctx.stroke();
+
+        // วาดของที่แม่เหล็กกำลังคีบยกขึ้นมา
+        if (claw.heldItem) {
+          drawTile(claw.heldItem, true);
+        }
+
+        // วาดแม่เหล็กเกือกม้าสีแดง
+        drawMagnet(claw.x, claw.tipY);
+
+        // 9. เอฟเฟกต์วงแหวนขยาย + ดาวพุ่ง + ข้อความลอย
+        for (let i = 0; i < rings.length; i++) {
+          const rg = rings[i];
+          const p = 1 - rg.life / rg.maxLife;
+          const curR = rg.r + (rg.maxR - rg.r) * p;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, curR, 0, Math.PI * 2);
+          ctx.lineWidth = 4 * (1 - p);
+          ctx.strokeStyle = `rgba(255, 244, 224, ${0.85 * (1 - p)})`;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const pt = particles[i];
+          const alpha = clamp(pt.life / pt.maxLife, 0, 1);
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          for (let s = 0; s < 5; s++) {
+            const a1 = (s * Math.PI * 2) / 5 - Math.PI / 2;
+            const a2 = a1 + Math.PI / 5;
+            if (s === 0) ctx.moveTo(Math.cos(a1) * pt.size, Math.sin(a1) * pt.size);
+            else ctx.lineTo(Math.cos(a1) * pt.size, Math.sin(a1) * pt.size);
+            ctx.lineTo(Math.cos(a2) * (pt.size * 0.45), Math.sin(a2) * (pt.size * 0.45));
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < floatingTexts.length; i++) {
+          const ft = floatingTexts[i];
+          const alpha = clamp(ft.life / ft.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          drawFittedLabel(ft.text, ft.x, ft.y, W * 0.88, ft.size, ft.color, "#2A2016");
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // การควบคุมด้วยเมาส์ การสัมผัส และคีย์บอร์ด (สร้าง Listener ครั้งเดียว)
+      // =========================================================================
+      function getCanvasX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        return clientX - rect.left;
+      }
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (gameState !== "IDLE") return;
+        const px = getCanvasX(e.clientX);
+        const minBoxX = layout.boxX + layout.magW * 0.45;
+        const maxBoxX = layout.boxX + layout.boxW - layout.magW * 0.45;
+        claw.x = clamp(px, minBoxX, maxBoxX);
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (gameState !== "IDLE" || inputLockTimer > 0) return;
+        const px = getCanvasX(e.clientX);
+        const py = e.clientY - canvas.getBoundingClientRect().top;
+        // แตะ/คลิกในบริเวณกล่องหรือเหนือกล่องเล็กน้อยเพื่อเล็งและหย่อนทันที
+        if (px >= layout.boxX - 10 && px <= layout.boxX + layout.boxW + 10 && py >= layout.railY) {
+          triggerDrop(px);
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        if (gameState !== "IDLE" || inputLockTimer > 0) return;
+
+        const minBoxX = layout.boxX + layout.magW * 0.45;
+        const maxBoxX = layout.boxX + layout.boxW - layout.magW * 0.45;
+        const step = Math.max(18, layout.boxW * 0.08);
+
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          claw.x = clamp(claw.x - step, minBoxX, maxBoxX);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          claw.x = clamp(claw.x + step, minBoxX, maxBoxX);
+        } else if (e.key === "ArrowDown" || e.key === " ") {
+          e.preventDefault();
+          triggerDrop(claw.x);
+        }
+      });
+
+      // ปุ่มการ์ดวิธีเล่น (#howto)
+      btnStart.addEventListener("click", (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        newGame();
+      });
+
+      btnHelp.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (gameState === "HOWTO" || gameState === "PAUSED") return;
+        pausedFrom = gameState;
+        gameState = "PAUSED";
+        btnStart.style.display = "none";
+        btnResume.style.display = "inline-flex";
+        howtoModal.style.display = "flex";
+      });
+
+      btnResume.addEventListener("click", (e) => {
+        e.stopPropagation();
+        howtoModal.style.display = "none";
+        gameState = pausedFrom;
+        inputLockTimer = 0.3;
+      });
+
+      // ปุ่มเริ่มเล่นอีกครั้ง (#end)
+      btnRestart.addEventListener("click", (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        newGame();
+      });
+
+      window.addEventListener("resize", () => {
+        computeLayout();
+      });
+
+      // =========================================================================
+      // Main Animation Loop (requestAnimationFrame บรรทัดแรก + dt <= 0.05)
+      // =========================================================================
+      let lastT = null;
+      function loop(t) {
+        requestAnimationFrame(loop);
+        try {
+          if (lastT === null) lastT = t;
+          const dt = Math.max(0, Math.min(0.05, (t - lastT) / 1000));
+          lastT = t;
+
+          update(dt);
+          render();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // =========================================================================
+      // เริ่มต้นระบบเมื่อโหลดเสร็จ (เตรียมฉากหลังการ์ดวิธีเล่น)
+      // =========================================================================
+      function init() {
+        computeLayout();
+        buildStageItems(1);
+        claw.x = layout.boxX + layout.boxW * 0.5;
+        claw.tipY = layout.restTipY;
+        updateHUD();
+
+        // เปิดการ์ดวิธีเล่นตรงๆ ในสถานะ HOWTO
+        gameState = "HOWTO";
+        pausedFrom = "HOWTO";
+        btnStart.style.display = "inline-flex";
+        btnResume.style.display = "none";
+        howtoModal.style.display = "flex";
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => {
+            requestAnimationFrame(loop);
+          });
+        } else {
+          requestAnimationFrame(loop);
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
