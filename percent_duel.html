@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ศึกร้อยละ</title>
+<link rel="stylesheet" href="duel.css">
+</head>
+<body>
+<script src="duel.js"></script>
+<script>
+Duel.init({
+  title: 'ศึกร้อยละ', icon: '💯', blurb: 'แข่งกันตอบโจทย์ร้อยละ ใครไวกว่าได้แต้ม',
+  /* ชนิดโจทย์เรียงจากง่าย → ยาก (แบ่งเป็น 3 ช่วงตามจำนวนข้อ) — ดูชนิดทั้งหมดที่หัวไฟล์ duel.js */
+  tiers: [['of','frac','dec'],['score','of','disc','whole'],['pay','whole','disc','dec']]
+});
+</script>
+</body>
+</html>

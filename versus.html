@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>เกมแข่งกัน 2 คน · SchoolQuest</title>
+<title>เกมแข่งกัน 2–4 คน · SchoolQuest</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -32,22 +32,22 @@ h1{margin:0;font-size:clamp(28px,5vw,44px);font-weight:800}
 </head>
 <body>
 <div class="wrap">
-  <h1>⚔️ เกมแข่งกัน 2 คน</h1>
-  <p class="sub">วาง iPad ไว้ตรงกลาง แล้วแข่งกันคนละฝั่ง — เลือกเกมได้เลย</p>
+  <h1>⚔️ เกมแข่งกัน 2–4 คน</h1>
+  <p class="sub">วาง iPad ไว้ตรงกลาง เลือก 2 หรือ 4 คน แล้วแข่งกันคนละฝั่ง — เลือกเกมได้เลย</p>
   <div class="grid" id="grid"></div>
   <p class="foot"><a href="games.html">🎮 รวมเกมทั้งหมด</a> · <a href="dashboard.html">‹ ไปหน้า SchoolQuest (ล็อกอินนักเรียน)</a></p>
 </div>
 <script src="games-list.js"></script>
 <script>
 /* รายชื่อเกมอยู่ใน games-list.js (เกมที่ players = 2 จะขึ้นหน้านี้) */
-const VS = GAMES.filter(g=>g.players===2);
+const VS = GAMES.filter(g=>g.players>=2);
 const grid = document.getElementById('grid');
 VS.forEach(g=>{
   const a=document.createElement('a'); a.className='card'; a.href=encodeURI(g.url);
   a.innerHTML=`<div class="cover" style="background-image:url('${g.cover}')"></div>
    <div class="body"><h2></h2><div class="tags"></div><p></p><div class="play">▶ เล่นเลย</div></div>`;
   a.querySelector('h2').textContent=g.title; a.querySelector('p').textContent=g.desc;
-  [g.subject,'2 ผู้เล่น',g.grade].filter(Boolean).forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;a.querySelector('.tags').appendChild(s);});
+  [g.subject,'2–4 ผู้เล่น',g.grade].filter(Boolean).forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;a.querySelector('.tags').appendChild(s);});
   grid.appendChild(a);
 });
 const soon=document.createElement('div'); soon.className='card soon';

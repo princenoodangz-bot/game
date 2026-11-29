@@ -48,14 +48,14 @@ code{background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
     <summary>➕ วิธีเพิ่มเกมใหม่</summary>
     <p>1) อัปโหลดไฟล์เกม (เช่น <code>game2.html</code>) และรูปปก (เช่น <code>covers/game2.svg</code>) ลงรีโป<br>
        2) เปิด <code>games-list.js</code> แล้ว copy 1 บล็อกในลิสต์ <code>GAMES</code> แก้ชื่อ คำอธิบาย วิชา <code>players</code> (1 หรือ 2) และ <code>url</code><br>
-       3) บันทึก — หน้านี้และหน้า <code>versus.html</code> (เกมแข่ง 2 คน) อัปเดตเอง</p>
+       3) บันทึก — หน้านี้และหน้า <code>versus.html</code> (เกมแข่ง 2–4 คน) อัปเดตเอง</p>
     <p>หมายเหตุ: เกมที่ติดป้าย "เก็บคะแนน" จะบันทึกคะแนนเมื่อเข้าผ่านหน้า SchoolQuest เท่านั้น ถ้าเปิดจากหน้านี้จะเล่นได้แต่ไม่บันทึกคะแนน</p>
   </details>
-  <p class="foot"><a href="dashboard.html">‹ หน้า SchoolQuest (ล็อกอินนักเรียน)</a> · <a href="versus.html">⚔️ หน้าเกมแข่ง 2 คน</a></p>
+  <p class="foot"><a href="dashboard.html">‹ หน้า SchoolQuest (ล็อกอินนักเรียน)</a> · <a href="versus.html">⚔️ หน้าเกมแข่ง 2–4 คน</a></p>
 </div>
 <script src="games-list.js"></script>
 <script>
-const FILTERS=['ทั้งหมด','⚔️ แข่ง 2 คน','คณิตศาสตร์','วิทยาศาสตร์','ภาษาไทย','ทั่วไป'];
+const FILTERS=['ทั้งหมด','⚔️ แข่งกัน 2–4 คน','คณิตศาสตร์','วิทยาศาสตร์','ภาษาไทย','ทั่วไป'];
 let cur='ทั้งหมด', term='';
 const bar=document.getElementById('bar'), grid=document.getElementById('grid'), count=document.getElementById('count');
 function renderBar(){
@@ -66,7 +66,7 @@ function renderBar(){
 }
 function render(){
   const t=term.trim().toLowerCase();
-  const list=GAMES.filter(g=>(cur==='ทั้งหมด'||(cur.startsWith('⚔️')?g.players===2:g.subject===cur))
+  const list=GAMES.filter(g=>(cur==='ทั้งหมด'||(cur.startsWith('⚔️')?g.players>=2:g.subject===cur))
     &&(!t||(g.title+' '+g.desc+' '+g.subject).toLowerCase().includes(t)));
   count.textContent=`แสดง ${list.length} จาก ${GAMES.length} เกม`;
   grid.innerHTML='';
@@ -74,7 +74,7 @@ function render(){
   list.forEach(g=>{
     const a=document.createElement('a');a.className='card';a.href=encodeURI(g.url);
     const cov=g.cover||'covers/default.svg';
-    a.innerHTML=`<div class="cover" style="background-image:url('${encodeURI(cov)}')">${g.players===2?'<span class="badge b2">⚔️ 2 คน</span>':''}${g.score?'<span class="badge bs">⭐ เก็บคะแนน</span>':''}</div>
+    a.innerHTML=`<div class="cover" style="background-image:url('${encodeURI(cov)}')">${g.players>=2?'<span class="badge b2">⚔️ 2–4 คน</span>':''}${g.score?'<span class="badge bs">⭐ เก็บคะแนน</span>':''}</div>
       <div class="body"><h2></h2><p></p><div class="meta"></div></div>`;
     a.querySelector('h2').textContent=g.title;a.querySelector('p').textContent=g.desc;
     a.querySelector('.meta').textContent=[g.subject,g.grade,g.url].filter(Boolean).join(' · ');

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+<rect width="400" height="150" fill="#ffe3bf"/><rect y="150" width="400" height="150" fill="#cfe0ff"/><g transform="translate(40,0)"><line x1="110" y1="270" x2="200" y2="270" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/><line x1="110" y1="270" x2="167.9" y2="201.1" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/><path d="M146 270A36 36 0 0 0 133.1 242.4" fill="none" stroke="#e11d48" stroke-width="5"/><circle cx="110" cy="270" r="7" fill="#e11d48"/></g><g transform="rotate(180 200 150) translate(40,0)"><line x1="110" y1="270" x2="200" y2="270" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/><line x1="110" y1="270" x2="58.4" y2="196.3" stroke="#1b2333" stroke-width="6" stroke-linecap="round"/><path d="M146 270A36 36 0 0 0 89.4 240.5" fill="none" stroke="#e11d48" stroke-width="5"/><circle cx="110" cy="270" r="7" fill="#e11d48"/></g>
+
+
+<rect y="142" width="400" height="16" fill="#1b2333"/><rect x="30" y="146" width="340" height="8" rx="4" fill="#facc15"/>
+<circle cx="200" cy="150" r="24" fill="#1b2333"/><text x="200" y="159" font-size="24" text-anchor="middle" font-weight="800" fill="#fff" font-family="sans-serif">VS</text>
+</svg>

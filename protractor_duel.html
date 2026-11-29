@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ศึกไม้โปรแทรกเตอร์</title>
+<link rel="stylesheet" href="duel.css">
+</head>
+<body>
+<script src="duel.js"></script>
+<script>
+Duel.init({
+  title: 'ศึกไม้โปรแทรกเตอร์', icon: '📏', blurb: 'แข่งกันอ่านค่ามุมและวัดมุมด้วยไม้โปรแทรกเตอร์',
+  /* ชนิดโจทย์เรียงจากง่าย → ยาก (แบ่งเป็น 3 ช่วงตามจำนวนข้อ) — ดูชนิดทั้งหมดที่หัวไฟล์ duel.js */
+  tiers: [['read:R','read:R','read:L'],['read','read','drag'],['drag','read','drag']]
+});
+</script>
+</body>
+</html>
