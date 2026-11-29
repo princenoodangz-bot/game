@@ -1,0 +1,10 @@
+{
+  "name": "เกมในห้องเรียน",
+  "short_name": "เกมห้องเรียน",
+  "start_url": "./classroom.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0c29",
+  "theme_color": "#0f0c29",
+  "icons": [{"src": "classroom-icon.png", "sizes": "180x180", "type": "image/png"}]
+}

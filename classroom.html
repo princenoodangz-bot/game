@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>เกมแข่งกัน 2–4 คน · SchoolQuest</title>
+<title>เกมในห้องเรียน</title>
+<link rel="manifest" href="classroom.webmanifest">
+<link rel="apple-touch-icon" href="classroom-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="เกมห้องเรียน">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -32,14 +36,13 @@ h1{margin:0;font-size:clamp(28px,5vw,44px);font-weight:800}
 </head>
 <body>
 <div class="wrap">
-  <h1>⚔️ เกมแข่งกัน 2–4 คน</h1>
+  <h1>🏫 เกมในห้องเรียน</h1>
   <p class="sub">วาง iPad ไว้ตรงกลาง เลือก 2 หรือ 4 คน แล้วแข่งกันคนละฝั่ง — เลือกเกมได้เลย</p>
   <div class="grid" id="grid"></div>
-  <p class="foot"><a href="games.html">🎮 รวมเกมทั้งหมด</a> · <a href="dashboard.html">‹ ไปหน้า SchoolQuest (ล็อกอินนักเรียน)</a></p>
 </div>
 <script src="games-list.js"></script>
 <script>
-/* รายชื่อเกมอยู่ใน games-list.js (เกมที่ players = 2 จะขึ้นหน้านี้) */
+/* รายชื่อเกมอยู่ใน games-list.js (เกมที่ players >= 2 จะขึ้นหน้านี้) — หน้านี้ไม่มีลิงก์ไป SchoolQuest */
 const VS = GAMES.filter(g=>g.players>=2);
 const grid = document.getElementById('grid');
 VS.forEach(g=>{

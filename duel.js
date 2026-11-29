@@ -211,7 +211,7 @@ function showSetup() {
     <h3>จำนวนผู้เล่น</h3><div class="chips">${chip('n', 2, '2 คน', G.n === 2)}${chip('n', 4, '4 คน', G.n === 4)}</div>
     <h3>จำนวนข้อ</h3><div class="chips">${[5, 10, 15, 20].map(r => chip('r', r, r + ' ข้อ', G.rounds === r)).join('')}</div>
     <button class="go" data-act="go">▶ เริ่มแข่ง!</button>
-    <a class="back" href="games.html">‹ เลือกเกมอื่น</a></div>`;
+    <a class="back" href="classroom.html">‹ เลือกเกมอื่น</a></div>`;
 }
 
 /* ---------- แผงผู้เล่น ---------- */
@@ -338,7 +338,7 @@ function endGame() {
     const head = rank === 1 ? (tie ? 'เสมออันดับ 1' : '🏆 คุณชนะ!') : `อันดับ ${rank}`;
     const others = S.filter((_, j) => j !== i).map(o => `${o.meta.d}${sc[o.i]}`).join('  ');
     showOv(i, `<div class="ico">${medal}</div><h1>${head}</h1><div class="score">${sc[i]} / ${G.rounds}</div><p class="sm">${others}</p>
-      <button data-act="again">เล่นอีกครั้ง</button><p class="sm"><a href="games.html">‹ เลือกเกมอื่น</a></p>`);
+      <button data-act="again">เล่นอีกครั้ง</button><p class="sm"><a href="classroom.html">‹ เลือกเกมอื่น</a></p>`);
   });
 }
 
