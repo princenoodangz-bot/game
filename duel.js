@@ -1,6 +1,6 @@
 /* duel.js — โครงเกมแข่งกันบน iPad 2–4 คน (แบ่งจอ) ใช้ร่วมกันทุกเกมที่ลงท้าย _duel
    วิธีใช้ในหน้าเกม:  Duel.init({ title, icon, blurb, tiers:[[ชนิดโจทย์ง่าย],[กลาง],[ยาก]] })
-   ชนิดโจทย์: of frac dec score whole disc pay | kind estimate calc(:line|right|tri|around|iso) | read(:R|:L) drag */
+   ชนิดโจทย์: of frac dec score whole disc pay | kind estimate calc(:line|right|tri|around|iso) | read(:R|:L) drag(:easy|:easyR) */
 (function () {
 'use strict';
 const $ = (s, e = document) => e.querySelector(s);
@@ -141,8 +141,9 @@ function buildQ(type) {
         opts: { extra: [180 - ang], step: 5, min: 5, max: 175 }, fmt: v => v + '°' });
     }
     case 'drag': {
-      const ang = pick([20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160]);
-      const base = Math.random() < .5 ? 'R' : 'L';
+      const easy = arg && arg.includes('easy');
+      const ang = pick(easy ? [30, 40, 50, 60, 70, 80, 100, 110, 120, 130, 140, 150] : [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160]);
+      const base = arg && arg.includes('R') ? 'R' : Math.random() < .5 ? 'R' : 'L';
       return { kind: 'drag', time: 45, vis: dragSVG(base), base, target: ang,
         text: `ลากเส้นสีแดงให้ได้มุม ${ang}°<small>เส้นฐาน (สีดำ) อยู่ด้าน${base === 'R' ? 'ขวา' : 'ซ้าย'} · ลากเสร็จกด ตกลง</small>` };
     }
