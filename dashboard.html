@@ -737,7 +737,15 @@
 
             if (error) throw error;
             
-            allGamesList = games || [];
+            // ตัดเกมซ้ำ (ชื่อหรือไฟล์เดียวกัน) เก็บอันล่าสุดไว้อันเดียว
+            const seen = new Set();
+            allGamesList = (games || []).filter(g => {
+                const k = String(g.game_url || g.game_name || '').trim().toLowerCase().split('?')[0];
+                const n = 'n:' + String(g.game_name || '').trim().toLowerCase();
+                if (seen.has('u:' + k) || seen.has(n)) return false;
+                seen.add('u:' + k); seen.add(n);
+                return true;
+            });
             
             // เมื่อดึงเสร็จ ให้สร้างปุ่มหมวดหมู่ และแสดงเกม
             renderCategoryButtons();
@@ -901,7 +909,14 @@
             if (stRes.error) throw stRes.error;
             if (scRes.error) throw scRes.error;
             if (gmRes.error) throw gmRes.error;
-            lbData = { students: stRes.data || [], scores: scRes.data || [], games: gmRes.data || [] };
+            const _seenG = {}, _idMap = {};
+            const _games = [];
+            (gmRes.data || []).forEach(g => {
+                const k = String(g.game_name || '').trim().toLowerCase();
+                if (_seenG[k]) { _idMap[g.id] = _seenG[k]; } else { _seenG[k] = g.id; _games.push(g); }
+            });
+            const _scores = (scRes.data || []).map(r => _idMap[r.game_id] ? { ...r, game_id: _idMap[r.game_id] } : r);
+            lbData = { students: stRes.data || [], scores: _scores, games: _games };
             if (!lbGameId || !lbData.games.some(g => g.id === lbGameId)) lbGameId = lbData.games[0] ? lbData.games[0].id : null;
             renderLeaderboard();
         } catch (err) {
