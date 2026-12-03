@@ -848,7 +848,7 @@
             score = 0;
             lives = 3;
             level = 1;
-            timeLeft = 90; // รีเซ็ตเวลาเป็น 90 วินาที
+            timeLeft = Math.max(45, 90 - 10 * sqLevelInfo().tier); // เลเวลสูง = เวลาน้อยลง
             applyItems(gameId, {
                 HP_50: () => { lives += 1; },
                 TIME_20: () => { timeLeft += 20; }
@@ -927,7 +927,7 @@
                     }
                 } catch (_) { /* ใช้ค่าเริ่มต้น */ }
 
-                const earnedXP = Math.round(score * xpMultiplier);
+                const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
                 const earnedCoins = Math.floor(score / coinDivisor);
 
                 const { data: st, error: stErr } = await supabaseClient
@@ -970,6 +970,7 @@
         }
 
         // Boot
+        timeLeft = Math.max(45, 90 - 10 * sqLevelInfo().tier);
         applyItems(gameId, {
             HP_50: () => { lives += 1; },
             TIME_20: () => { timeLeft += 20; }

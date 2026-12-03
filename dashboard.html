@@ -843,7 +843,7 @@
                     <h4 class="text-sm font-extrabold text-slate-900 leading-tight line-clamp-2">${esc(game.game_name)}</h4>
                     <p class="text-[10px] text-slate-500 line-clamp-2 leading-snug mt-1 mb-2 flex-1">${esc(game.description || 'มาเล่นสนุกพร้อมเรียนรู้กัน!')}</p>
                     <button class="w-full text-xs bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-extrabold py-2 rounded-2xl shadow-[0_3px_0_#4338ca] active:translate-y-0.5 active:shadow-none transition">
-                        ▶ เล่นเกม (⚡-5)
+                        ▶ เล่นเกม (⚡-${sqEnergyCost()})
                     </button>
                 </div>
             </article>
@@ -2041,17 +2041,25 @@
     }
 
     // --- ฟังก์ชันกดเข้าเล่นเกม (หักสายฟ้า) ---
+    // สายฟ้าที่ใช้ต่อเกม: เลเวล 1-4 = 5, 5-9 = 6, 10-14 = 7, 15-19 = 8, 20+ = 9
+    function sqEnergyCost() {
+        let xp = (currentStudent && currentStudent.xp) || 0, lv = 1, need = 500, acc = 0;
+        while (xp >= acc + need) { acc += need; lv++; need = Math.floor(need * 1.2); }
+        return 5 + Math.min(4, Math.floor((lv - 1) / 5));
+    }
+
     async function playGame(gameUrl) {
         if (!currentStudent) return;
+        const cost = sqEnergyCost();
         
         // 1. เช็คว่าสายฟ้าพอไหม
-        if (currentStudent.energy < 5) {
-            alert("⚡ สายฟ้าไม่พอจ้า! ต้องใช้ 5 สายฟ้าในการเข้าเล่น\n(สายฟ้าจะฟื้นฟูอัตโนมัติชั่วโมงละ 10 หน่วยนะ)");
+        if (currentStudent.energy < cost) {
+            alert("⚡ สายฟ้าไม่พอจ้า! ต้องใช้ " + cost + " สายฟ้าในการเข้าเล่น\n(สายฟ้าจะฟื้นฟูอัตโนมัติชั่วโมงละ 10 หน่วยนะ)");
             return;
         }
 
         // 2. หักสายฟ้า 5 หน่วย
-        const newEnergy = currentStudent.energy - 5;
+        const newEnergy = currentStudent.energy - cost;
         
         // อัปเดต UI ให้เด็กรู้สึกทันที
         document.getElementById('player-energy').innerText = `${newEnergy}/100`;

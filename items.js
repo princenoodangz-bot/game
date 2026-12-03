@@ -45,3 +45,28 @@ async function resolveGameId(client, urlGameId) {
     }
     return null;
 }
+
+
+// ---------------------------------------------------------------
+// ระบบเลเวล → ความยาก / EXP / สายฟ้า (ใช้ร่วมกันทุกเกมและหน้าแดชบอร์ด)
+// เลเวล 1-4 = ขั้น 0 | 5-9 = ขั้น 1 | 10-14 = ขั้น 2 | 15-19 = ขั้น 3 | 20+ = ขั้น 4
+// สายฟ้าต่อเกม 5,6,7,8,9 | EXP คูณ 1.0,1.25,1.5,1.75,2.0 | ความเร็ว/ความยาก คูณ 1.0,1.1,1.2,1.3,1.4
+// ---------------------------------------------------------------
+function sqLevelFromXp(totalXp) {
+    let xp = Number(totalXp) || 0, level = 1, need = 500, acc = 0;
+    while (xp >= acc + need) { acc += need; level++; need = Math.floor(need * 1.2); }
+    return level;
+}
+function sqLevelInfo(totalXp) {
+    if (totalXp === undefined) {
+        try { totalXp = (JSON.parse(localStorage.getItem('schoolquest_student')) || {}).xp; } catch (e) { totalXp = 0; }
+    }
+    const level = sqLevelFromXp(totalXp);
+    const tier = Math.min(4, Math.floor((level - 1) / 5));
+    return {
+        level, tier,
+        energyCost: 5 + tier,
+        xpMul: 1 + 0.25 * tier,
+        diff: 1 + 0.1 * tier
+    };
+}

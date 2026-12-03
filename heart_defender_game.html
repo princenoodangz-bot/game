@@ -456,6 +456,8 @@
             gameState.studentId = urlParams.get('student_id') || 'STU' + Math.floor(Math.random()*1000);
             gameState.gameId = urlParams.get('game_id') || 'heart_def_01';
 
+            // ความยากตามเลเวล
+            reflexSpeed *= sqLevelInfo().diff; flappyState.dx *= sqLevelInfo().diff;
             // ระบบไอเทม
             applyItems(gameState.gameId, {
                 HP_50: () => { gameState.shield += 50; },                       // โล่ดูดซับดาเมจ 50

@@ -1051,7 +1051,7 @@
             coinDivisor = Number(g.reward_coin_divisor) || 10;
           }
         } catch (_) {}
-        const earnedXP = Math.round(score * xpMultiplier);
+        const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
         const earnedCoins = Math.floor(score / coinDivisor);
 
         const { data: st, error: stErr } = await supabaseClient

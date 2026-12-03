@@ -609,7 +609,7 @@
 
     // --- เริ่มและจบเกม ---
     function initGame() {
-        score = 0; hearts = 3.0; maxHearts = 3; pipeSpeedMul = 1; pipes = []; floatingTexts = []; particles = []; bird.flapAnim = 0;
+        score = 0; hearts = 3.0; maxHearts = 3; pipeSpeedMul = sqLevelInfo().diff; pipes = []; floatingTexts = []; particles = []; bird.flapAnim = 0;
         applyItems(gameId, {
             HP_50: () => { hearts += 1; maxHearts += 1; },   // เพิ่มหัวใจ 1 ดวง
             TIME_20: () => { pipeSpeedMul *= 0.8; }          // ท่อช้าลง 20% มีเวลาคิดมากขึ้น

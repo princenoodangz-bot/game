@@ -529,7 +529,7 @@
     const BASE_MAX_SPEED = physics.maxSpeed;
     let timeBonus = 0;
     function applyMazeItems() {
-        physics.maxSpeed = BASE_MAX_SPEED; timeBonus = 0;
+        physics.maxSpeed = BASE_MAX_SPEED * sqLevelInfo().diff; timeBonus = 0;
         applyItems(gameId, {
             HP_50: () => { physics.maxSpeed *= 0.8; },
             TIME_20: () => { timeBonus += 20; }
@@ -800,7 +800,7 @@
 
         // สูตรคำนวณผลตอบแทน
         const earnedCoins = finalScore * 5;
-        const earnedXP = finalScore * 10;
+        const earnedXP = Math.round(finalScore * 10 * sqLevelInfo().xpMul);
         const earnedScienceXP = finalScore * 15;
         const newEnergy = Math.max(0, player.energy - ENERGY_COST);
 

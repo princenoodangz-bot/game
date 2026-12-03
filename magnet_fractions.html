@@ -1236,7 +1236,7 @@
             const { data: g } = await supabaseClient.from("games").select("reward_xp_multiplier, reward_coin_divisor").eq("id", realGameId).single();
             if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
           } catch (_) {}
-          const earnedXP = Math.round(score * xpMultiplier);
+          const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
           const earnedCoins = Math.floor(score / coinDivisor);
 
           const { data: st, error: stErr } = await supabaseClient.from("students").select("coins, xp, xp_math").eq("id", studentId).single();

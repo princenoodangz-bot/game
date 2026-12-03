@@ -1632,11 +1632,11 @@
     function startGame() {
       initAudio();
       bonusPerCorrect = 0;
-      tractorSpeedMul = 1;
+      tractorSpeedMul = sqLevelInfo().diff;
       try {
         applyItems(gameId, {
           HP_50: () => { bonusPerCorrect = 25; },
-          TIME_20: () => { tractorSpeedMul = 0.8; }
+          TIME_20: () => { tractorSpeedMul *= 0.8; }
         });
       } catch (e) { console.error(e); }
       padCols = ROWS.map((r) => shuffleArray([r.answer, ...r.decoys]));
@@ -1982,7 +1982,7 @@
           const { data: g } = await supabaseClient.from("games").select("reward_xp_multiplier, reward_coin_divisor").eq("id", realGameId).single();
           if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
         } catch (_) {}
-        const earnedXP = Math.round(score * xpMultiplier);
+        const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
         const earnedCoins = Math.floor(score / coinDivisor);
 
         const { data: st, error: stErr } = await supabaseClient.from("students").select("coins, xp, xp_science").eq("id", studentId).single();

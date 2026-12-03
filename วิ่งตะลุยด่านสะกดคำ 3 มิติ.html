@@ -215,6 +215,8 @@
             const studentId = urlParams.get('student_id');
             const gameId = urlParams.get('game_id') || 'thai_runner_p5'; // Fallback id
 
+            // ความยากตามเลเวล
+            BASE_SPEED *= sqLevelInfo().diff; GAME_SPEED = BASE_SPEED;
             // ระบบไอเทม
             applyItems(gameId, {
                 HP_50: () => { gameBuffs.skips += 1; itemBuffText += ' ตอบผิดได้ฟรี 1 ครั้ง '; },
@@ -318,7 +320,7 @@
 
                 // 2. อัปเดตตาราง students (เหรียญ, XP) ตามโค้ดต้นแบบของคุณครู
                 const earnedCoins = Math.floor(score / 10);
-                const earnedXP = score;
+                const earnedXP = Math.round(score * sqLevelInfo().xpMul);
                 const earnedThaiXP = Math.floor(score / 2); // แอบประยุกต์ใช้เป็นค่าวิชานี้
 
                 const newCoins = playerStats.coins + earnedCoins;
