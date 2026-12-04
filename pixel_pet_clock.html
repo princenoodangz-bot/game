@@ -1475,7 +1475,8 @@
       }
 
       // missCount > 0 วงเลข 5...55 ที่ .82R #16877b
-      if (missCount > 0 || alwaysShowMinutes) {
+      // เลเวลสูง: ต้องตอบผิดหลายครั้งขึ้นก่อนจะมีตัวช่วยเลขนาที
+      if (missCount > sqLevelInfo().tier || alwaysShowMinutes) {
         ctx.fillStyle = '#16877b';
         ctx.font = `700 ${Math.round(0.095 * R)}px Mali, sans-serif`;
         for (let m = 5; m <= 55; m += 5) {

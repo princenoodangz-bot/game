@@ -1040,8 +1040,11 @@
                 ]);
 
                 if (error) throw error;
-                
-                saveStatus.innerHTML = '<span class="text-green-400"><i class="fa-solid fa-check-circle"></i> บันทึกคะแนนสำเร็จ!</span>';
+
+                const reward = await sqAwardRewards(db, gameState.studentId, realGameId, gameState.score, 'xp_health');
+                saveStatus.innerHTML = reward
+                    ? `<span class="text-green-400"><i class="fa-solid fa-check-circle"></i> บันทึกสำเร็จ! ได้ +${reward.xp} EXP · +${reward.coins} 🪙</span>`
+                    : '<span class="text-green-400"><i class="fa-solid fa-check-circle"></i> บันทึกคะแนนสำเร็จ!</span>';
                 btnBack.classList.remove('hidden');
 
             } catch (err) {

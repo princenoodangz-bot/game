@@ -73,3 +73,31 @@ function sqLevelInfo(totalXp) {
         diff: 1 + L.diffStep * tier
     };
 }
+
+
+// ---------------------------------------------------------------
+// sqAwardRewards: ให้ EXP และเหรียญหลังจบเกม (ใช้สูตรเดียวกับเกมอื่น)
+// EXP = คะแนน × ตัวคูณของเกม × โบนัสเลเวล, เหรียญ = คะแนน ÷ ตัวหารของเกม
+// subjectField เช่น 'xp_math', 'xp_health' (เว้นว่างได้)
+// ---------------------------------------------------------------
+async function sqAwardRewards(client, studentId, realGameId, score, subjectField) {
+    if (!client || !studentId) return null;
+    let xpMultiplier = 1, coinDivisor = 10;
+    try {
+        const { data: g } = await client.from('games').select('reward_xp_multiplier, reward_coin_divisor').eq('id', realGameId).maybeSingle();
+        if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
+    } catch (e) { }
+    const earnedXP = Math.round((Number(score) || 0) * xpMultiplier * sqLevelInfo().xpMul);
+    const earnedCoins = Math.floor((Number(score) || 0) / coinDivisor);
+    const { data: st, error } = await client.from('students').select('*').eq('id', studentId).single();
+    if (error) throw error;
+    const upd = { xp: (st.xp || 0) + earnedXP, coins: (st.coins || 0) + earnedCoins };
+    if (subjectField && subjectField in st) upd[subjectField] = (st[subjectField] || 0) + earnedXP;
+    const { error: e2 } = await client.from('students').update(upd).eq('id', studentId);
+    if (e2) throw e2;
+    try {
+        const local = JSON.parse(localStorage.getItem('schoolquest_student') || 'null');
+        if (local && local.id === studentId) localStorage.setItem('schoolquest_student', JSON.stringify(Object.assign(local, upd)));
+    } catch (e) { }
+    return { xp: earnedXP, coins: earnedCoins };
+}

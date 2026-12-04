@@ -1072,6 +1072,9 @@
             // คีบผิด! (ไม่ใช่เศษส่วนแท้)
             combo = 0;
             wrongCount += 1;
+            // เลเวลสูง: คีบผิดโดนหักคะแนน
+            const penalty = 20 * sqLevelInfo().tier;
+            if (penalty > 0) { score = Math.max(0, score - penalty); updateHUD(); }
             claw.heldItem = null;
             hit.wobbleTimer = 0.55;
             playTone("wrong");

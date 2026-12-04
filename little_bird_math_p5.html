@@ -668,7 +668,8 @@
 
             if (error) throw error;
 
-            statusUI.innerHTML = '✅ บันทึกคะแนนสำเร็จ!';
+            const reward = await sqAwardRewards(supabaseClient, studentId, realGameId, score, 'xp_math');
+            statusUI.innerHTML = reward ? `✅ บันทึกสำเร็จ! ได้ +${reward.xp} EXP · +${reward.coins} 🪙` : '✅ บันทึกคะแนนสำเร็จ!';
             statusUI.className = 'text-sm font-semibold text-green-700 mb-6 bg-green-100 py-3 rounded-xl border border-green-300';
         } catch (err) {
             console.error("Supabase Save Error:", err);
