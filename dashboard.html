@@ -824,6 +824,7 @@
             if (u.includes('magnet_fractions')) return 'covers/magnet.svg';
             if (u.includes('farm_jump')) return 'covers/farm.svg';
             if (u.includes('pixel_pet') || u.includes('clock')) return 'covers/clock.svg';
+            if (u.includes('party')) return 'covers/party.svg';
             return 'covers/default.svg';
         };
         const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
