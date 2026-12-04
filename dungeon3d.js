@@ -12,6 +12,8 @@ window.Dungeon3D = (function () {
   const shots = [], parts = [];
   const PX = 2;
   const COLORS = [0xf43f5e, 0x0ea5e9, 0xf59e0b, 0x10b981];
+  const FX = [0xf43f5e, 0x0ea5e9, 0xf59e0b, 0x10b981, 0xa855f7, 0xec4899, 0x22d3ee, 0xfacc15];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   // จานสีคงที่ 64 สี (เขียว น้ำตาล ทอง แดง ฟ้า ม่วง เทา ฯลฯ)
   const PALETTE = [
@@ -123,7 +125,7 @@ window.Dungeon3D = (function () {
     [[-6, -4], [-7.5, 0], [-7.5, 3], [6, -4], [7.5, 0], [7.5, 3], [-9, -2], [9, 2], [-4.8, -7], [4.8, -7], [-10, 5], [10, 5]].forEach(([x, z], i) => env.add(tree(x, z, .6 + (i % 3) * .12)));
     scene.add(env);
     lamp(-3.8, 1.2); lamp(3.8, 1.2);
-    dragon = makeDragon(); dragon.position.set(0, 1.9, -2.2); dragon.scale.setScalar(1.3); scene.add(dragon);
+    dragon = makeDragon(); dragon.position.set(0, 1.9, -2.2); dragon.scale.setScalar(1.1); scene.add(dragon);
   }
 
   // ---------- โพสต์โปรเซสพิกเซล ----------
@@ -186,7 +188,10 @@ window.Dungeon3D = (function () {
   function resize() {
     if (!R || !host) return;
     const w = host.clientWidth || 300, h = host.clientHeight || 260;
-    R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    R.setSize(w, h, false); cam.aspect = w / h;
+    const k = Math.max(1.05, Math.pow(2.2 / (w / h), .8)); // จอสูง/เกือบสี่เหลี่ยม ถอยกล้องให้เห็นครบ
+    cam.position.set(cam.position.x, 8 * k, 10.5 * k); cam.lookAt(0, .3, -.8);
+    cam.updateProjectionMatrix();
     const rw = Math.max(8, Math.floor(w / PX)), rh = Math.max(8, Math.floor(h / PX));
     if (!rt || rt.width !== rw || rt.height !== rh) makeRT(rw, rh);
   }
@@ -202,19 +207,28 @@ window.Dungeon3D = (function () {
     parts.push({ m, v: vel, life, max: life, g: grav || 0, spin: spin || 0, size });
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
-  function burst(pos, color, n, sp) {
-    for (let i = 0; i < n; i++) part(pos, new THREE.Vector3(rnd(-1, 1) * sp, rnd(.2, 1) * sp, rnd(-1, 1) * sp), i % 3 ? color : 0xffffff, rnd(.15, .3), rnd(.4, .8), 9, 6);
+  function burst(pos, color, n, sp, cols) {
+    for (let i = 0; i < n; i++) part(pos, new THREE.Vector3(rnd(-1, 1) * sp, rnd(.2, 1) * sp, rnd(-1, 1) * sp), i % 4 === 0 ? 0xffffff : (cols ? cols[i % cols.length] : color), rnd(.15, .35), rnd(.4, .9), 9, 6);
   }
 
   function headWorld() { const v = new THREE.Vector3(); head.getWorldPosition(v); v.y += .1; return v; }
   function mouthWorld() { const v = new THREE.Vector3(0, -.3, 1.7); head.localToWorld(v); return v; }
 
-  function spawnShot(hero) {
-    const c = COLORS[hero.userData.i % 4];
-    const o = box(.5, .5, .5, basic(c), 0, 0, 0);
-    o.add(box(.8, .8, .8, basic(0xffffff, { transparent: true, opacity: .3 }), 0, 0, 0));
-    const p = new THREE.Vector3(.5, 1.4, -.9); hero.localToWorld(p); o.position.copy(p);
-    scene.add(o); shots.push({ o, to: headWorld(), c });
+  // combo ยิ่งสูง: จำนวนลูกเวท จำนวนสี และเศษระเบิดยิ่งเพิ่ม (สีสุ่มทุกครั้ง)
+  function spawnShot(hero, combo) {
+    combo = Math.max(1, combo || 1);
+    const count = Math.min(1 + Math.floor((combo - 1) / 2), 6);
+    const nColors = Math.min(1 + Math.floor(combo / 2), FX.length);
+    const cols = shuffle(FX).slice(0, nColors);
+    for (let k = 0; k < count; k++) {
+      const c = cols[k % cols.length];
+      const o = box(.5, .5, .5, basic(c), 0, 0, 0);
+      o.add(box(.8, .8, .8, basic(0xffffff, { transparent: true, opacity: .3 }), 0, 0, 0));
+      const p = new THREE.Vector3(.5 + (k - (count - 1) / 2) * .35, 1.4, -.9); hero.localToWorld(p); o.position.copy(p);
+      o.visible = false; scene.add(o);
+      const to = headWorld(); to.x += (Math.random() - .5) * 1.4; to.y += (Math.random() - .5) * .8;
+      shots.push({ o, to, c, wait: k * .09, combo, cols });
+    }
   }
 
   function loop(t) {
@@ -222,7 +236,7 @@ window.Dungeon3D = (function () {
     if (!host || host.offsetParent === null) { last = t; return; }
     const dt = Math.min(.1, (t - last) / 1000 || .016); last = t;
     fpsT += dt; fpsN++;
-    if (fpsT > 2) { if (fpsN / fpsT < 18) { if (++fpsBad >= 2) return fail(); } else fpsBad = 0; fpsT = 0; fpsN = 0; }
+    if (fpsT > 2) { if (fpsN / fpsT < 18 && !window.__d3nofail) { if (++fpsBad >= 2) return fail(); } else fpsBad = 0; fpsT = 0; fpsN = 0; }
     const s = t / 1000;
     flash = Math.max(0, flash - dt * 4); shake = Math.max(0, shake - dt * 3); breath = Math.max(0, breath - dt * 1.2);
     const b = Math.sin(Math.min(1, breath) * Math.PI);
@@ -234,7 +248,7 @@ window.Dungeon3D = (function () {
       dragon.position.y = 1.9 + Math.sin(s * 2) * .12;
       dragon.position.z = -2.2 + b * .8;
       dragon.rotation.y = Math.sin(s * .7) * .1;
-      dragon.scale.setScalar(1.3 * (1 + Math.sin(s * 2.4) * .015 - flash * .05));
+      dragon.scale.setScalar(1.1 * (1 + Math.sin(s * 2.4) * .015 - flash * .05));
       head.rotation.x = b * .3; jaw.rotation.x = b * .7;
       wings.forEach(w => { w.rotation.z = w.userData.s * (Math.sin(s * 5) * .45 + .15); });
       tailSegs.forEach((sg, i) => { sg.rotation.y = Math.sin(s * 2.2 - i * .7) * .22; });
@@ -254,10 +268,12 @@ window.Dungeon3D = (function () {
       u.arm.rotation.x = -Math.sin(Math.min(1, u.t) * Math.PI) * .9;
     });
     for (let i = shots.length - 1; i >= 0; i--) {
-      const sh = shots[i], d = sh.to.clone().sub(sh.o.position), dist = d.length(), step = 17 * dt;
+      const sh = shots[i];
+      if (sh.wait > 0) { sh.wait -= dt; if (sh.wait <= 0) sh.o.visible = true; continue; }
+      const d = sh.to.clone().sub(sh.o.position), dist = d.length(), step = 17 * dt;
       sh.o.rotation.x += dt * 8; sh.o.rotation.y += dt * 6;
       part(sh.o.position, new THREE.Vector3(rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4)), sh.c, .18, .3, 0, 0);
-      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = 1; burst(sh.to, sh.c, 16, 4.5); }
+      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = Math.min(1, .6 + sh.combo * .1); burst(sh.to, sh.c, Math.min(14 + sh.combo * 5, 60), 4.5 + Math.min(sh.combo, 8) * .3, sh.cols); if (sh.combo >= 4) shake = Math.max(shake, .35); }
       else sh.o.position.add(d.multiplyScalar(step / dist));
     }
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -315,7 +331,7 @@ window.Dungeon3D = (function () {
     setHeroes(s.players);
     hpRatio = s.bossMax ? Math.max(0, s.bossHp / s.bossMax) : 1;
     if (s.bossHp <= 0) dead = 1;
-    if (s.hit) { const h = heroes.find(x => x.userData.id === s.hitBy) || heroes[0]; if (h) { h.userData.t = 1; spawnShot(h); } }
+    if (s.hit) { const h = heroes.find(x => x.userData.id === s.hitBy) || heroes[0]; if (h) { h.userData.t = 1; spawnShot(h, (s.streak || {})[s.hitBy] || 1); } }
     if (s.bossAttack) { breath = 1; shake = 1; }
   };
   return D;

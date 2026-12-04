@@ -59,13 +59,41 @@
   .bar { height: 22px; background: #e2e8f0; border-radius: 999px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
   .bar > i { display: block; height: 100%; transition: width .35s; }
   #px-toggle { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 4px 10px; border-radius: 999px; border: 2px solid #fff; background: rgba(30,27,75,.75); color: #fff; font-size: 12px; font-weight: 700; }
-  #stage3d { position: relative; height: 300px; border-radius: 18px; overflow: hidden; margin-bottom: 8px; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); background: linear-gradient(180deg,#4ade80,#16a34a); background-size: cover; background-position: center; }
+  #stage3d { position: relative; height: 300px; border-radius: 18px; overflow: hidden; margin-bottom: 8px; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); background: linear-gradient(180deg,#60a5fa 0,#bfdbfe 45%,#4ade80 45%,#16a34a); background-size: cover; background-position: center; }
   .boss { text-align: center; font-size: 110px; line-height: 1.1; transition: transform .1s; }
   .boss.hit { transform: scale(.9) rotate(-6deg); filter: brightness(1.6); }
   .row { display: flex; align-items: center; gap: 10px; }
   .timer { font-size: 15px; color: #64748b; }
   .float { position: fixed; pointer-events: none; font-size: 34px; color: #f43f5e; animation: up 0.9s forwards; z-index: 50; text-shadow: 0 2px 0 #fff; }
   @keyframes up { to { transform: translateY(-80px); opacity: 0; } }
+
+  /* ===== โหมดเต็มจอของดันเจี้ยน (ฉาก 3D เต็มหน้าจอ, โจทย์/ปุ่มโปร่งใสซ้อนทับ) ===== */
+  #dg-exit, #combo { display: none; }
+  body.dgfull { padding: 0; overflow: hidden; min-height: 100dvh; }
+  body.dgfull .top { display: none; }
+  body.dgfull .wrap { max-width: none; margin: 0; }
+  body.dgfull #scr-game { position: fixed; inset: 0; z-index: 5; }
+  body.dgfull #scr-game .card { background: none; box-shadow: none; padding: 0; border-radius: 0; height: 100%; position: relative; }
+  body.dgfull #stage3d { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; margin: 0; box-shadow: none; }
+  body.dgfull #dg-exit { display: block; position: absolute; top: 8px; right: 112px; z-index: 2; padding: 4px 10px; border-radius: 999px; border: 2px solid #fff; background: rgba(30,27,75,.75); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; }
+  body.dgfull #dg-top { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 10px; right: 200px; background: rgba(15,10,40,.35); border-radius: 18px; padding: 8px 12px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); font-size: 14px; }
+  body.dgfull #dg-top .bar { height: 16px; border-width: 2px; background: rgba(255,255,255,.35); }
+  body.dgfull #dg-bottom { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); width: min(760px, calc(100% - 20px)); bottom: max(8px, env(safe-area-inset-bottom)); background: rgba(15,10,40,.3); border-radius: 22px; padding: 6px 10px 8px; }
+  body.dgfull #dg-bottom .row { margin-top: 0 !important; }
+  body.dgfull #dg-bottom .timer, body.dgfull #dg-bottom #g-msg { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); font-size: 13px; }
+  body.dgfull #dg-bottom .q { font-size: 34px; margin: 2px 0 8px; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.5); }
+  body.dgfull #dg-bottom .choices { gap: 8px; }
+  body.dgfull #dg-bottom .ch { font-size: 26px; padding: 10px 6px; border-radius: 16px; opacity: .6; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  body.dgfull #dg-bottom .ch:disabled { opacity: .35; }
+  body.dgfull #dg-bottom .ch.right { opacity: .95; }
+  body.dgfull #dg-bottom .players { margin-top: 6px; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  body.dgfull #dg-bottom .pl { padding: 4px 6px; border-radius: 12px; background: rgba(255,255,255,.4); border-width: 2px; font-size: 12px; }
+  body.dgfull #dg-bottom .av { width: 28px; height: 28px; font-size: 16px; }
+  body.dgfull #voice { bottom: auto; top: 66px; left: 10px; transform: none; padding: 4px 6px; opacity: .9; }
+  body.dgfull #combo { display: block; position: absolute; z-index: 2; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 44px; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 18px currentColor; pointer-events: none; opacity: 0; white-space: nowrap; }
+  body.dgfull #combo.pop { animation: combopop .9s ease-out; }
+  @keyframes combopop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.4); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -90%) scale(1); } }
+  @media (min-width: 700px) { body.dgfull #dg-bottom .choices { grid-template-columns: repeat(4, 1fr); } }
   .center { text-align: center; }
   .err { color: #e11d48; font-size: 14px; margin-top: 8px; min-height: 18px; }
   /* แถบไมค์ */
@@ -145,9 +173,9 @@
   <!-- เกม -->
   <section id="scr-game" class="hidden">
     <div class="card">
+      <div id="stage3d" class="hidden"><button id="px-toggle" type="button">🎮 พิกเซล</button><a id="dg-exit" href="dashboard.html">✕ ออก</a><div id="combo"></div></div>
       <div id="dg-top" class="hidden">
-        <div id="stage3d" class="hidden"><button id="px-toggle" type="button">🎮 พิกเซล</button></div>
-        <div class="boss" id="boss">🐉</div>
+                <div class="boss" id="boss">🐉</div>
         <div class="row"><b style="width:70px">บอส</b><div class="bar" style="flex:1"><i id="boss-bar" style="width:100%;background:linear-gradient(90deg,#f43f5e,#fb923c)"></i></div><span id="boss-hp" style="width:90px;text-align:right"></span></div>
         <div class="row" style="margin-top:8px"><b style="width:70px">ทีม</b><div class="bar" style="flex:1"><i id="team-bar" style="width:100%;background:linear-gradient(90deg,#22c55e,#a3e635)"></i></div><span id="team-hp" style="width:90px;text-align:right"></span></div>
       </div>
@@ -156,10 +184,12 @@
         <div style="font-size:22px;margin-top:4px" id="qz-turn"></div>
         <div style="font-size:18px;color:#4f46e5" id="qz-team"></div>
       </div>
+      <div id="dg-bottom">
       <div class="row" style="justify-content:space-between;margin-top:10px"><span class="timer" id="g-timer"></span><span class="timer" id="g-msg"></span></div>
       <div class="q" id="g-q">…</div>
       <div class="choices" id="g-choices"></div>
       <div class="players" id="g-players"></div>
+      </div>
     </div>
   </section>
 
@@ -376,7 +406,7 @@ function hostPublic(extra) {
   const q = H.q ? { id: H.q.id, text: H.q.text, choices: H.q.choices } : null;
   send('state', Object.assign({
     phase: H.mode, players: H.players, scores: H.scores, q, turnId: H.mode === 'quiz' ? H.players[H.turn % H.players.length].id : null,
-    round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
+    streak: H.streak || {}, round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
     bossHp: H.bossHp, bossMax: H.bossMax, teamHp: H.teamHp, teamMax: H.teamMax, endsAt: H.endsAt, qEndsAt: H.qEndsAt, answered: Object.keys(H.answered)
   }, extra || {}));
 }
@@ -432,8 +462,9 @@ on('answer', p => {
     H.answered[p.id] = true;
     const ok = p.choice === H.q.answer;
     let hit = 0;
-    if (ok) { hit = Math.round(rnd(18, 26) * (1 + 0.15 * LV.tier)); H.bossHp = Math.max(0, H.bossHp - hit); H.scores[p.id] += hit; }
-    else { H.teamHp = Math.max(0, H.teamHp - 6); }
+    H.streak = H.streak || {};
+    if (ok) { hit = Math.round(rnd(18, 26) * (1 + 0.15 * LV.tier)); H.bossHp = Math.max(0, H.bossHp - hit); H.scores[p.id] += hit; H.streak[p.id] = (H.streak[p.id] || 0) + 1; }
+    else { H.teamHp = Math.max(0, H.teamHp - 6); H.streak[p.id] = 0; }
     if (H.bossHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(true); }
     if (H.teamHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(false, 'ทีมพลังหมด'); }
     if (Object.keys(H.answered).length >= H.players.length) hostReveal({ hit, hitBy: p.id });
@@ -471,6 +502,12 @@ function renderPlayers(s) {
 }
 
 let d3tried = false;
+function showCombo(n) {
+  const c = $('combo'); if (!c || n < 2) return;
+  const cols = ['#fde047', '#fb923c', '#f472b6', '#a78bfa', '#38bdf8', '#4ade80'];
+  c.textContent = '🔥 COMBO ×' + n; c.style.color = cols[Math.min(cols.length - 1, n - 2)]; c.style.fontSize = Math.min(72, 38 + n * 4) + 'px';
+  c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+}
 function renderGame(s) {
   const myId = ME ? ME.id : 'me';
   if (s.phase === 'dungeon') {
@@ -479,11 +516,13 @@ function renderGame(s) {
     $('team-bar').style.width = Math.max(0, s.teamHp / s.teamMax * 100) + '%';
     $('team-hp').textContent = `${s.teamHp}/${s.teamMax}`;
     if (window.Dungeon3D) {
-      if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); }, !!DG.bgUrl);
+      if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); document.body.classList.remove('dgfull'); }, !!DG.bgUrl);
+      if (Dungeon3D.ready) { document.body.classList.add('dgfull'); setTimeout(() => window.dispatchEvent(new Event('resize')), 50); }
       const pb = $('px-toggle'); const lab = () => { pb.textContent = Dungeon3D.pixel ? '🎮 พิกเซล' : '🧊 3D ปกติ'; };
       lab(); pb.onclick = () => { Dungeon3D.setPixel(!Dungeon3D.pixel); lab(); }; }
       Dungeon3D.update(s);
     }
+    if (s.hit) showCombo((s.streak || {})[s.hitBy] || 1);
     if (s.hit) { const b = window.Dungeon3D && Dungeon3D.ready ? $('stage3d') : $('boss'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); floatText('-' + s.hit, b); }
     if (s.bossAttack) { floatText('💥 -' + s.bossAttack, $('team-bar'), '#16a34a'); $('g-msg').textContent = `บอสโจมตี! ทีมเสียพลัง ${s.bossAttack}`; }
   } else {
