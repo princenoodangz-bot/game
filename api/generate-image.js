@@ -22,14 +22,29 @@ module.exports = async (req, res) => {
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
-  const { username, password, prompt, referenceUrl, transparent, size } = body || {};
+  const { username, password, prompt, referenceUrl, transparent, size, model, action } = body || {};
 
   try {
     if (!(await isTeacher(username, password))) return res.status(401).json({ error: 'รหัสครูไม่ถูกต้อง' });
+    // ดึงรายชื่อโมเดลรูปภาพที่บัญชี OpenAI นี้ใช้ได้
+    if (action === 'models') {
+      const mr = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
+      const md = await mr.json().catch(() => ({}));
+      if (!mr.ok) return res.status(mr.status).json({ error: (md.error && md.error.message) || 'ดึงรายชื่อโมเดลไม่ได้' });
+      const list = (md.data || []).map(m => m.id).filter(id => /image|dall-e/i.test(id)).sort();
+      return res.status(200).json({ models: list });
+    }
     if (!prompt || String(prompt).trim().length < 3) return res.status(400).json({ error: 'ไม่มีคำอธิบายรูป' });
 
-    const common = {
-      model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
+    const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1').trim().slice(0, 80);
+    const isDalle = /^dall-e/i.test(modelName); // dall-e ไม่รองรับพื้นหลังโปร่งใส/รูปต้นแบบ
+    const common = isDalle ? {
+      model: modelName,
+      prompt: String(prompt).slice(0, modelName === 'dall-e-3' ? 3800 : 900),
+      size: size === '1536x1024' ? (modelName === 'dall-e-3' ? '1792x1024' : '1024x1024') : '1024x1024',
+      response_format: 'b64_json'
+    } : {
+      model: modelName,
       prompt: String(prompt).slice(0, 3800),
       size: ['1024x1024', '1536x1024', '1024x1536'].includes(size) ? size : '1024x1024',
       quality: process.env.OPENAI_IMAGE_QUALITY || 'medium',
@@ -38,7 +53,7 @@ module.exports = async (req, res) => {
     };
 
     let r;
-    if (referenceUrl) {
+    if (referenceUrl && !isDalle) {
       // มีรูปต้นแบบ → ใช้ endpoint edits เพื่อให้สไตล์ใกล้รูปต้นแบบ
       const ref = await fetch(referenceUrl);
       if (!ref.ok) return res.status(400).json({ error: 'โหลดรูปต้นแบบไม่ได้' });
@@ -59,10 +74,10 @@ module.exports = async (req, res) => {
     }
 
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) return res.status(r.status).json({ error: (data.error && data.error.message) || 'OpenAI ตอบกลับผิดพลาด' });
+    if (!r.ok) return res.status(r.status).json({ error: ((data.error && data.error.message) || 'OpenAI ตอบกลับผิดพลาด') + ` (โมเดล: ${modelName})` });
     const b64 = data.data && data.data[0] && data.data[0].b64_json;
     if (!b64) return res.status(502).json({ error: 'ไม่ได้รับรูปจาก OpenAI' });
-    return res.status(200).json({ b64, format: common.output_format });
+    return res.status(200).json({ b64, format: isDalle ? 'png' : common.output_format });
   } catch (e) {
     return res.status(500).json({ error: e.message || 'เกิดข้อผิดพลาด' });
   }

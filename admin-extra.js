@@ -22,6 +22,7 @@
     ai: {
       style: 'Cute chibi voxel / blocky 3D cartoon style like a kids educational game, bright saturated colors, soft lighting, thick clean outlines, friendly and playful, high detail, consistent art style.',
       reference_url: '',
+      model: 'gpt-image-1',
       transparent_items: true
     }
   };
@@ -35,6 +36,7 @@
   let S = clone(DEFAULTS);           // ค่าตั้งค่าปัจจุบัน
   let settingsTableOk = true;        // รัน SQL แล้วหรือยัง
   let activeTab = 'level';
+  let aiModels = [];                 // โมเดลรูปที่ดึงมาจาก OpenAI
   let aiRows = [];                   // แถวในตารางสร้างรูป
   let aiFilter = 'item';
   let aiSearch = '';
@@ -367,6 +369,7 @@
     if (activeTab === 'ai' && $('ai-style')) {
       S.ai.style = val('ai-style');
       S.ai.transparent_items = c('ai-transparent', true);
+      if ($('ai-model')) S.ai.model = ($('ai-model').value || '').trim() || 'gpt-image-1';
     }
   }
 
@@ -454,6 +457,13 @@
         <label class="text-sm font-bold text-slate-700">สไตล์กลาง (ใช้กับทุกรูป)</label>
         <textarea id="ai-style" rows="3" class="mt-1 w-full px-3 py-2 border rounded-xl text-sm">${esc(A.style)}</textarea>
         <label class="flex items-center gap-2 mt-2 text-sm"><input id="ai-transparent" type="checkbox" ${A.transparent_items ? 'checked' : ''} class="w-5 h-5 rounded"> ไอเทมและตัวละครพื้นหลังโปร่งใส</label>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <label class="text-sm font-bold text-slate-700">โมเดลสร้างรูป</label>
+          <input id="ai-model" list="ai-models" value="${esc(A.model || 'gpt-image-1')}" class="px-3 py-2 border rounded-xl text-sm w-52">
+          <datalist id="ai-models">${aiModels.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+          <button id="ai-getmodels" class="px-3 py-2 rounded-xl text-xs font-bold bg-white border">🔍 ดึงรายชื่อโมเดลที่ใช้ได้</button>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1">${aiModels.length ? 'ใช้ได้กับบัญชีนี้: ' + esc(aiModels.join(', ')) : 'ถ้าขึ้นว่าโมเดลไม่มี กดปุ่มดึงรายชื่อ แล้วเลือกตัวที่ใช้ได้'} · โมเดล dall-e ไม่รองรับพื้นหลังโปร่งใสและรูปต้นแบบ</p>
         <button id="ai-savestyle" class="mt-2 px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold">💾 บันทึกสไตล์</button>
       </div>
       <div class="bg-white rounded-2xl border p-3">
@@ -489,6 +499,18 @@
     $('ai-run').onclick = () => runBatch(aiRows.filter(r => r.checked));
     if ($('ai-stop')) $('ai-stop').onclick = () => { aiStop = true; toast('จะหยุดหลังรูปที่กำลังสร้างเสร็จ'); };
     $('ai-savestyle').onclick = saveSettings;
+    $('ai-getmodels').onclick = async () => {
+      const cred = getCred(); if (!cred) return;
+      try {
+        const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, action: 'models' }) });
+        const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
+        if (!resp.ok) throw new Error(out.error || 'ดึงไม่ได้');
+        readForm(); aiModels = out.models || [];
+        if (aiModels.length && !aiModels.includes(S.ai.model)) S.ai.model = aiModels.find(m => /gpt-image/.test(m)) || aiModels[0];
+        toast(aiModels.length ? `พบ ${aiModels.length} โมเดล เลือกใช้ได้เลย` : 'ไม่พบโมเดลรูปภาพในบัญชีนี้', aiModels.length > 0);
+        render();
+      } catch (e) { toast('❌ ' + e.message, false); }
+    };
     $('ai-ref').onchange = uploadReference;
     if ($('ai-ref-clear')) $('ai-ref-clear').onclick = () => { S.ai.reference_url = ''; saveSettings(); };
     document.querySelectorAll('[data-chk]').forEach(x => x.onchange = () => { aiRows[+x.dataset.chk].checked = x.checked; render(); });
@@ -558,7 +580,7 @@
     const transparent = !wide && S.ai.transparent_items;
     const resp = await fetch('/api/generate-image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', transparent, size: wide ? '1536x1024' : '1024x1024' })
+      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', model: S.ai.model || 'gpt-image-1', transparent, size: wide ? '1536x1024' : '1024x1024' })
     });
     const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
     if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
