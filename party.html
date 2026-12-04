@@ -58,7 +58,7 @@
   .ch.right { outline: 6px solid #22c55e; opacity: 1; } .ch.wrong { outline: 6px solid #111827; }
   .bar { height: 22px; background: #e2e8f0; border-radius: 999px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
   .bar > i { display: block; height: 100%; transition: width .35s; }
-  #stage3d { height: 230px; border-radius: 18px; overflow: hidden; margin-bottom: 8px; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); background: linear-gradient(180deg,#312e81,#6d28d9 60%,#a78bfa); background-size: cover; background-position: center; }
+  #stage3d { height: 300px; border-radius: 18px; overflow: hidden; margin-bottom: 8px; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); background: linear-gradient(180deg,#4ade80,#16a34a); background-size: cover; background-position: center; }
   .boss { text-align: center; font-size: 110px; line-height: 1.1; transition: transform .1s; }
   .boss.hit { transform: scale(.9) rotate(-6deg); filter: brightness(1.6); }
   .row { display: flex; align-items: center; gap: 10px; }
@@ -478,7 +478,7 @@ function renderGame(s) {
     $('team-bar').style.width = Math.max(0, s.teamHp / s.teamMax * 100) + '%';
     $('team-hp').textContent = `${s.teamHp}/${s.teamMax}`;
     if (window.Dungeon3D) {
-      if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); }); }
+      if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); }, !!DG.bgUrl); }
       Dungeon3D.update(s);
     }
     if (s.hit) { const b = Dungeon3D && Dungeon3D.ready ? $('stage3d') : $('boss'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); floatText('-' + s.hit, b); }

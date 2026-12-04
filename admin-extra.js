@@ -349,7 +349,7 @@
     if (activeTab === 'coop' && $('co-max')) {
       S.coop = { enabled: c('co-enabled', true), sharedXp: c('co-shared', true), voice: c('co-voice', false), maxPlayers: Math.min(4, Math.max(2, n('co-max', 4))), roomHours: Math.max(1, n('co-hours', 3)),
         turnUrl: (val('co-turn-url') || '').trim(), turnUser: (val('co-turn-user') || '').trim(), turnPass: (val('co-turn-pass') || '').trim() };
-      S.dungeon = { enabled: c('dg-enabled', true), bossHp: n('dg-hp', 300), hpPerPlayer: n('dg-hpp', 0.6), timeLimit: n('dg-time', 180), xpReward: n('dg-xp', 300), coinReward: n('dg-coin', 150), perPlayerBonus: n('dg-bonus', 0.25) };
+      S.dungeon = { enabled: c('dg-enabled', true), bossHp: n('dg-hp', 300), hpPerPlayer: n('dg-hpp', 0.6), timeLimit: n('dg-time', 180), xpReward: n('dg-xp', 300), coinReward: n('dg-coin', 150), perPlayerBonus: n('dg-bonus', 0.25), bgUrl: (S.dungeon && S.dungeon.bgUrl) || '' };
     }
     if (activeTab === 'gacha' && $('g-enabled')) {
       S.gacha.enabled = c('g-enabled', true);
@@ -417,6 +417,10 @@
       type: 'game', id: String(g.id), name: g.game_name, sub: g.category || '', image: g.cover_image,
       prompt: `Game cover for "${g.game_name}"${g.description ? ' — ' + g.description : ''}`, raw: g
     }));
+    rows.push({
+      type: 'scene', id: 'dungeon_bg', name: 'ฉากพื้นหลังดันเจี้ยน', sub: 'ใช้ในหน้าดันเจี้ยน', image: (S.dungeon && S.dungeon.bgUrl) || '',
+      prompt: 'Top-down view of a cartoon jungle clearing battle arena, bright green palm trees on both sides, dirt path in the middle, empty open space for a dragon boss at the top and four heroes at the bottom, no characters, no text, colorful game background', raw: null
+    });
     rows.forEach(r => { r.versions = vmap[r.type + ':' + r.id] || []; r.checked = false; r.status = ''; });
     aiRows = rows;
   }
@@ -430,7 +434,7 @@
     const A = S.ai;
     const vis = aiVisible();
     const sel = aiRows.filter(r => r.checked).length;
-    const counts = { item: 0, skin: 0, game: 0 }; aiRows.forEach(r => counts[r.type]++);
+    const counts = { item: 0, skin: 0, game: 0, scene: 0 }; aiRows.forEach(r => counts[r.type]++);
     const rows = vis.map(r => {
       const idx = aiRows.indexOf(r);
       const img = isUrl(r.image) ? `<img src="${esc(r.image)}" class="w-14 h-14 object-contain rounded-lg bg-slate-50 border">` : `<div class="w-14 h-14 rounded-lg bg-slate-50 border flex items-center justify-center text-2xl">${esc(r.image || '❔')}</div>`;
@@ -465,7 +469,7 @@
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2 mt-4 sticky top-0 bg-slate-50 py-2 z-10">
-      ${[['item', '🎒 ไอเทม'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
+      ${[['item', '🎒 ไอเทม'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม'], ['scene', '🐉 ฉากดันเจี้ยน']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
@@ -529,7 +533,9 @@
       ? 'A single game item icon, centered, whole object visible, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
       : r.type === 'skin'
         ? 'A single full-body character, front 3/4 view, centered, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
-        : 'Game cover illustration, wide landscape composition, colorful scene with cute characters, large bold game title text';
+        : r.type === 'scene'
+          ? 'Wide landscape game background scene, no characters, no text, no watermark'
+          : 'Game cover illustration, wide landscape composition, colorful scene with cute characters, large bold game title text';
     const ref = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
     return `${A.style}${ref}\n${kind}.\nSubject: ${r.prompt}`;
   }
@@ -539,6 +545,7 @@
   async function applyImage(r, url) {
     let q;
     if (r.type === 'item') q = db().from('items').update({ image_icon: url }).eq('id', r.id);
+    else if (r.type === 'scene') { S.dungeon = Object.assign({}, S.dungeon, { bgUrl: url }); await saveSettings(); r.image = url; return; }
     else if (r.type === 'game') q = db().from('games').update({ cover_image: url }).eq('id', r.id);
     else { const [cls, lv] = r.id.split('|'); q = db().from('level_skins').update({ skin_url: url }).eq('character_class', cls).eq('level', lv); }
     const { error } = await q; if (error) throw error;
@@ -547,10 +554,11 @@
 
   async function generateOne(r, cred) {
     r.status = '⏳ กำลังสร้าง...'; render();
-    const transparent = r.type !== 'game' && S.ai.transparent_items;
+    const wide = r.type === 'game' || r.type === 'scene';
+    const transparent = !wide && S.ai.transparent_items;
     const resp = await fetch('/api/generate-image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', transparent, size: r.type === 'game' ? '1536x1024' : '1024x1024' })
+      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', transparent, size: wide ? '1536x1024' : '1024x1024' })
     });
     const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
     if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
