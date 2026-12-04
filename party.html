@@ -9,6 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="items.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="dungeon3d.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { min-height: 100%; }
@@ -56,6 +58,7 @@
   .ch.right { outline: 6px solid #22c55e; opacity: 1; } .ch.wrong { outline: 6px solid #111827; }
   .bar { height: 22px; background: #e2e8f0; border-radius: 999px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
   .bar > i { display: block; height: 100%; transition: width .35s; }
+  #stage3d { height: 230px; border-radius: 18px; overflow: hidden; margin-bottom: 8px; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); background: linear-gradient(180deg,#312e81,#6d28d9 60%,#a78bfa); background-size: cover; background-position: center; }
   .boss { text-align: center; font-size: 110px; line-height: 1.1; transition: transform .1s; }
   .boss.hit { transform: scale(.9) rotate(-6deg); filter: brightness(1.6); }
   .row { display: flex; align-items: center; gap: 10px; }
@@ -142,6 +145,7 @@
   <section id="scr-game" class="hidden">
     <div class="card">
       <div id="dg-top" class="hidden">
+        <div id="stage3d" class="hidden"></div>
         <div class="boss" id="boss">🐉</div>
         <div class="row"><b style="width:70px">บอส</b><div class="bar" style="flex:1"><i id="boss-bar" style="width:100%;background:linear-gradient(90deg,#f43f5e,#fb923c)"></i></div><span id="boss-hp" style="width:90px;text-align:right"></span></div>
         <div class="row" style="margin-top:8px"><b style="width:70px">ทีม</b><div class="bar" style="flex:1"><i id="team-bar" style="width:100%;background:linear-gradient(90deg,#22c55e,#a3e635)"></i></div><span id="team-hp" style="width:90px;text-align:right"></span></div>
@@ -465,6 +469,7 @@ function renderPlayers(s) {
   }).join('');
 }
 
+let d3tried = false;
 function renderGame(s) {
   const myId = ME ? ME.id : 'me';
   if (s.phase === 'dungeon') {
@@ -472,7 +477,11 @@ function renderGame(s) {
     $('boss-hp').textContent = `${s.bossHp}/${s.bossMax}`;
     $('team-bar').style.width = Math.max(0, s.teamHp / s.teamMax * 100) + '%';
     $('team-hp').textContent = `${s.teamHp}/${s.teamMax}`;
-    if (s.hit) { const b = $('boss'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); floatText('-' + s.hit, b); }
+    if (window.Dungeon3D) {
+      if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); }); }
+      Dungeon3D.update(s);
+    }
+    if (s.hit) { const b = Dungeon3D && Dungeon3D.ready ? $('stage3d') : $('boss'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); floatText('-' + s.hit, b); }
     if (s.bossAttack) { floatText('💥 -' + s.bossAttack, $('team-bar'), '#16a34a'); $('g-msg').textContent = `บอสโจมตี! ทีมเสียพลัง ${s.bossAttack}`; }
   } else {
     const turnP = (s.players || []).find(p => p.id === s.turnId);
