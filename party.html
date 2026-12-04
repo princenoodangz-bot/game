@@ -64,6 +64,17 @@
   @keyframes up { to { transform: translateY(-80px); opacity: 0; } }
   .center { text-align: center; }
   .err { color: #e11d48; font-size: 14px; margin-top: 8px; min-height: 18px; }
+  /* แถบไมค์ */
+  #voice { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 60;
+    background: #fff; border-radius: 22px; padding: 8px 10px; box-shadow: 0 6px 0 rgba(0,0,0,.18), 0 12px 30px rgba(0,0,0,.3);
+    display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); overflow-x: auto; }
+  #voice .vbtn { border: none; font: inherit; font-size: 14px; border-radius: 14px; padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+  .v-on { background: #10b981; color: #fff; } .v-off { background: #e2e8f0; color: #334155; } .v-mute { background: #f43f5e; color: #fff; }
+  .vpeer { display: flex; align-items: center; gap: 4px; background: #f1f5f9; border-radius: 14px; padding: 4px 6px; font-size: 12px; white-space: nowrap; border: 2px solid transparent; }
+  .vpeer.talk { border-color: #22c55e; background: #dcfce7; }
+  .vpeer button { border: none; background: #fff; border-radius: 10px; padding: 4px 6px; font-size: 12px; cursor: pointer; }
+  .vnote { font-size: 11px; color: #64748b; font-weight: 500; white-space: nowrap; }
+  body.has-voice { padding-bottom: 90px; }
 </style>
 </head>
 <body>
@@ -163,6 +174,14 @@
   </section>
 </div>
 
+<!-- แถบไมค์ (ลิสต์ 2) -->
+<div id="voice" class="hidden">
+  <button class="vbtn v-off" id="v-join" onclick="voiceToggle()">🎤 เปิดไมค์</button>
+  <button class="vbtn v-off hidden" id="v-mute" onclick="voiceMuteSelf()">🔇 ปิดเสียงตัวเอง</button>
+  <div id="v-peers" style="display:flex;gap:6px"></div>
+  <span class="vnote" id="v-note">ใส่หูฟังเพื่อไม่ให้เสียงก้อง</span>
+</div>
+
 <script>
 // ===================================================================
 // ตั้งค่า
@@ -176,7 +195,7 @@ let ME = null;
 try { ME = JSON.parse(localStorage.getItem('schoolquest_student')); } catch (e) {}
 let SET = {};
 try { SET = JSON.parse(localStorage.getItem('sq_settings') || '{}') || {}; } catch (e) {}
-const COOP = Object.assign({ enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3 }, SET.coop || {});
+const COOP = Object.assign({ enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3, voice: false, turnUrl: '', turnUser: '', turnPass: '' }, SET.coop || {});
 const DG = Object.assign({ enabled: true, bossHp: 300, hpPerPlayer: 0.6, timeLimit: 180, xpReward: 300, coinReward: 150, perPlayerBonus: 0.25 }, SET.dungeon || {});
 const LV = sqLevelInfo(ME && ME.xp);
 
@@ -284,11 +303,11 @@ function enterRoom() {
       if (status === 'SUBSCRIBED') {
         const count = Object.keys(channel.presenceState()).length;
         if (!isHost && count >= COOP.maxPlayers) { $('join-err').textContent = 'ห้องเต็มแล้ว'; channel.unsubscribe(); channel = null; show('scr-join'); return resolve(); }
-        await channel.track({ id: ME.id, name: myName(), avatar: ME.avatar_image || '🧒', host: isHost });
+        await channel.track(myMeta());
         try { await sb.from('room_players').upsert([{ room_id: roomId, student_id: ME.id, name: myName(), avatar: ME.avatar_image || '' }]); } catch (e) {}
         $('lobby-code').textContent = roomCode;
         $('lobby-mode').textContent = roomMode === 'dungeon' ? '🐉 ดันเจี้ยนตีบอส' : '🧠 ตอบคำถามผลัดกัน';
-        show('scr-lobby'); onPresence(); resolve();
+        show('scr-lobby'); voiceShowBar(); onPresence(); resolve();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         $('join-err').textContent = $('create-err').textContent = 'เชื่อมต่อห้องไม่ได้ ลองใหม่อีกครั้ง'; reject(new Error(status));
       }
@@ -296,6 +315,7 @@ function enterRoom() {
   });
 }
 
+function myMeta() { return { id: ME.id, name: myName(), avatar: ME.avatar_image || '🧒', host: isHost, voice: !!(V && V.stream) }; }
 function playerList() {
   return Object.values(present).sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0) || String(a.name).localeCompare(b.name));
 }
@@ -311,9 +331,11 @@ function onPresence() {
     finishLocal({ phase: 'end', mode: roomMode, win: false, reason: 'หัวห้องออกจากห้องแล้ว', scores: state.scores || {}, players: state.players || [] });
   }
   if (state && state.phase !== 'end' && state.phase !== 'lobby') renderPlayers(state);
+  voiceSync();
 }
 
 async function leaveRoom() {
+  voiceStop();
   try { if (channel) { await channel.untrack(); await channel.unsubscribe(); } } catch (e) {}
   try { if (isHost && roomId) await sb.from('rooms').update({ status: 'finished' }).eq('id', roomId); } catch (e) {}
   channel = null; state = null; goHome();
@@ -526,6 +548,7 @@ async function finishLocal(s) {
     $('r-sub').textContent = (s.reason ? s.reason + ' · ' : '') + `คะแนนทีม ${s.teamScore || 0} · คุณทำได้ ${myScore}` + (COOP.sharedXp ? ' · ทุกคนได้ EXP จากคะแนนทีมเท่ากัน' : '');
   }
   $('r-reward').textContent = `+${xp} EXP · +${coins} 🪙`;
+  voiceStop();
   try { if (channel) { await channel.untrack(); channel.unsubscribe(); } } catch (e) {}
   if (!ME || !ME.id || !sb) { $('r-save').textContent = 'ยังไม่ได้ล็อกอิน จึงไม่ได้บันทึก'; return; }
   $('r-save').textContent = '⏳ กำลังบันทึก...';
@@ -540,6 +563,164 @@ async function finishLocal(s) {
     Object.assign(ME, upd); localStorage.setItem('schoolquest_student', JSON.stringify(ME));
     $('r-save').textContent = '✅ บันทึก EXP และเหรียญแล้ว' + (gid ? '' : ' (ยังไม่ได้ลงทะเบียนเกมนี้ จึงไม่ขึ้นในอันดับ)');
   } catch (e) { $('r-save').textContent = '❌ บันทึกไม่สำเร็จ: ' + e.message; }
+}
+
+// ===================================================================
+// 🎤 ไมค์คุยกัน (WebRTC แบบเชื่อมตรงทุกคน สูงสุด 4 คน ส่งสัญญาณผ่านห้อง Realtime)
+// ===================================================================
+const V = { stream: null, pcs: {}, audios: {}, muted: false, localMute: {}, talk: {}, meters: {}, pending: {} };
+async function flushIce(id) { const pc = V.pcs[id]; const q = V.pending[id] || []; V.pending[id] = []; for (const c of q) { try { await pc.addIceCandidate(c); } catch (e) {} } }
+function iceServers() {
+  const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  if (COOP.turnUrl) list.push({ urls: COOP.turnUrl.split(',').map(s => s.trim()).filter(Boolean), username: COOP.turnUser || undefined, credential: COOP.turnPass || undefined });
+  return list;
+}
+function voiceShowBar() {
+  const ok = COOP.voice && !solo && channel;
+  $('voice').classList.toggle('hidden', !ok);
+  document.body.classList.toggle('has-voice', !!ok);
+}
+async function voiceToggle() {
+  if (V.stream) { voiceStop(true); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('v-note').textContent = 'เครื่องนี้เปิดไมค์ไม่ได้'; return; }
+  try {
+    V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    V.muted = false;
+    meter('me', V.stream);
+    $('v-note').textContent = 'เปิดไมค์แล้ว';
+    await channel.track(myMeta());
+    voiceSync();
+  } catch (e) {
+    V.stream = null;
+    $('v-note').textContent = e.name === 'NotAllowedError' ? 'ไม่ได้อนุญาตไมค์ — ไปที่ตั้งค่า Safari แล้วอนุญาตไมโครโฟน' : 'เปิดไมค์ไม่ได้: ' + e.message;
+  }
+  voiceRender();
+}
+function voiceMuteSelf(force) {
+  if (!V.stream) return;
+  V.muted = force === undefined ? !V.muted : force;
+  V.stream.getAudioTracks().forEach(t => t.enabled = !V.muted);
+  voiceRender();
+}
+function closePeer(id) {
+  try { V.pcs[id] && V.pcs[id].close(); } catch (e) {}
+  delete V.pcs[id]; delete V.pending[id];
+  if (V.audios[id]) { V.audios[id].srcObject = null; V.audios[id].remove(); delete V.audios[id]; }
+  if (V.meters[id]) { try { V.meters[id].close(); } catch (e) {} delete V.meters[id]; }
+}
+function voiceStop(retrack) {
+  Object.keys(V.pcs).forEach(closePeer);
+  if (V.stream) V.stream.getTracks().forEach(t => t.stop());
+  V.stream = null; V.muted = false;
+  if (V.meters.me) { try { V.meters.me.close(); } catch (e) {} delete V.meters.me; }
+  if (retrack && channel && ME) channel.track(myMeta());
+  voiceRender();
+}
+function makePeer(id) {
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  V.pcs[id] = pc;
+  V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
+  pc.onicecandidate = e => { if (e.candidate) send('rtc', { from: ME.id, to: id, kind: 'ice', data: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
+  pc.ontrack = e => {
+    let a = V.audios[id];
+    if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); V.audios[id] = a; }
+    a.srcObject = e.streams[0]; a.muted = !!V.localMute[id];
+    a.play().catch(() => {});
+    meter(id, e.streams[0]);
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') { $('v-note').textContent = 'ต่อเสียงกับเพื่อนไม่ได้ (เครือข่ายบล็อก — ครูอาจต้องใส่ TURN server)'; closePeer(id); }
+    voiceRender();
+  };
+  return pc;
+}
+// เชื่อมกับทุกคนที่เปิดไมค์อยู่ (คนที่ id น้อยกว่าเป็นคนเริ่ม)
+async function voiceSync() {
+  if (!V.stream || !channel || !ME) { voiceRender(); return; }
+  const peers = Object.values(present).filter(p => p.id !== ME.id && p.voice);
+  Object.keys(V.pcs).forEach(id => { if (!peers.some(p => p.id === id)) closePeer(id); });
+  for (const p of peers) {
+    if (V.pcs[p.id] || !(ME.id < p.id)) continue;
+    const pc = makePeer(p.id);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    send('rtc', { from: ME.id, to: p.id, kind: 'offer', data: { type: offer.type, sdp: offer.sdp } });
+  }
+  voiceRender();
+}
+on('rtc', async m => {
+  if (!ME || m.to !== ME.id || !V.stream) return;
+  let pc = V.pcs[m.from];
+  try {
+    if (m.kind === 'offer') {
+      if (pc) closePeer(m.from);
+      pc = makePeer(m.from);
+      await pc.setRemoteDescription(m.data);
+      await flushIce(m.from);
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      send('rtc', { from: ME.id, to: m.from, kind: 'answer', data: { type: ans.type, sdp: ans.sdp } });
+    } else if (m.kind === 'answer' && pc) {
+      await pc.setRemoteDescription(m.data);
+      await flushIce(m.from);
+    } else if (m.kind === 'ice') {
+      if (pc && pc.remoteDescription) await pc.addIceCandidate(m.data);
+      else (V.pending[m.from] = V.pending[m.from] || []).push(m.data);
+    }
+  } catch (e) { console.warn('rtc', e); }
+});
+// หัวห้อง: ปิดไมค์ / เตะออก
+on('mod', m => {
+  if (!ME || m.to !== ME.id) return;
+  if (m.action === 'mute') { voiceMuteSelf(true); $('v-note').textContent = 'หัวห้องปิดไมค์ของคุณ'; }
+  if (m.action === 'kick') { alert('หัวห้องให้คุณออกจากห้อง'); leaveRoom(); }
+});
+function hostMod(id, action) {
+  if (!isHost) return;
+  if (action === 'kick' && !confirm('ให้ผู้เล่นคนนี้ออกจากห้อง?')) return;
+  send('mod', { to: id, action });
+}
+function toggleLocalMute(id) {
+  V.localMute[id] = !V.localMute[id];
+  if (V.audios[id]) V.audios[id].muted = V.localMute[id];
+  voiceRender();
+}
+// วัดว่าใครกำลังพูด (กรอบเขียว)
+function meter(id, stream) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (V.meters[id]) V.meters[id].close();
+    const ctx = new AC(); V.meters[id] = ctx;
+    const an = ctx.createAnalyser(); an.fftSize = 256;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.frequencyBinCount);
+    const tick = () => {
+      if (V.meters[id] !== ctx) return;
+      an.getByteFrequencyData(buf);
+      const lvl = buf.reduce((a, b) => a + b, 0) / buf.length;
+      const t = lvl > 18 && !(id === 'me' && V.muted);
+      if (t !== !!V.talk[id]) { V.talk[id] = t; voiceRender(); }
+      setTimeout(tick, 150);
+    };
+    tick();
+  } catch (e) {}
+}
+function voiceRender() {
+  if (!$('voice')) return;
+  const on = !!V.stream;
+  $('v-join').className = 'vbtn ' + (on ? 'v-on' : 'v-off');
+  $('v-join').textContent = on ? '🎤 ไมค์เปิดอยู่ (กดเพื่อปิด)' : '🎤 เปิดไมค์';
+  $('v-mute').classList.toggle('hidden', !on);
+  $('v-mute').className = 'vbtn ' + (V.muted ? 'v-mute' : 'v-off') + (on ? '' : ' hidden');
+  $('v-mute').textContent = V.muted ? '🔇 ปิดเสียงตัวเองอยู่' : '🔈 ปิดเสียงตัวเอง';
+  const others = Object.values(present).filter(p => ME && p.id !== ME.id);
+  $('v-peers').innerHTML = others.map(p => {
+    const st = V.pcs[p.id] ? V.pcs[p.id].connectionState : '';
+    const icon = !p.voice ? '🔕' : st === 'connected' ? (V.localMute[p.id] ? '🔇' : '🔊') : on ? '⏳' : '🎙️';
+    return `<span class="vpeer ${V.talk[p.id] ? 'talk' : ''}">${icon} ${esc(p.name)}
+      ${p.voice && on ? `<button onclick="toggleLocalMute('${p.id}')" title="ปิดเสียงคนนี้ในเครื่องเรา">${V.localMute[p.id] ? 'เปิดเสียง' : 'ปิดเสียง'}</button>` : ''}
+      ${isHost ? `<button onclick="hostMod('${p.id}','mute')" title="ปิดไมค์ของคนนี้">🤐</button><button onclick="hostMod('${p.id}','kick')" title="ให้ออกจากห้อง">🚪</button>` : ''}</span>`;
+  }).join('');
 }
 
 // ===================================================================

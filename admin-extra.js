@@ -8,7 +8,7 @@
   // ---------------------------------------------------------------
   const DEFAULTS = {
     level: { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10 },
-    coop: { enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3, voice: false },
+    coop: { enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3, voice: false, turnUrl: '', turnUser: '', turnPass: '' },
     dungeon: { enabled: true, bossHp: 300, hpPerPlayer: 0.6, timeLimit: 180, xpReward: 300, coinReward: 150, perPlayerBonus: 0.25 },
     gacha: {
       enabled: true,
@@ -229,10 +229,19 @@
     <div class="grid md:grid-cols-3 gap-3">
       ${chk('co-enabled', 'เปิดให้เล่นกับเพื่อน', C.enabled)}
       ${chk('co-shared', 'เก็บเลเวลร่วมกัน', C.sharedXp, 'ทุกคนได้ EXP จากคะแนนทีมเท่ากัน')}
-      ${chk('co-voice', 'เปิดไมค์คุยกัน (ลิสต์ 2)', C.voice, 'ยังไม่เปิดใช้จนกว่าจะทำลิสต์ 2')}
+      ${chk('co-voice', '🎤 เปิดไมค์คุยกันในห้อง', C.voice, 'เด็กต้องกดอนุญาตไมค์เอง · แนะนำใส่หูฟัง')}
       ${num('co-max', 'ผู้เล่นสูงสุดต่อห้อง', C.maxPlayers, 1)}
       ${num('co-hours', 'ห้องหมดอายุหลังกี่ชั่วโมง', C.roomHours, 1)}
     </div>
+    <details class="mt-3 bg-white rounded-2xl border p-3">
+      <summary class="text-sm font-bold text-slate-700 cursor-pointer">TURN server (ไม่บังคับ — ใส่เมื่อเด็กบางคนต่อเสียงไม่ติด)</summary>
+      <div class="grid md:grid-cols-3 gap-3 mt-3">
+        <label class="block"><span class="text-xs font-bold text-slate-600">TURN URL</span><input id="co-turn-url" value="${esc(C.turnUrl)}" placeholder="turn:turn.example.com:3478" class="mt-1 w-full px-3 py-2 border rounded-xl text-sm"></label>
+        <label class="block"><span class="text-xs font-bold text-slate-600">Username</span><input id="co-turn-user" value="${esc(C.turnUser)}" class="mt-1 w-full px-3 py-2 border rounded-xl text-sm"></label>
+        <label class="block"><span class="text-xs font-bold text-slate-600">Password</span><input id="co-turn-pass" value="${esc(C.turnPass)}" class="mt-1 w-full px-3 py-2 border rounded-xl text-sm"></label>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-2">ค่าเหล่านี้จะถูกส่งไปที่เครื่องนักเรียน จึงควรใช้บัญชี TURN ที่จำกัดการใช้งานได้</p>
+    </details>
     <h3 class="font-bold text-slate-700 mt-6 mb-2">🐉 ดันเจี้ยนตีบอส</h3>
     <div class="grid md:grid-cols-3 gap-3">
       ${chk('dg-enabled', 'เปิดดันเจี้ยน', D.enabled)}
@@ -338,7 +347,8 @@
         energyStep: n('lv-energy-step', 1), xpStep: n('lv-xp', 0.25), diffStep: n('lv-diff', 0.1) };
     }
     if (activeTab === 'coop' && $('co-max')) {
-      S.coop = { enabled: c('co-enabled', true), sharedXp: c('co-shared', true), voice: c('co-voice', false), maxPlayers: Math.min(4, Math.max(2, n('co-max', 4))), roomHours: Math.max(1, n('co-hours', 3)) };
+      S.coop = { enabled: c('co-enabled', true), sharedXp: c('co-shared', true), voice: c('co-voice', false), maxPlayers: Math.min(4, Math.max(2, n('co-max', 4))), roomHours: Math.max(1, n('co-hours', 3)),
+        turnUrl: (val('co-turn-url') || '').trim(), turnUser: (val('co-turn-user') || '').trim(), turnPass: (val('co-turn-pass') || '').trim() };
       S.dungeon = { enabled: c('dg-enabled', true), bossHp: n('dg-hp', 300), hpPerPlayer: n('dg-hpp', 0.6), timeLimit: n('dg-time', 180), xpReward: n('dg-xp', 300), coinReward: n('dg-coin', 150), perPlayerBonus: n('dg-bonus', 0.25) };
     }
     if (activeTab === 'gacha' && $('g-enabled')) {
