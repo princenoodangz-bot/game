@@ -1026,15 +1026,27 @@
         error.classList.add('hidden');
 
         try {
-            // เช็คบัญชีจาก Supabase
-            const { data, error: fetchError } = await supabaseClient
-                .from('teachers')
-                .select('full_name')
-                .eq('username', user)
-                .eq('password', pwd)
-                .single();
+            // ตรวจรหัสบนเซิร์ฟเวอร์ก่อน (ปลอดภัยกว่า) ถ้าเซิร์ฟเวอร์ยังไม่ได้ตั้งค่า ใช้วิธีเดิม
+            let data = null;
+            let serverReady = false;
+            try {
+                const r = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: user, password: pwd }) });
+                const out = await r.json().catch(() => ({}));
+                if (r.ok && out.ok) { data = { full_name: out.full_name }; serverReady = true; }
+                else if (r.status === 401) { serverReady = true; }
+            } catch (e) { /* เปิดจากไฟล์ในเครื่อง หรือยังไม่มี api */ }
 
-            if (fetchError || !data) throw new Error("ชื่อผู้ใช้ หรือ รหัสผ่านไม่ถูกต้อง!");
+            if (!serverReady) {
+                const { data: row, error: fetchError } = await supabaseClient
+                    .from('teachers')
+                    .select('full_name')
+                    .eq('username', user)
+                    .eq('password', pwd)
+                    .single();
+                if (!fetchError) data = row;
+            }
+
+            if (!data) throw new Error("ชื่อผู้ใช้ หรือ รหัสผ่านไม่ถูกต้อง!");
 
             // ล็อกอินสำเร็จ เก็บสถานะและชื่อครูไว้ในระบบเครื่อง
             localStorage.setItem('admin_logged_in', 'true');
