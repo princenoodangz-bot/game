@@ -1,98 +1,220 @@
-/* ฉาก 3D ของดันเจี้ยน (three.js) มุมมองจากด้านบน: มังกรอยู่บน นักเรียนอยู่ล่างยิงลูกเวทใส่
+/* ฉาก 3D พิกเซลของดันเจี้ยน (three.js) มุมมองจากด้านบน: มังกรก้อนสี่เหลี่ยมอยู่บน นักเรียนอยู่ล่างยิงลูกเวทใส่
+   - วาดฉากเป็นภาพเล็ก (NearestFilter) แล้วจับสีเข้าจานสี 64 สี (OKLab) + เส้นขอบจากความลึก แล้วขยายคมชัด
+   - ปุ่มสลับ "พิกเซล / 3D ปกติ" ได้ (จำค่าไว้ใน localStorage: sq_pixel)
    เป็นส่วนเสริม: ถ้า 3D ใช้ไม่ได้/เครื่องช้า จะเรียก failCb ให้หน้าเกมกลับไปใช้อีโมจิเดิม */
 window.Dungeon3D = (function () {
-  const D = { ready: false };
-  let R, scene, cam, dragon, wings = [], tail = [], head, heroes = [], host, raf = 0, last = 0, onFail = null;
-  let flash = 0, shake = 0, breath = 0, dead = 0, hpRatio = 1, fpsBad = 0, fpsT = 0, fpsN = 0, bodyMat, env;
-  const shots = [], bursts = [];
+  // ถ้าโหลด three.js ไม่ได้ (ออฟไลน์/ถูกบล็อก) ให้เป็นตัวเปล่าที่แจ้งกลับไปใช้บอสอีโมจิเดิม
+  if (!window.THREE) return { ready: false, pixel: false, start: (el, cb) => { if (el) el.classList.add('hidden'); if (cb) cb(); return false; }, update() {}, setPixel() {} };
+  const D = { ready: false, pixel: true };
+  let R, scene, cam, dragon, head, jaw, wings = [], tailSegs = [], legs = [], heroes = [], host, raf = 0, last = 0, onFail = null;
+  let flash = 0, shake = 0, breath = 0, dead = 0, deadDone = 0, hpRatio = 1, fpsBad = 0, fpsT = 0, fpsN = 0, bodyMat, env, hasBg = false;
+  let amb, sun, lamps = [], rt, post, postScene, postCam, palTex, smokeT = 0, tint = -1;
+  const shots = [], parts = [];
+  const PX = 2;
   const COLORS = [0xf43f5e, 0x0ea5e9, 0xf59e0b, 0x10b981];
+
+  // จานสีคงที่ 64 สี (เขียว น้ำตาล ทอง แดง ฟ้า ม่วง เทา ฯลฯ)
+  const PALETTE = [
+    0x0f2a1d, 0x1b4d2e, 0x23703a, 0x2f9b47, 0x5bb35a, 0x86cf6b, 0xb4e38a, 0xdcf5b0,
+    0x2e1a12, 0x4a2c1a, 0x6b4226, 0x8b5a2b, 0xa9763a, 0xc99a55, 0xe0bb7a, 0xf3d9a4,
+    0x7a5a00, 0xb38600, 0xe0a800, 0xf5c518, 0xffe066, 0xfff1a8, 0xfff8dc, 0xffffff,
+    0x4a0d12, 0x7a1620, 0xb02030, 0xe03545, 0xf4636f, 0xff9aa2, 0xffc9cc, 0xffe3e0,
+    0x7a2d00, 0xb54a00, 0xe8691a, 0xff8c42, 0xffb070, 0xffd2a8, 0x8a4b38, 0xd99a7a,
+    0x0b1d3a, 0x123a6b, 0x1a5fa8, 0x2a85d6, 0x5fb0f0, 0x9ad4ff, 0x14a09a, 0x5fd9cf,
+    0x1c1033, 0x37206b, 0x5a35a8, 0x8a5fd6, 0xb892f0, 0xe0c9ff, 0xe86fb0, 0xffb5dc,
+    0x111418, 0x2b313a, 0x4b5360, 0x7a8494, 0xa3acba, 0xc9d0da, 0xe6eaf0, 0xf7f9fc
+  ];
 
   const lam = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
   const basic = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
-  const mesh = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); return o; };
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  const matCache = {};
+  const M = c => matCache[c] || (matCache[c] = lam(c));
+  const box = (w, h, d, c, x, y, z, parent) => {
+    const m = new THREE.Mesh(BOX, typeof c === 'object' ? c : M(c));
+    m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(m); return m;
+  };
 
+  // ---------- มังกรก้อนสี่เหลี่ยม ----------
   function makeDragon() {
     const g = new THREE.Group();
-    bodyMat = lam(0x22c55e);
-    const body = mesh(new THREE.SphereGeometry(1.2, 20, 16), bodyMat, 0, 0, -1.8); body.scale.set(1, .8, 1.5); g.add(body);
-    const belly = mesh(new THREE.SphereGeometry(.9, 16, 12), lam(0xfef08a), 0, -.35, -1.5); belly.scale.set(.8, .5, 1.2); g.add(belly);
-    // หัวหันไปทางผู้เล่น (+z)
-    head = new THREE.Group(); head.position.set(0, .35, -.2);
-    head.add(mesh(new THREE.SphereGeometry(.85, 20, 16), bodyMat, 0, 0, 0));
-    const snout = mesh(new THREE.SphereGeometry(.5, 14, 10), bodyMat, 0, -.2, .75); snout.scale.set(1, .75, 1.1); head.add(snout);
+    bodyMat = lam(0x2f9b47);
+    const dark = 0x23703a, gold = 0xf5c518;
+    box(2, 1.4, 3.2, bodyMat, 0, 0, -1.8, g);
+    box(1.6, .5, 2.6, 0xfff1a8, 0, -.6, -1.8, g);
+    for (let i = 0; i < 5; i++) box(.32, .42, .32, gold, 0, .9, -.6 - i * .6, g);
+    box(1.1, 1.1, 1.1, bodyMat, 0, .45, .05, g); // คอ
+    head = new THREE.Group(); head.position.set(0, .85, .85); g.add(head);
+    box(1.5, 1.1, 1.4, bodyMat, 0, 0, 0, head);
+    box(1, .6, .95, bodyMat, 0, -.15, 1.05, head);
+    jaw = new THREE.Group(); jaw.position.set(0, -.5, .55); head.add(jaw);
+    box(.95, .25, .95, bodyMat, 0, 0, .5, jaw);
+    [-.3, .3].forEach(x => box(.12, .16, .12, 0xffffff, x, .17, .9, jaw));
     [-1, 1].forEach(s => {
-      head.add(mesh(new THREE.SphereGeometry(.08, 8, 6), lam(0x14532d), s * .16, -.12, 1.15));
-      head.add(mesh(new THREE.SphereGeometry(.24, 12, 10), basic(0xffffff), s * .42, .35, .5));
-      head.add(mesh(new THREE.SphereGeometry(.12, 10, 8), basic(0x7f1d1d), s * .44, .33, .68));
-      const horn = mesh(new THREE.ConeGeometry(.16, .7, 8), lam(0xfde68a), s * .5, .75, -.1); horn.rotation.z = -s * .4; head.add(horn);
-      const wing = mesh(new THREE.ConeGeometry(.9, 2.6, 3), lam(0x16a34a), s * 2, .3, -1.7);
-      wing.rotation.z = -s * Math.PI / 2; wing.scale.z = .18; wing.userData.s = s; g.add(wing); wings.push(wing);
-      g.add(mesh(new THREE.SphereGeometry(.3, 10, 8), lam(0x15803d), s * .9, -.5, -.6));
-      g.add(mesh(new THREE.SphereGeometry(.3, 10, 8), lam(0x15803d), s * .9, -.5, -2.6));
+      box(.34, .34, .16, 0xffffff, s * .5, .25, .72, head);
+      box(.16, .2, .1, 0x7a1620, s * .5, .25, .82, head);
+      box(.26, .8, .26, gold, s * .5, .85, -.15, head).rotation.z = -s * .3;
+      box(.14, .14, .1, 0x0f2a1d, s * .25, -.05, 1.52, head);
     });
-    g.add(head);
-    for (let i = 0; i < 5; i++) g.add(mesh(new THREE.ConeGeometry(.18 - i * .02, .45, 6), lam(0xfde68a), 0, .95 - i * .06, -1.2 - i * .55)); // หนามกลางหลัง
-    for (let i = 0; i < 5; i++) { const t = mesh(new THREE.SphereGeometry(.7 - i * .1, 12, 10), bodyMat, 0, -.1, -3.1 - i * .8); tail.push(t); g.add(t); } // หาง
+    [-1, 1].forEach(s => { // ปีก
+      const w = new THREE.Group(); w.position.set(s * 1.0, .6, -1.2); w.userData.s = s; g.add(w);
+      box(2.2, .22, .32, dark, s * 1.1, 0, 0, w);
+      box(2.0, .08, 1.7, 0x5bb35a, s * 1.2, 0, -.7, w);
+      box(1.0, .08, 1.0, 0x86cf6b, s * 2.0, 0, -.2, w);
+      wings.push(w);
+    });
+    [[-1, -.7], [1, -.7], [-1, -2.8], [1, -2.8]].forEach(([s, z]) => { // ขา
+      const l = box(.55, .9, .55, dark, s * .9, -1.05, z, g); legs.push(l);
+    });
+    let parent = g, z = -3.4, sizes = [1.1, .9, .72, .55, .4];
+    sizes.forEach((sz, i) => { // หางต่อกันเป็นข้อ
+      const seg = new THREE.Group(); seg.position.set(0, -.1, z); parent.add(seg);
+      box(sz, sz * .85, 1.05, i % 2 ? dark : bodyMat, 0, 0, -.5, seg);
+      if (i < 4) box(.2, .3, .25, gold, 0, sz * .55, -.5, seg);
+      tailSegs.push(seg); parent = seg; z = -1.0;
+    });
     return g;
   }
 
+  // ---------- นักเรียนตัวกล่อง ----------
   function makeHero(color, i) {
     const g = new THREE.Group();
-    g.add(mesh(new THREE.CylinderGeometry(.34, .42, .8, 14), lam(color), 0, .4, 0));
-    g.add(mesh(new THREE.SphereGeometry(.4, 16, 12), lam(0xffd9b3), 0, 1.05, 0));
-    g.add(mesh(new THREE.SphereGeometry(.42, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(color), 0, 1.15, .02));
-    const wand = mesh(new THREE.CylinderGeometry(.07, .09, .9, 8), lam(0x4b5563), .5, .7, -.45); wand.rotation.x = Math.PI / 2; g.add(wand);
-    g.add(mesh(new THREE.SphereGeometry(.14, 10, 8), basic(color), .5, .7, -.95));
-    g.userData = { i, t: 0 };
+    box(.28, .5, .28, 0x4b5360, -.17, .25, 0, g); box(.28, .5, .28, 0x4b5360, .17, .25, 0, g);
+    box(.72, .7, .42, color, 0, .85, 0, g);
+    box(.55, .55, .55, 0xe0bb7a, 0, 1.5, 0, g);
+    box(.6, .22, .6, color, 0, 1.85, 0, g);
+    box(.62, .2, .1, color, 0, 1.65, .27, g);
+    box(.7, .5, .12, color === 0xf59e0b ? 0xb54a00 : 0xffffff, 0, .9, .27, g); // ผ้าคลุมหลัง
+    const arm = new THREE.Group(); arm.position.set(.5, 1.05, 0); g.add(arm);
+    box(.22, .6, .22, 0xe0bb7a, 0, -.25, 0, arm);
+    box(.12, .12, .8, 0x7a8494, 0, -.5, -.45, arm);
+    box(.22, .22, .22, color, 0, -.5, -.95, arm);
+    box(.22, .6, .22, 0xe0bb7a, -.5, .8, 0, g);
+    g.userData = { i, t: 0, arm };
     return g;
   }
 
   function tree(x, z, s) {
     const t = new THREE.Group();
-    t.add(mesh(new THREE.CylinderGeometry(.15, .22, 1.6, 8), lam(0x8b5a2b), 0, .8, 0));
-    [[0, 1.9], [.5, 1.6], [-.5, 1.6]].forEach(([dx, y]) => { const l = mesh(new THREE.SphereGeometry(.8, 12, 8), lam(0x22a34a), dx, y, 0); l.scale.set(1.5, .5, 1.2); t.add(l); });
+    box(.4, 1.6, .4, 0x6b4226, 0, .8, 0, t);
+    box(1.8, .6, 1.8, 0x23703a, 0, 1.8, 0, t); box(1.4, .6, 1.4, 0x2f9b47, 0, 2.3, 0, t); box(.9, .5, .9, 0x5bb35a, 0, 2.75, 0, t);
     t.position.set(x, 0, z); t.scale.setScalar(s); return t;
+  }
+
+  function lamp(x, z) {
+    box(.18, 1.5, .18, 0x4a2c1a, x, .75, z, scene);
+    box(.4, .4, .4, basic(0xffe066), x, 1.7, z, scene);
+    const l = new THREE.PointLight(0xffb070, .3, 9); l.position.set(x, 1.8, z); scene.add(l); lamps.push(l);
   }
 
   function build() {
     scene = new THREE.Scene();
     cam = new THREE.PerspectiveCamera(50, 1, .1, 60); cam.position.set(0, 8, 10.5); cam.lookAt(0, .3, -.8);
-    scene.add(new THREE.AmbientLight(0xffffff, .85));
-    const sun = new THREE.DirectionalLight(0xffffff, .6); sun.position.set(2, 8, 4); scene.add(sun);
+    amb = new THREE.AmbientLight(0xffffff, .85); scene.add(amb);
+    sun = new THREE.DirectionalLight(0xffffff, .6); sun.position.set(2, 8, 4); scene.add(sun);
     env = new THREE.Group();
-    const ground = mesh(new THREE.PlaneGeometry(40, 30), lam(0x5bb35a), 0, -.01, 0); ground.rotation.x = -Math.PI / 2; env.add(ground);
-    const path = mesh(new THREE.PlaneGeometry(6, 30), lam(0xd9b36a), 0, 0, 0); path.rotation.x = -Math.PI / 2; env.add(path);
-    [[-6, -4], [-7.5, 0], [-6.5, 4], [6, -4], [7.5, 0], [6.5, 4], [-9, -2], [9, 2], [-4.8, -7], [4.8, -7], [-8.5, 6], [8.5, 6]].forEach(([x, z], i) => env.add(tree(x, z, .6 + (i % 3) * .12)));
+    const ground = box(40, .2, 30, 0x5bb35a, 0, -.12, 0, env);
+    box(6, .05, 30, 0xc99a55, 0, -.01, 0, env);
+    for (let i = 0; i < 24; i++) { // ก้อนหญ้า/ดอกไม้เล็ก ๆ
+      const x = (i * 37 % 17) - 8.5, z = (i * 53 % 13) - 6;
+      if (Math.abs(x) < 3.2) continue;
+      box(.25, .25, .25, i % 3 ? 0x86cf6b : 0xff9aa2, x, .12, z, env);
+    }
+    [[-6, -4], [-7.5, 0], [-7.5, 3], [6, -4], [7.5, 0], [7.5, 3], [-9, -2], [9, 2], [-4.8, -7], [4.8, -7], [-10, 5], [10, 5]].forEach(([x, z], i) => env.add(tree(x, z, .6 + (i % 3) * .12)));
     scene.add(env);
-    dragon = makeDragon(); dragon.position.set(0, 1.4, -2.6); dragon.scale.setScalar(.9); scene.add(dragon);
+    lamp(-3.8, 1.2); lamp(3.8, 1.2);
+    dragon = makeDragon(); dragon.position.set(0, 1.9, -2.2); dragon.scale.setScalar(1.3); scene.add(dragon);
+  }
+
+  // ---------- โพสต์โปรเซสพิกเซล ----------
+  const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const FRAG = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D tColor, tDepth, tPal;
+    uniform vec2 texel; uniform float near, far, uPixel;
+    vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+    vec3 oklab(vec3 c){
+      c = lin(c);
+      float l = pow(0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b, 0.3333333);
+      float m = pow(0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b, 0.3333333);
+      float s = pow(0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b, 0.3333333);
+      return vec3(0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+                  1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+                  0.0259040371*l + 0.7827717662*m - 0.8086757660*s);
+    }
+    float lz(vec2 uv){ float d = texture2D(tDepth, uv).x; float z = d*2.0-1.0; return 2.0*near*far/(far+near - z*(far-near)); }
+    void main(){
+      vec4 px = texture2D(tColor, vUv);
+      if (px.a < 0.02) { gl_FragColor = vec4(0.0); return; }
+      vec3 c = px.rgb / px.a;
+      vec3 lab = oklab(c), best = c; float bd = 1e9;
+      for (int i = 0; i < 64; i++) {
+        vec3 p = texture2D(tPal, vec2((float(i)+0.5)/64.0, 0.5)).rgb;
+        vec3 d = oklab(p) - lab; float dd = dot(d, d);
+        if (dd < bd) { bd = dd; best = p; }
+      }
+      float z0 = lz(vUv), edge = 0.0, thr = 0.5 + 0.02*z0;
+      vec2 o[4]; o[0]=vec2(texel.x,0.0); o[1]=vec2(-texel.x,0.0); o[2]=vec2(0.0,texel.y); o[3]=vec2(0.0,-texel.y);
+      for (int k = 0; k < 4; k++) {
+        vec4 n = texture2D(tColor, vUv + o[k]);
+        float zn = n.a < 0.02 ? 1e4 : lz(vUv + o[k]);
+        if (zn - z0 > thr) edge = 1.0;
+      }
+      best *= mix(1.0, 0.45, edge);
+      gl_FragColor = vec4(best, 1.0);
+    }`;
+
+  function makePost() {
+    const data = new Uint8Array(64 * 4);
+    PALETTE.forEach((h, i) => { data[i * 4] = (h >> 16) & 255; data[i * 4 + 1] = (h >> 8) & 255; data[i * 4 + 2] = h & 255; data[i * 4 + 3] = 255; });
+    palTex = new THREE.DataTexture(data, 64, 1, THREE.RGBAFormat); palTex.minFilter = palTex.magFilter = THREE.NearestFilter; palTex.needsUpdate = true;
+    post = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, blending: THREE.NoBlending, transparent: true,
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, tPal: { value: palTex }, texel: { value: new THREE.Vector2(1, 1) }, near: { value: cam.near }, far: { value: cam.far }, uPixel: { value: 1 } }
+    });
+    postScene = new THREE.Scene(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+    postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+
+  function makeRT(w, h) {
+    if (rt) { rt.dispose(); if (rt.depthTexture) rt.depthTexture.dispose(); }
+    rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, depthTexture: new THREE.DepthTexture(w, h) });
+    post.uniforms.tColor.value = rt.texture; post.uniforms.tDepth.value = rt.depthTexture; post.uniforms.texel.value.set(1 / w, 1 / h);
   }
 
   function resize() {
     if (!R || !host) return;
     const w = host.clientWidth || 300, h = host.clientHeight || 260;
     R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const rw = Math.max(8, Math.floor(w / PX)), rh = Math.max(8, Math.floor(h / PX));
+    if (!rt || rt.width !== rw || rt.height !== rh) makeRT(rw, rh);
   }
 
   function fail() { D.ready = false; cancelAnimationFrame(raf); if (R) { try { R.dispose(); R.domElement.remove(); } catch (e) {} } host && host.classList.add('hidden'); if (onFail) onFail(); }
 
-  function headWorld() { const v = new THREE.Vector3(); head.getWorldPosition(v); v.y += .2; return v; }
+  // ---------- อนุภาคก้อนสี่เหลี่ยม ----------
+  const PM = {};
+  function part(pos, vel, color, size, life, grav, spin) {
+    if (parts.length > 160) return;
+    const m = new THREE.Mesh(BOX, PM[color] || (PM[color] = basic(color)));
+    m.scale.setScalar(size); m.position.copy(pos); scene.add(m);
+    parts.push({ m, v: vel, life, max: life, g: grav || 0, spin: spin || 0, size });
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function burst(pos, color, n, sp) {
+    for (let i = 0; i < n; i++) part(pos, new THREE.Vector3(rnd(-1, 1) * sp, rnd(.2, 1) * sp, rnd(-1, 1) * sp), i % 3 ? color : 0xffffff, rnd(.15, .3), rnd(.4, .8), 9, 6);
+  }
+
+  function headWorld() { const v = new THREE.Vector3(); head.getWorldPosition(v); v.y += .1; return v; }
+  function mouthWorld() { const v = new THREE.Vector3(0, -.3, 1.7); head.localToWorld(v); return v; }
 
   function spawnShot(hero) {
     const c = COLORS[hero.userData.i % 4];
-    const o = mesh(new THREE.SphereGeometry(.28, 12, 10), basic(c));
-    o.add(mesh(new THREE.SphereGeometry(.45, 12, 10), basic(0xffffff, { transparent: true, opacity: .35 })));
-    o.position.set(hero.position.x + .5, .7, hero.position.z - 1);
+    const o = box(.5, .5, .5, basic(c), 0, 0, 0);
+    o.add(box(.8, .8, .8, basic(0xffffff, { transparent: true, opacity: .3 }), 0, 0, 0));
+    const p = new THREE.Vector3(.5, 1.4, -.9); hero.localToWorld(p); o.position.copy(p);
     scene.add(o); shots.push({ o, to: headWorld(), c });
-  }
-
-  function spawnBurst(pos, color) {
-    const g = new THREE.Group();
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2;
-      const c = mesh(new THREE.ConeGeometry(.12, .9, 4), basic(i % 2 ? 0xffffff : color, { transparent: true }), Math.cos(a) * .5, Math.sin(a) * .5, 0);
-      c.rotation.z = a - Math.PI / 2; g.add(c);
-    }
-    g.position.copy(pos); g.lookAt(cam.position); scene.add(g); bursts.push({ g, t: 0 });
   }
 
   function loop(t) {
@@ -102,37 +224,63 @@ window.Dungeon3D = (function () {
     fpsT += dt; fpsN++;
     if (fpsT > 2) { if (fpsN / fpsT < 18) { if (++fpsBad >= 2) return fail(); } else fpsBad = 0; fpsT = 0; fpsN = 0; }
     const s = t / 1000;
-    flash = Math.max(0, flash - dt * 4); shake = Math.max(0, shake - dt * 3); breath = Math.max(0, breath - dt * 1.4);
-    if (dead) { dragon.scale.setScalar(Math.max(.01, dragon.scale.x - dt * .8)); dragon.rotation.y += dt * 6; }
-    else {
-      dragon.position.y = 1.4 + Math.sin(s * 2) * .15;
-      dragon.position.z = -2.6 + Math.sin(Math.min(1, breath) * Math.PI) * .8;
-      dragon.rotation.y = Math.sin(s * .7) * .12;
-      dragon.scale.setScalar(0.9 - flash * .06);
-      head.rotation.x = Math.sin(Math.min(1, breath) * Math.PI) * .35;
+    flash = Math.max(0, flash - dt * 4); shake = Math.max(0, shake - dt * 3); breath = Math.max(0, breath - dt * 1.2);
+    const b = Math.sin(Math.min(1, breath) * Math.PI);
+    if (dead && !deadDone) {
+      deadDone = 1; dragon.visible = false;
+      const p = dragon.position.clone(); p.y += .6;
+      for (let i = 0; i < 70; i++) part(p, new THREE.Vector3(rnd(-1, 1) * 5, rnd(1, 5), rnd(-1, 1) * 5), [0x2f9b47, 0x5bb35a, 0xfff1a8, 0xf5c518, 0x23703a][i % 5], rnd(.25, .6), rnd(.8, 1.4), 10, 5);
+    } else if (!dead) {
+      dragon.position.y = 1.9 + Math.sin(s * 2) * .12;
+      dragon.position.z = -2.2 + b * .8;
+      dragon.rotation.y = Math.sin(s * .7) * .1;
+      dragon.scale.setScalar(1.3 * (1 + Math.sin(s * 2.4) * .015 - flash * .05));
+      head.rotation.x = b * .3; jaw.rotation.x = b * .7;
+      wings.forEach(w => { w.rotation.z = w.userData.s * (Math.sin(s * 5) * .45 + .15); });
+      tailSegs.forEach((sg, i) => { sg.rotation.y = Math.sin(s * 2.2 - i * .7) * .22; });
+      legs.forEach((l, i) => { l.position.y = -1.05 + Math.max(0, Math.sin(s * 3 + i * 1.6)) * .08; });
+      bodyMat.color.setHex(0x2f9b47).lerp(new THREE.Color(0xdc2626), (1 - hpRatio) * .65);
+      bodyMat.emissive.setRGB(flash * .9, flash * .7, flash * .7);
+      if (b > .3) { // พ่นไฟพิกเซล
+        for (let i = 0; i < 3; i++) part(mouthWorld(), new THREE.Vector3(rnd(-1.2, 1.2), rnd(-.3, 1), rnd(7, 10)), [0xe8691a, 0xf5c518, 0xff8c42, 0xe03545][i % 4], rnd(.25, .45), rnd(.5, .8), 0, 4);
+      }
+      if (hpRatio < .4) { smokeT -= dt; if (smokeT <= 0) { smokeT = .18; const p = dragon.position.clone(); p.x += rnd(-.8, .8); p.y += 1; p.z += rnd(-2, -.5); part(p, new THREE.Vector3(0, 1.4, 0), 0x7a8494, rnd(.25, .45), 1.1, 0, 0); } }
     }
-    wings.forEach(w => { w.rotation.x = Math.sin(s * 4) * .3; });
-    tail.forEach((p, i) => { p.position.x = Math.sin(s * 2 + i * .8) * .12 * (i + 1); });
-    bodyMat.color.setHex(0x22c55e).lerp(new THREE.Color(0xdc2626), (1 - hpRatio) * .65);
-    bodyMat.emissive.setRGB(flash * .9, flash * .7, flash * .7);
     heroes.forEach((h, i) => {
       const u = h.userData; u.t = Math.max(0, u.t - dt * 4);
-      h.position.y = Math.abs(Math.sin(s * 3 + i)) * .06;
-      h.position.z = u.baseZ + Math.sin(Math.min(1, u.t) * Math.PI) * .35;
+      h.position.y = Math.abs(Math.sin(s * 3 + i)) * .07;
+      h.position.z = u.baseZ + Math.sin(Math.min(1, u.t) * Math.PI) * .3;
       h.position.x = u.baseX + (shake ? Math.sin(s * 60 + i) * shake * .15 : 0);
+      u.arm.rotation.x = -Math.sin(Math.min(1, u.t) * Math.PI) * .9;
     });
     for (let i = shots.length - 1; i >= 0; i--) {
-      const sh = shots[i], d = sh.to.clone().sub(sh.o.position), dist = d.length(), step = 16 * dt;
-      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = 1; spawnBurst(sh.to, sh.c); }
-      else { sh.o.position.add(d.multiplyScalar(step / dist)); sh.o.scale.setScalar(1 + Math.sin(s * 30) * .1); }
+      const sh = shots[i], d = sh.to.clone().sub(sh.o.position), dist = d.length(), step = 17 * dt;
+      sh.o.rotation.x += dt * 8; sh.o.rotation.y += dt * 6;
+      part(sh.o.position, new THREE.Vector3(rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4)), sh.c, .18, .3, 0, 0);
+      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = 1; burst(sh.to, sh.c, 16, 4.5); }
+      else sh.o.position.add(d.multiplyScalar(step / dist));
     }
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i]; b.t += dt * 3.2;
-      if (b.t >= 1) { scene.remove(b.g); bursts.splice(i, 1); continue; }
-      b.g.scale.setScalar(.6 + b.t * 1.6); b.g.children.forEach(c => { c.material.opacity = 1 - b.t; });
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.life -= dt;
+      if (p.life <= 0) { scene.remove(p.m); parts.splice(i, 1); continue; }
+      p.v.y -= p.g * dt; p.m.position.addScaledVector(p.v, dt);
+      if (p.spin) { p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * dt; }
+      p.m.scale.setScalar(p.size * Math.max(.2, p.life / p.max));
+    }
+    // แสงเปลี่ยนจากกลางวันเป็นเย็นเมื่อบอสเลือดเหลือน้อย
+    const tn = Math.max(0, Math.min(1, (.55 - hpRatio) / .4));
+    if (Math.abs(tn - tint) > .02) {
+      tint = tn;
+      amb.color.setHex(0xffffff).lerp(new THREE.Color(0xffa070), tn); amb.intensity = .85 - tn * .3;
+      sun.color.setHex(0xffffff).lerp(new THREE.Color(0xff9050), tn); sun.intensity = .6 - tn * .25;
+      lamps.forEach(l => { l.intensity = .3 + tn * 1.6; });
+      host.style.filter = tn > .02 ? `brightness(${1 - tn * .25}) saturate(${1 + tn * .1})` : '';
     }
     cam.position.x = shake ? Math.sin(s * 50) * shake * .12 : 0;
-    R.render(scene, cam);
+    if (D.pixel && post) {
+      R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(scene, cam);
+      R.setRenderTarget(null); R.clear(); R.render(postScene, postCam);
+    } else R.render(scene, cam);
   }
 
   function setHeroes(players) {
@@ -142,14 +290,18 @@ window.Dungeon3D = (function () {
     heroes.forEach((h, i) => { h.userData.baseX = (i - (n - 1) / 2) * 2.3; h.userData.baseZ = 3.4; h.userData.id = players[i].id; if (!h.userData.placed) { h.position.set(h.userData.baseX, 0, 3.4); h.userData.placed = 1; } });
   }
 
-  D.start = function (el, failCb, hasBg) {
-    host = el; onFail = failCb;
+  D.setPixel = function (on) { D.pixel = !!on; try { localStorage.setItem('sq_pixel', on ? '1' : '0'); } catch (e) {} };
+
+  D.start = function (el, failCb, bg) {
+    host = el; onFail = failCb; hasBg = !!bg;
+    try { D.pixel = localStorage.getItem('sq_pixel') !== '0'; } catch (e) {}
     try {
       if (!window.THREE) throw new Error('no three');
-      const c = document.createElement('canvas'); c.style.cssText = 'width:100%;height:100%;display:block';
-      R = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true });
+      const c = document.createElement('canvas'); c.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated';
+      R = new THREE.WebGLRenderer({ canvas: c, antialias: false, alpha: true });
       R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      host.appendChild(c); build(); if (hasBg) env.visible = false; resize();
+      host.insertBefore(c, host.firstChild); build(); if (hasBg) env.visible = false;
+      makePost(); resize();
       window.addEventListener('resize', resize);
       D.ready = true; raf = requestAnimationFrame(loop);
     } catch (e) { console.warn('3D ใช้ไม่ได้ ใช้แบบเดิมแทน', e); fail(); }
