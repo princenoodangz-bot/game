@@ -61,12 +61,15 @@ function sqLevelInfo(totalXp) {
     if (totalXp === undefined) {
         try { totalXp = (JSON.parse(localStorage.getItem('schoolquest_student')) || {}).xp; } catch (e) { totalXp = 0; }
     }
+    // ค่าจากศูนย์ตั้งค่าระบบในหน้าแอดมิน (หน้า dashboard เก็บสำเนาไว้ใน sq_settings)
+    let L = { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.1 };
+    try { L = Object.assign(L, (JSON.parse(localStorage.getItem('sq_settings') || '{}') || {}).level || {}); } catch (e) { }
     const level = sqLevelFromXp(totalXp);
-    const tier = Math.min(4, Math.floor((level - 1) / 5));
+    const tier = Math.min(L.maxTier, Math.floor((level - 1) / Math.max(1, L.tierEvery)));
     return {
         level, tier,
-        energyCost: 5 + tier,
-        xpMul: 1 + 0.25 * tier,
-        diff: 1 + 0.1 * tier
+        energyCost: Math.round(L.baseEnergy + L.energyStep * tier),
+        xpMul: 1 + L.xpStep * tier,
+        diff: 1 + L.diffStep * tier
     };
 }

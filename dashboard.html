@@ -1080,6 +1080,10 @@
 
             if (error) throw error;
 
+            // ไอเทมประจำสัปดาห์ (ลดราคา) + แถบกล่องสุ่ม
+            const weeklyDeal = window.sqWeeklyDeal ? window.sqWeeklyDeal(items) : null;
+            if (window.sqRenderShopBanner) window.sqRenderShopBanner(items);
+
             const filteredItems = items.filter(item => {
                 if (filterType === 'all') return true;
                 if (filterType === 'item') return item.item_type === 'item' || item.item_type === 'theme';
@@ -1101,6 +1105,8 @@
                     ? `<img src="${item.image_icon}" class="w-full h-full object-contain drop-shadow-md">`
                     : `<span class="text-6xl drop-shadow-md">${item.image_icon || '❓'}</span>`;
 
+                item._price = window.sqPrice ? window.sqPrice(item, weeklyDeal) : item.price_coins;
+                const onSale = item._price < (Number(item.price_coins) || 0);
                 const itemDataStr = encodeURIComponent(JSON.stringify(item));
                 
                 // 🟢 3. เช็คว่ามีในกระเป๋าหรือยัง ถ้ามีให้เปลี่ยนปุ่ม
@@ -1108,12 +1114,13 @@
                 let buttonHtml = isOwned 
                     ? `<button disabled class="w-full bg-slate-200 text-slate-500 font-bold py-2 rounded-xl text-xs flex items-center justify-center cursor-not-allowed mt-auto">✅ ซื้อแล้ว</button>`
                     : `<button onclick="buyItem('${itemDataStr}')" class="w-full bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold py-2 rounded-xl text-xs shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 mt-auto">
-                        <div class="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center border border-white/30 text-[8px]">🪙</div>${item.price_coins}
+                        <div class="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center border border-white/30 text-[8px]">🪙</div>${onSale ? `<s class="opacity-70 text-[10px]">${item.price_coins}</s> ` : ''}${item._price}
                        </button>`;
 
                 container.innerHTML += `
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
                     <span class="absolute top-2 left-2 bg-blue-50 text-blue-500 text-[8px] font-bold px-2 py-0.5 rounded-md">${typeName}</span>
+                    ${onSale ? `<span class="absolute top-2 right-2 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-md shadow">ลด ${weeklyDeal.discount}%</span>` : ''}
                     <div class="h-24 w-full flex items-center justify-center mt-5 mb-2">${iconHtml}</div>
                     <h4 class="text-[12px] font-bold text-slate-800 line-clamp-1 w-full leading-tight">${item.item_name}</h4>
                     <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-2">${item.description || ''}</p>
@@ -1130,19 +1137,20 @@
     // 3. ระบบซื้อสินค้าและหักเงิน
     async function buyItem(encoded) {
         const item = JSON.parse(decodeURIComponent(encoded));
+        const price = (item._price !== undefined && item._price !== null) ? Number(item._price) : (Number(item.price_coins) || 0);
         const currentCoins = currentStudent.coins || 0;
         
         // เช็คเงินว่าพอไหม
-        if (currentCoins < item.price_coins) {
-            alert(`❌ เหรียญทองไม่พอครับ!\nคุณขาดอีก ${item.price_coins - currentCoins} เหรียญทอง ไปเล่นเกมสะสมเพิ่มก่อนนะ`);
+        if (currentCoins < price) {
+            alert(`❌ เหรียญทองไม่พอครับ!\nคุณขาดอีก ${price - currentCoins} เหรียญทอง ไปเล่นเกมสะสมเพิ่มก่อนนะ`);
             return;
         }
 
         // ยืนยันการซื้อ
-        if (!confirm(`ยืนยันการซื้อ "${item.item_name}" ในราคา ${item.price_coins} เหรียญทอง ใช่หรือไม่?`)) return;
+        if (!confirm(`ยืนยันการซื้อ "${item.item_name}" ในราคา ${price} เหรียญทอง ใช่หรือไม่?`)) return;
 
         // คำนวณเงินที่เหลือ
-        const newCoins = currentCoins - item.price_coins;
+        const newCoins = currentCoins - price;
         
         try {
             // 1. อัปเดตเงินในฐานข้อมูล Supabase
@@ -2043,6 +2051,7 @@
     // --- ฟังก์ชันกดเข้าเล่นเกม (หักสายฟ้า) ---
     // สายฟ้าที่ใช้ต่อเกม: เลเวล 1-4 = 5, 5-9 = 6, 10-14 = 7, 15-19 = 8, 20+ = 9
     function sqEnergyCost() {
+        if (window.sqEnergyCostFromSettings) return window.sqEnergyCostFromSettings(currentStudent && currentStudent.xp);
         let xp = (currentStudent && currentStudent.xp) || 0, lv = 1, need = 500, acc = 0;
         while (xp >= acc + need) { acc += need; lv++; need = Math.floor(need * 1.2); }
         return 5 + Math.min(4, Math.floor((lv - 1) / 5));
@@ -2273,5 +2282,6 @@
     }
 
 </script>
+<script src="student-extra.js"></script>
 </body>
 </html>
