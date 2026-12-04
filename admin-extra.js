@@ -1,0 +1,600 @@
+// admin-extra.js — ศูนย์ตั้งค่าระบบ + สร้างรูปด้วย AI (หน้าแอดมิน)
+// ต้องโหลดหลังสคริปต์หลักของ admin.html (ใช้ supabaseClient ตัวเดียวกัน)
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------
+  // ค่าเริ่มต้น (ใช้เมื่อยังไม่เคยบันทึก หรือยังไม่ได้รัน SQL)
+  // ---------------------------------------------------------------
+  const DEFAULTS = {
+    level: { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10 },
+    coop: { enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3, voice: false },
+    dungeon: { enabled: true, bossHp: 300, hpPerPlayer: 0.6, timeLimit: 180, xpReward: 300, coinReward: 150, perPlayerBonus: 0.25 },
+    gacha: {
+      enabled: true,
+      boxes: [
+        { id: 'bronze', name: 'กล่องทองแดง', price: 200, odds: { common: 70, rare: 25, epic: 4.5, legendary: 0.5 } },
+        { id: 'silver', name: 'กล่องเงิน', price: 600, odds: { common: 40, rare: 40, epic: 16, legendary: 4 } },
+        { id: 'gold', name: 'กล่องทอง', price: 1500, odds: { common: 5, rare: 25, epic: 40, legendary: 30 } }
+      ]
+    },
+    weekly: { enabled: true, auto: true, items: [], discount: 20, starts_at: '', ends_at: '' },
+    ai: {
+      style: 'Cute chibi voxel / blocky 3D cartoon style like a kids educational game, bright saturated colors, soft lighting, thick clean outlines, friendly and playful, high detail, consistent art style.',
+      reference_url: '',
+      transparent_items: true
+    }
+  };
+  const RARITY = {
+    common: { th: 'ธรรมดา', color: 'bg-slate-100 text-slate-600' },
+    rare: { th: 'หายาก', color: 'bg-sky-100 text-sky-700' },
+    epic: { th: 'มหากาพย์', color: 'bg-purple-100 text-purple-700' },
+    legendary: { th: 'ตำนาน', color: 'bg-amber-100 text-amber-700' }
+  };
+
+  let S = clone(DEFAULTS);           // ค่าตั้งค่าปัจจุบัน
+  let settingsTableOk = true;        // รัน SQL แล้วหรือยัง
+  let activeTab = 'level';
+  let aiRows = [];                   // แถวในตารางสร้างรูป
+  let aiFilter = 'item';
+  let aiSearch = '';
+  let aiStop = false;
+  let aiBusy = false;
+  let allItems = [];
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function merge(base, extra) {
+    const out = clone(base);
+    Object.keys(extra || {}).forEach(k => {
+      const v = extra[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) out[k] = merge(out[k], v);
+      else out[k] = v;
+    });
+    return out;
+  }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function $(id) { return document.getElementById(id); }
+  function db() { return window.supabaseClient || supabaseClient; }
+  function isUrl(v) { return /^(https?:|data:|\/|\.\/|covers\/)/.test(String(v || '')); }
+  function toast(msg, ok) {
+    const t = document.createElement('div');
+    t.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[3000] px-4 py-2 rounded-xl shadow-lg text-sm font-bold ' + (ok === false ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white');
+    t.textContent = msg; document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  // ---------------------------------------------------------------
+  // โหลด / บันทึกค่าตั้งค่า
+  // ---------------------------------------------------------------
+  async function loadSettings() {
+    try {
+      const { data, error } = await db().from('app_settings').select('value').eq('key', 'main').maybeSingle();
+      if (error) throw error;
+      settingsTableOk = true;
+      S = merge(DEFAULTS, (data && data.value) || {});
+    } catch (e) {
+      console.warn('app_settings ยังไม่พร้อม:', e);
+      settingsTableOk = false;
+      S = clone(DEFAULTS);
+    }
+  }
+  async function saveSettings() {
+    readForm();
+    const sumBad = S.gacha.boxes.find(b => Math.abs(oddsSum(b) - 100) > 0.01);
+    if (sumBad) { toast(`เปอร์เซ็นต์ของ "${sumBad.name}" รวมไม่เท่ากับ 100`, false); return; }
+    try {
+      const { error } = await db().from('app_settings').upsert({ key: 'main', value: S, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      settingsTableOk = true;
+      toast('บันทึกการตั้งค่าแล้ว ✅');
+      render();
+    } catch (e) {
+      settingsTableOk = false;
+      toast('บันทึกไม่ได้ — ต้องรันไฟล์ sql/01_upgrade.sql ก่อน', false);
+      render();
+    }
+  }
+  function oddsSum(b) { return ['common', 'rare', 'epic', 'legendary'].reduce((a, k) => a + (Number(b.odds[k]) || 0), 0); }
+
+  // ---------------------------------------------------------------
+  // หน้าต่างเต็มจอ
+  // ---------------------------------------------------------------
+  function ensurePanel() {
+    if ($('sqx-panel')) return;
+    const el = document.createElement('div');
+    el.id = 'sqx-panel';
+    el.className = 'fixed inset-0 z-[1500] bg-slate-900/70 backdrop-blur-sm hidden';
+    el.innerHTML = `
+      <div class="absolute inset-0 md:inset-4 bg-slate-50 md:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="bg-gradient-to-r from-sky-500 to-violet-500 text-white px-4 md:px-6 py-3 flex items-center justify-between shrink-0" style="padding-top:max(12px,env(safe-area-inset-top))">
+          <div class="flex items-center gap-2"><span class="text-2xl">⚙️</span>
+            <div><h2 class="font-bold text-lg leading-none">ศูนย์ตั้งค่าระบบ</h2><p class="text-[11px] text-sky-100">ปรับค่าได้เองโดยไม่ต้องแก้โค้ด</p></div></div>
+          <div class="flex items-center gap-2">
+            <button id="sqx-save" class="bg-white text-sky-600 font-bold px-4 py-2 rounded-xl text-sm shadow">💾 บันทึก</button>
+            <button id="sqx-close" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/40 text-xl leading-none">×</button>
+          </div>
+        </div>
+        <div id="sqx-tabs" class="flex gap-1.5 px-3 md:px-6 py-2 bg-white border-b overflow-x-auto no-scrollbar shrink-0"></div>
+        <div id="sqx-warn" class="hidden mx-3 md:mx-6 mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium shrink-0"></div>
+        <div id="sqx-body" class="flex-1 overflow-y-auto p-3 md:p-6"></div>
+      </div>`;
+    document.body.appendChild(el);
+    $('sqx-close').onclick = closePanel;
+    $('sqx-save').onclick = saveSettings;
+  }
+  async function openPanel(tab) {
+    ensurePanel();
+    activeTab = tab || activeTab;
+    $('sqx-panel').classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    $('sqx-body').innerHTML = '<div class="text-center text-slate-400 py-16">⏳ กำลังโหลด...</div>';
+    await loadSettings();
+    if (activeTab === 'ai' || activeTab === 'gacha' || activeTab === 'weekly') await loadAiRows();
+    render();
+  }
+  function closePanel() {
+    if (aiBusy && !confirm('กำลังสร้างรูปอยู่ ปิดหน้าต่างแล้วจะหยุดสร้าง ต้องการปิดไหม?')) return;
+    aiStop = true;
+    $('sqx-panel').classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  const TABS = [
+    ['level', '📈 เลเวล & สายฟ้า'],
+    ['coop', '🤝 เล่นกับเพื่อน & ดันเจี้ยน'],
+    ['gacha', '🎁 กล่องสุ่ม'],
+    ['weekly', '🏷️ ไอเทมประจำสัปดาห์'],
+    ['ai', '🎨 สร้างรูป AI']
+  ];
+  async function setTab(t) {
+    readForm();
+    activeTab = t;
+    if ((t === 'ai' || t === 'gacha' || t === 'weekly') && !aiRows.length) {
+      $('sqx-body').innerHTML = '<div class="text-center text-slate-400 py-16">⏳ กำลังโหลด...</div>';
+      await loadAiRows();
+    }
+    render();
+  }
+
+  function render() {
+    $('sqx-tabs').innerHTML = TABS.map(([k, label]) =>
+      `<button data-tab="${k}" class="sqx-tab whitespace-nowrap px-3 md:px-4 py-2 rounded-xl text-sm font-bold ${k === activeTab ? 'bg-sky-500 text-white shadow' : 'bg-slate-100 text-slate-600'}">${label}</button>`).join('');
+    document.querySelectorAll('.sqx-tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+    const w = $('sqx-warn');
+    if (!settingsTableOk) {
+      w.classList.remove('hidden');
+      w.innerHTML = '⚠️ ฐานข้อมูลยังไม่มีตารางตั้งค่า — ให้รันไฟล์ <b>sql/01_upgrade.sql</b> ใน Supabase → SQL Editor ก่อน จึงจะบันทึกได้ (ตอนนี้แสดงค่าเริ่มต้น)';
+    } else w.classList.add('hidden');
+    $('sqx-save').classList.toggle('hidden', activeTab === 'ai');
+    const body = $('sqx-body');
+    if (activeTab === 'level') body.innerHTML = viewLevel();
+    else if (activeTab === 'coop') body.innerHTML = viewCoop();
+    else if (activeTab === 'gacha') body.innerHTML = viewGacha();
+    else if (activeTab === 'weekly') body.innerHTML = viewWeekly();
+    else body.innerHTML = viewAi();
+    bindTab();
+  }
+
+  // ช่องกรอกตัวเลข
+  function num(id, label, value, step, hint) {
+    return `<label class="block bg-white rounded-2xl border p-3">
+      <span class="block text-sm font-bold text-slate-700">${label}</span>
+      ${hint ? `<span class="block text-[11px] text-slate-400 mb-1">${hint}</span>` : ''}
+      <input id="${id}" type="number" step="${step || 1}" value="${esc(value)}" class="mt-1 w-full px-3 py-2 border rounded-xl text-base font-bold">
+    </label>`;
+  }
+  function chk(id, label, value, hint) {
+    return `<label class="flex items-start gap-3 bg-white rounded-2xl border p-3">
+      <input id="${id}" type="checkbox" ${value ? 'checked' : ''} class="mt-1 w-5 h-5 rounded">
+      <span><span class="block text-sm font-bold text-slate-700">${label}</span>${hint ? `<span class="block text-[11px] text-slate-400">${hint}</span>` : ''}</span>
+    </label>`;
+  }
+  function val(id) { const e = $(id); return e ? e.value : undefined; }
+  function n(id, fallback) { const v = parseFloat(val(id)); return isNaN(v) ? fallback : v; }
+  function c(id, fallback) { const e = $(id); return e ? e.checked : fallback; }
+
+  // ---------------- แท็บ: เลเวล ----------------
+  function tierRows(L) {
+    let rows = '';
+    for (let t = 0; t <= L.maxTier; t++) {
+      const from = t * L.tierEvery + 1, to = t === L.maxTier ? 'ขึ้นไป' : `–${(t + 1) * L.tierEvery}`;
+      rows += `<tr class="border-t"><td class="p-2 font-bold">Lv.${from}${to === 'ขึ้นไป' ? '+' : to}</td>
+        <td class="p-2">⚡ ${L.baseEnergy + t * L.energyStep}</td>
+        <td class="p-2">×${(1 + t * L.xpStep).toFixed(2)}</td>
+        <td class="p-2">+${Math.round(t * L.diffStep * 100)}%</td></tr>`;
+    }
+    return rows;
+  }
+  function viewLevel() {
+    const L = S.level;
+    return `<div class="grid md:grid-cols-3 gap-3">
+      ${num('lv-every', 'เลื่อนขั้นทุกกี่เลเวล', L.tierEvery, 1, 'เช่น 5 = Lv.1–5, 6–10, ...')}
+      ${num('lv-max', 'จำนวนขั้นสูงสุด', L.maxTier, 1, 'ขั้นสุดท้ายใช้กับเลเวลที่เหลือทั้งหมด')}
+      ${num('lv-energy', 'สายฟ้าต่อเกม (เริ่มต้น)', L.baseEnergy, 1)}
+      ${num('lv-energy-step', 'สายฟ้าเพิ่มต่อขั้น', L.energyStep, 1)}
+      ${num('lv-xp', 'EXP เพิ่มต่อขั้น', L.xpStep, 0.05, '0.25 = เพิ่มขั้นละ 25%')}
+      ${num('lv-diff', 'ความยากเพิ่มต่อขั้น', L.diffStep, 0.05, '0.1 = เกมเร็วขึ้นขั้นละ 10%')}
+    </div>
+    <div class="mt-4 bg-white rounded-2xl border overflow-hidden">
+      <div class="px-3 py-2 bg-slate-50 text-sm font-bold">ตัวอย่างผลลัพธ์ (อัปเดตหลังกดบันทึก)</div>
+      <table class="w-full text-sm"><thead class="text-slate-500 text-xs"><tr><th class="p-2 text-left">เลเวล</th><th class="p-2 text-left">สายฟ้า/เกม</th><th class="p-2 text-left">EXP</th><th class="p-2 text-left">ความยาก</th></tr></thead>
+      <tbody>${tierRows(L)}</tbody></table>
+    </div>`;
+  }
+
+  // ---------------- แท็บ: เล่นกับเพื่อน & ดันเจี้ยน ----------------
+  function viewCoop() {
+    const C = S.coop, D = S.dungeon;
+    return `<h3 class="font-bold text-slate-700 mb-2">🤝 เล่นกับเพื่อน (รหัสห้อง)</h3>
+    <div class="grid md:grid-cols-3 gap-3">
+      ${chk('co-enabled', 'เปิดให้เล่นกับเพื่อน', C.enabled)}
+      ${chk('co-shared', 'เก็บเลเวลร่วมกัน', C.sharedXp, 'ทุกคนได้ EXP จากคะแนนทีมเท่ากัน')}
+      ${chk('co-voice', 'เปิดไมค์คุยกัน (ลิสต์ 2)', C.voice, 'ยังไม่เปิดใช้จนกว่าจะทำลิสต์ 2')}
+      ${num('co-max', 'ผู้เล่นสูงสุดต่อห้อง', C.maxPlayers, 1)}
+      ${num('co-hours', 'ห้องหมดอายุหลังกี่ชั่วโมง', C.roomHours, 1)}
+    </div>
+    <h3 class="font-bold text-slate-700 mt-6 mb-2">🐉 ดันเจี้ยนตีบอส</h3>
+    <div class="grid md:grid-cols-3 gap-3">
+      ${chk('dg-enabled', 'เปิดดันเจี้ยน', D.enabled)}
+      ${num('dg-hp', 'พลังชีวิตบอส (1 คน)', D.bossHp, 10)}
+      ${num('dg-hpp', 'พลังบอสเพิ่มต่อผู้เล่น', D.hpPerPlayer, 0.1, '0.6 = เพิ่ม 60% ต่อเพื่อน 1 คน')}
+      ${num('dg-time', 'เวลา (วินาที)', D.timeLimit, 10)}
+      ${num('dg-xp', 'EXP เมื่อชนะ', D.xpReward, 10)}
+      ${num('dg-coin', 'เหรียญเมื่อชนะ', D.coinReward, 10)}
+      ${num('dg-bonus', 'โบนัสรางวัลต่อผู้เล่นเพิ่ม', D.perPlayerBonus, 0.05, '0.25 = ยิ่งคนเยอะยิ่งได้มาก +25%/คน')}
+    </div>
+    <p class="text-xs text-slate-400 mt-3">ความยากและรางวัลของดันเจี้ยนจะคูณเพิ่มตามขั้นเลเวลของแท็บแรกด้วย</p>`;
+  }
+
+  // ---------------- แท็บ: กล่องสุ่ม ----------------
+  function itemRarity(it) {
+    if (it.rarity && RARITY[it.rarity]) return it.rarity;
+    const p = Number(it.price_coins) || 0;
+    return p < 300 ? 'common' : p < 800 ? 'rare' : p < 1500 ? 'epic' : 'legendary';
+  }
+  function viewGacha() {
+    const G = S.gacha;
+    const boxes = G.boxes.map((b, i) => {
+      const sum = oddsSum(b);
+      return `<div class="bg-white rounded-2xl border p-3">
+        <div class="flex gap-2 items-center mb-2">
+          <span class="text-2xl">🎁</span>
+          <input id="gb-name-${i}" value="${esc(b.name)}" class="flex-1 px-3 py-2 border rounded-xl font-bold">
+          <button data-delbox="${i}" class="text-rose-500 px-2 text-sm">ลบ</button>
+        </div>
+        <label class="text-xs font-bold text-slate-600">ราคา (เหรียญในเกม 🪙)</label>
+        <input id="gb-price-${i}" type="number" value="${b.price}" class="w-full px-3 py-2 border rounded-xl font-bold text-amber-600 mb-2">
+        <div class="grid grid-cols-4 gap-1.5">
+          ${['common', 'rare', 'epic', 'legendary'].map(k => `<label class="text-center"><span class="block text-[10px] font-bold rounded ${RARITY[k].color}">${RARITY[k].th}</span>
+            <input id="gb-${k}-${i}" type="number" step="0.1" value="${b.odds[k]}" class="w-full mt-1 px-1 py-1.5 border rounded-lg text-center text-sm font-bold"></label>`).join('')}
+        </div>
+        <p class="text-[11px] mt-1 ${Math.abs(sum - 100) > 0.01 ? 'text-rose-500 font-bold' : 'text-slate-400'}">รวม ${sum}% ${Math.abs(sum - 100) > 0.01 ? '(ต้องเท่ากับ 100)' : '✓'}</p>
+      </div>`;
+    }).join('');
+    const pool = allItems.filter(i => i.is_active !== false).map(it => {
+      const r = itemRarity(it);
+      return `<tr class="border-t"><td class="p-2 w-12 text-center text-xl">${isUrl(it.image_icon) ? `<img src="${esc(it.image_icon)}" class="w-9 h-9 object-contain inline">` : esc(it.image_icon || '🎁')}</td>
+        <td class="p-2 text-sm font-bold">${esc(it.item_name)} <span class="text-[10px] text-slate-400">${esc(it.item_type || '')}</span></td>
+        <td class="p-2"><select data-rarity="${it.id}" class="px-2 py-1.5 border rounded-lg text-sm">${Object.keys(RARITY).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${RARITY[k].th}</option>`).join('')}</select></td></tr>`;
+    }).join('');
+    return `${chk('g-enabled', 'เปิดกล่องสุ่ม', G.enabled, 'ใช้เหรียญในเกมเท่านั้น เด็กจะเห็นเปอร์เซ็นต์ก่อนกดเปิด')}
+      <div class="grid md:grid-cols-3 gap-3 mt-3">${boxes}</div>
+      <button id="g-addbox" class="mt-3 px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold">+ เพิ่มกล่อง</button>
+      <h3 class="font-bold text-slate-700 mt-6 mb-1">ระดับของไอเทม (ของที่สุ่มได้)</h3>
+      <p class="text-xs text-slate-400 mb-2">เปลี่ยนแล้วบันทึกทันที — ถ้ายังไม่ได้ตั้ง ระบบเดาจากราคา</p>
+      <div class="bg-white rounded-2xl border overflow-hidden"><table class="w-full">${pool || '<tr><td class="p-4 text-center text-slate-400 text-sm">ยังไม่มีไอเทม</td></tr>'}</table></div>`;
+  }
+
+  // ---------------- แท็บ: ไอเทมประจำสัปดาห์ ----------------
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    const d = new Date(iso); if (isNaN(d)) return '';
+    const p = x => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function viewWeekly() {
+    const W = S.weekly;
+    const now = Date.now();
+    const live = W.enabled && W.starts_at && W.ends_at && new Date(W.starts_at) <= now && now < new Date(W.ends_at);
+    const list = allItems.filter(i => i.is_active !== false).map(it => `
+      <label class="flex items-center gap-2 bg-white border rounded-xl p-2">
+        <input type="checkbox" data-weekly="${it.id}" ${W.items.includes(it.id) ? 'checked' : ''} class="w-5 h-5 rounded">
+        <span class="text-xl w-8 text-center">${isUrl(it.image_icon) ? `<img src="${esc(it.image_icon)}" class="w-8 h-8 object-contain inline">` : esc(it.image_icon || '🎁')}</span>
+        <span class="flex-1 text-sm font-bold truncate">${esc(it.item_name)}</span>
+        <span class="text-xs text-amber-600 font-bold">🪙${it.price_coins || 0}</span>
+      </label>`).join('');
+    return `<div class="p-3 rounded-2xl mb-3 text-sm font-bold ${live ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}">
+        ${live ? '🟢 กำลังลดราคาอยู่ตอนนี้' : W.auto ? '🔄 โหมดอัตโนมัติ: ถ้าไม่ได้ตั้งเวลา ระบบจะเลือกไอเทมลดราคาให้เองทุกสัปดาห์' : '⚪ ยังไม่อยู่ในช่วงลดราคา'}</div>
+      <div class="grid md:grid-cols-3 gap-3">
+        ${chk('w-enabled', 'เปิดไอเทมประจำสัปดาห์', W.enabled)}
+        ${chk('w-auto', 'ตั้งค่าอัตโนมัติทุกสัปดาห์', W.auto, 'ใช้เมื่อไม่ได้ตั้งเวลา หรือหมดเวลาแล้ว')}
+        ${num('w-discount', 'ส่วนลด (%)', W.discount, 1)}
+        <label class="block bg-white rounded-2xl border p-3"><span class="block text-sm font-bold text-slate-700">เริ่ม</span>
+          <input id="w-start" type="datetime-local" value="${toLocalInput(W.starts_at)}" class="mt-1 w-full px-3 py-2 border rounded-xl"></label>
+        <label class="block bg-white rounded-2xl border p-3"><span class="block text-sm font-bold text-slate-700">สิ้นสุด</span>
+          <input id="w-end" type="datetime-local" value="${toLocalInput(W.ends_at)}" class="mt-1 w-full px-3 py-2 border rounded-xl"></label>
+        <div class="flex items-center"><button id="w-autoset" class="w-full py-3 rounded-2xl bg-violet-500 text-white font-bold shadow">✨ เซ็ตค่าอัตโนมัติ</button></div>
+      </div>
+      <h3 class="font-bold text-slate-700 mt-5 mb-2">เลือกไอเทมที่ลดราคา (${W.items.length})</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-2">${list || '<p class="text-slate-400 text-sm">ยังไม่มีไอเทม</p>'}</div>`;
+  }
+  function autoWeekly() {
+    readForm();
+    const d = new Date(); const day = (d.getDay() + 6) % 7; // จันทร์ = 0
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day, 0, 0, 0);
+    const end = new Date(start.getTime() + 7 * 864e5);
+    const pool = allItems.filter(i => i.is_active !== false && (Number(i.price_coins) || 0) > 0);
+    const picks = pool.sort(() => Math.random() - 0.5).slice(0, 3).map(i => i.id);
+    Object.assign(S.weekly, { enabled: true, items: picks, discount: S.weekly.discount || 20, starts_at: start.toISOString(), ends_at: end.toISOString() });
+    render();
+    toast('เลือก 3 ไอเทม ลดราคาตั้งแต่วันจันทร์นี้ถึงจันทร์หน้า — อย่าลืมกดบันทึก');
+  }
+
+  // ---------------- อ่านค่าจากฟอร์มของแท็บที่เปิดอยู่ ----------------
+  function readForm() {
+    if (!$('sqx-body')) return;
+    if (activeTab === 'level' && $('lv-every')) {
+      S.level = { tierEvery: Math.max(1, n('lv-every', 5)), maxTier: Math.max(0, n('lv-max', 4)), baseEnergy: Math.max(0, n('lv-energy', 5)),
+        energyStep: n('lv-energy-step', 1), xpStep: n('lv-xp', 0.25), diffStep: n('lv-diff', 0.1) };
+    }
+    if (activeTab === 'coop' && $('co-max')) {
+      S.coop = { enabled: c('co-enabled', true), sharedXp: c('co-shared', true), voice: c('co-voice', false), maxPlayers: Math.min(4, Math.max(2, n('co-max', 4))), roomHours: Math.max(1, n('co-hours', 3)) };
+      S.dungeon = { enabled: c('dg-enabled', true), bossHp: n('dg-hp', 300), hpPerPlayer: n('dg-hpp', 0.6), timeLimit: n('dg-time', 180), xpReward: n('dg-xp', 300), coinReward: n('dg-coin', 150), perPlayerBonus: n('dg-bonus', 0.25) };
+    }
+    if (activeTab === 'gacha' && $('g-enabled')) {
+      S.gacha.enabled = c('g-enabled', true);
+      S.gacha.boxes = S.gacha.boxes.map((b, i) => ({
+        id: b.id, name: val(`gb-name-${i}`) || b.name, price: Math.max(0, n(`gb-price-${i}`, b.price)),
+        odds: { common: n(`gb-common-${i}`, 0), rare: n(`gb-rare-${i}`, 0), epic: n(`gb-epic-${i}`, 0), legendary: n(`gb-legendary-${i}`, 0) }
+      }));
+    }
+    if (activeTab === 'weekly' && $('w-enabled')) {
+      const s = val('w-start'), e = val('w-end');
+      S.weekly = { enabled: c('w-enabled', true), auto: c('w-auto', true), discount: Math.min(90, Math.max(1, n('w-discount', 20))),
+        starts_at: s ? new Date(s).toISOString() : '', ends_at: e ? new Date(e).toISOString() : '',
+        items: [...document.querySelectorAll('[data-weekly]')].filter(x => x.checked).map(x => x.dataset.weekly) };
+    }
+    if (activeTab === 'ai' && $('ai-style')) {
+      S.ai.style = val('ai-style');
+      S.ai.transparent_items = c('ai-transparent', true);
+    }
+  }
+
+  function bindTab() {
+    if (activeTab === 'gacha') {
+      $('g-addbox').onclick = () => { readForm(); S.gacha.boxes.push({ id: 'box' + Date.now(), name: 'กล่องใหม่', price: 500, odds: { common: 60, rare: 30, epic: 8, legendary: 2 } }); render(); };
+      document.querySelectorAll('[data-delbox]').forEach(b => b.onclick = () => { readForm(); S.gacha.boxes.splice(+b.dataset.delbox, 1); render(); });
+      document.querySelectorAll('[data-rarity]').forEach(sel => sel.onchange = async () => {
+        const it = allItems.find(i => String(i.id) === sel.dataset.rarity); if (it) it.rarity = sel.value;
+        const { error } = await db().from('items').update({ rarity: sel.value }).eq('id', sel.dataset.rarity);
+        toast(error ? 'บันทึกระดับไม่ได้ — รัน sql/01_upgrade.sql ก่อน' : 'บันทึกระดับแล้ว', !error);
+      });
+      ['common', 'rare', 'epic', 'legendary'].forEach(k => document.querySelectorAll(`[id^="gb-${k}-"]`).forEach(inp => inp.onchange = () => { readForm(); render(); }));
+    }
+    if (activeTab === 'weekly') $('w-autoset').onclick = autoWeekly;
+    if (activeTab === 'level') document.querySelectorAll('#sqx-body input').forEach(i => i.onchange = () => { readForm(); render(); });
+    if (activeTab === 'ai') bindAi();
+  }
+
+  // =================================================================
+  // 🎨 สร้างรูปด้วย AI
+  // =================================================================
+  async function loadAiRows() {
+    const [it, sk, gm] = await Promise.all([
+      db().from('items').select('*').order('created_at', { ascending: false }),
+      db().from('level_skins').select('*'),
+      db().from('games').select('*')
+    ]);
+    allItems = (it.data || []);
+    let versions = [];
+    try {
+      const v = await db().from('image_versions').select('*').order('created_at', { ascending: false }).limit(2000);
+      if (!v.error) versions = v.data || [];
+    } catch (e) { /* ยังไม่ได้รัน SQL */ }
+    const vmap = {};
+    versions.forEach(v => { (vmap[v.target_type + ':' + v.target_id] = vmap[v.target_type + ':' + v.target_id] || []).push(v); });
+
+    const rows = [];
+    allItems.forEach(i => rows.push({
+      type: 'item', id: String(i.id), name: i.item_name, sub: i.item_type || '', image: i.image_icon,
+      prompt: i.image_prompt || `${i.item_name}${i.description ? ' — ' + i.description : ''}`, raw: i
+    }));
+    (sk.data || []).forEach(s => rows.push({
+      type: 'skin', id: `${s.character_class}|${s.level}`, name: `${s.title || 'ตัวละคร'} (Lv.${s.level})`, sub: s.character_class || '',
+      image: s.skin_url, prompt: s.image_prompt || `${s.title || 'student hero character'}, ${s.character_class || ''} class, level ${s.level} outfit`, raw: s
+    }));
+    (gm.data || []).forEach(g => rows.push({
+      type: 'game', id: String(g.id), name: g.game_name, sub: g.category || '', image: g.cover_image,
+      prompt: `Game cover for "${g.game_name}"${g.description ? ' — ' + g.description : ''}`, raw: g
+    }));
+    rows.forEach(r => { r.versions = vmap[r.type + ':' + r.id] || []; r.checked = false; r.status = ''; });
+    aiRows = rows;
+  }
+
+  function aiVisible() {
+    const q = aiSearch.trim().toLowerCase();
+    return aiRows.filter(r => r.type === aiFilter && (!q || (r.name + ' ' + r.sub).toLowerCase().includes(q)));
+  }
+
+  function viewAi() {
+    const A = S.ai;
+    const vis = aiVisible();
+    const sel = aiRows.filter(r => r.checked).length;
+    const counts = { item: 0, skin: 0, game: 0 }; aiRows.forEach(r => counts[r.type]++);
+    const rows = vis.map(r => {
+      const idx = aiRows.indexOf(r);
+      const img = isUrl(r.image) ? `<img src="${esc(r.image)}" class="w-14 h-14 object-contain rounded-lg bg-slate-50 border">` : `<div class="w-14 h-14 rounded-lg bg-slate-50 border flex items-center justify-center text-2xl">${esc(r.image || '❔')}</div>`;
+      const vers = r.versions.length ? `<select data-ver="${idx}" class="mt-1 w-full px-2 py-1 border rounded-lg text-[11px]"><option value="">↩ เวอร์ชันเก่า (${r.versions.length})</option>${r.versions.map((v, k) => `<option value="${k}">${new Date(v.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</option>`).join('')}</select>` : '';
+      return `<tr class="border-t align-top ${r.checked ? 'bg-sky-50' : ''}">
+        <td class="p-2"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-5 h-5 rounded mt-4"></td>
+        <td class="p-2">${img}</td>
+        <td class="p-2 min-w-[140px]"><div class="text-sm font-bold">${esc(r.name)}</div><div class="text-[11px] text-slate-400">${esc(r.sub)}</div>${vers}</td>
+        <td class="p-2 w-full"><textarea data-prompt="${idx}" rows="2" class="w-full px-2 py-1.5 border rounded-lg text-xs">${esc(r.prompt)}</textarea></td>
+        <td class="p-2 text-center whitespace-nowrap">
+          <button data-gen="${idx}" class="px-3 py-2 rounded-xl text-xs font-bold text-white ${r.versions.length || isUrl(r.image) ? 'bg-violet-500' : 'bg-sky-500'}">${r.versions.length || isUrl(r.image) ? '🔄 สร้างใหม่' : '✨ สร้าง'}</button>
+          <div class="text-[11px] mt-1 ${/❌/.test(r.status) ? 'text-rose-500' : 'text-slate-500'}">${esc(r.status)}</div>
+        </td></tr>`;
+    }).join('');
+    return `<div class="grid md:grid-cols-3 gap-3">
+      <div class="md:col-span-2 bg-white rounded-2xl border p-3">
+        <label class="text-sm font-bold text-slate-700">สไตล์กลาง (ใช้กับทุกรูป)</label>
+        <textarea id="ai-style" rows="3" class="mt-1 w-full px-3 py-2 border rounded-xl text-sm">${esc(A.style)}</textarea>
+        <label class="flex items-center gap-2 mt-2 text-sm"><input id="ai-transparent" type="checkbox" ${A.transparent_items ? 'checked' : ''} class="w-5 h-5 rounded"> ไอเทมและตัวละครพื้นหลังโปร่งใส</label>
+        <button id="ai-savestyle" class="mt-2 px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold">💾 บันทึกสไตล์</button>
+      </div>
+      <div class="bg-white rounded-2xl border p-3">
+        <label class="text-sm font-bold text-slate-700">รูปต้นแบบ (1 รูป)</label>
+        <div class="mt-2 flex items-center gap-3">
+          ${A.reference_url ? `<img src="${esc(A.reference_url)}" class="w-20 h-20 object-cover rounded-xl border">` : '<div class="w-20 h-20 rounded-xl border-2 border-dashed flex items-center justify-center text-slate-300 text-2xl">🖼️</div>'}
+          <div class="flex-1">
+            <input id="ai-ref" type="file" accept="image/*" class="text-xs w-full">
+            ${A.reference_url ? '<button id="ai-ref-clear" class="mt-1 text-xs text-rose-500">เอารูปต้นแบบออก</button>' : ''}
+            <p class="text-[11px] text-slate-400 mt-1">ระบบจะพยายามทำทุกรูปให้สไตล์ใกล้รูปนี้</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 mt-4 sticky top-0 bg-slate-50 py-2 z-10">
+      ${[['item', '🎒 ไอเทม'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
+      <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
+      <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
+      <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
+      <button id="ai-run" class="px-4 py-2 rounded-xl text-sm font-bold text-white ${aiBusy ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-500 to-violet-500'}" ${aiBusy ? 'disabled' : ''}>✨ สร้างรูปที่เลือก (${sel})</button>
+      ${aiBusy ? '<button id="ai-stop" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white">⏹ หยุด</button>' : ''}
+    </div>
+    <div class="bg-white rounded-2xl border overflow-x-auto mt-1">
+      <table class="w-full">${rows || '<tr><td class="p-6 text-center text-slate-400 text-sm">ไม่มีรายการ</td></tr>'}</table>
+    </div>`;
+  }
+
+  function bindAi() {
+    document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { readForm(); aiFilter = b.dataset.filter; render(); });
+    const s = $('ai-search'); s.oninput = () => { aiSearch = s.value; const pos = s.selectionStart; render(); const s2 = $('ai-search'); s2.focus(); s2.setSelectionRange(pos, pos); };
+    $('ai-all').onclick = () => { aiVisible().forEach(r => r.checked = true); render(); };
+    $('ai-none').onclick = () => { aiRows.forEach(r => r.checked = false); render(); };
+    $('ai-run').onclick = () => runBatch(aiRows.filter(r => r.checked));
+    if ($('ai-stop')) $('ai-stop').onclick = () => { aiStop = true; toast('จะหยุดหลังรูปที่กำลังสร้างเสร็จ'); };
+    $('ai-savestyle').onclick = saveSettings;
+    $('ai-ref').onchange = uploadReference;
+    if ($('ai-ref-clear')) $('ai-ref-clear').onclick = () => { S.ai.reference_url = ''; saveSettings(); };
+    document.querySelectorAll('[data-chk]').forEach(x => x.onchange = () => { aiRows[+x.dataset.chk].checked = x.checked; render(); });
+    document.querySelectorAll('[data-prompt]').forEach(t => t.onchange = () => savePrompt(aiRows[+t.dataset.prompt], t.value));
+    document.querySelectorAll('[data-gen]').forEach(b => b.onclick = () => runBatch([aiRows[+b.dataset.gen]]));
+    document.querySelectorAll('[data-ver]').forEach(sel => sel.onchange = () => {
+      const r = aiRows[+sel.dataset.ver]; const v = r.versions[+sel.value];
+      if (v && confirm('ใช้รูปเวอร์ชันนี้แทนรูปปัจจุบัน?')) applyImage(r, v.image_url).then(() => { toast('เปลี่ยนรูปแล้ว'); render(); });
+    });
+  }
+
+  async function savePrompt(r, text) {
+    r.prompt = text;
+    try {
+      if (r.type === 'item') await db().from('items').update({ image_prompt: text }).eq('id', r.id);
+      if (r.type === 'skin') { const [cls, lv] = r.id.split('|'); await db().from('level_skins').update({ image_prompt: text }).eq('character_class', cls).eq('level', lv); }
+    } catch (e) { /* ยังไม่มีคอลัมน์ ก็ใช้ในรอบนี้ได้ */ }
+  }
+
+  async function uploadReference() {
+    const f = $('ai-ref').files[0]; if (!f) return;
+    try {
+      const name = `ai/reference_${Date.now()}.${(f.name.split('.').pop() || 'png').toLowerCase()}`;
+      const { error } = await db().storage.from('items').upload(name, f, { upsert: true, contentType: f.type });
+      if (error) throw error;
+      S.ai.reference_url = db().storage.from('items').getPublicUrl(name).data.publicUrl;
+      await saveSettings();
+    } catch (e) { toast('อัปโหลดรูปต้นแบบไม่ได้: ' + e.message, false); }
+  }
+
+  // รหัสครูสำหรับเรียก API สร้างรูป (เก็บเฉพาะในแท็บนี้ ปิดแท็บแล้วหาย)
+  function getCred() {
+    try { const c = JSON.parse(sessionStorage.getItem('sq_admin_cred') || 'null'); if (c && c.u && c.p) return c; } catch (e) { }
+    const u = prompt('ยืนยันตัวตนครูก่อนสร้างรูป\nUsername:'); if (!u) return null;
+    const p = prompt('Password:'); if (!p) return null;
+    const c = { u: u.trim(), p: p.trim() }; sessionStorage.setItem('sq_admin_cred', JSON.stringify(c)); return c;
+  }
+
+  function buildPrompt(r) {
+    const A = S.ai;
+    const kind = r.type === 'item'
+      ? 'A single game item icon, centered, whole object visible, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
+      : r.type === 'skin'
+        ? 'A single full-body character, front 3/4 view, centered, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
+        : 'Game cover illustration, wide landscape composition, colorful scene with cute characters, large bold game title text';
+    const ref = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
+    return `${A.style}${ref}\n${kind}.\nSubject: ${r.prompt}`;
+  }
+
+  async function b64ToBlob(b64, type) { const res = await fetch(`data:${type};base64,${b64}`); return await res.blob(); }
+
+  async function applyImage(r, url) {
+    let q;
+    if (r.type === 'item') q = db().from('items').update({ image_icon: url }).eq('id', r.id);
+    else if (r.type === 'game') q = db().from('games').update({ cover_image: url }).eq('id', r.id);
+    else { const [cls, lv] = r.id.split('|'); q = db().from('level_skins').update({ skin_url: url }).eq('character_class', cls).eq('level', lv); }
+    const { error } = await q; if (error) throw error;
+    r.image = url;
+  }
+
+  async function generateOne(r, cred) {
+    r.status = '⏳ กำลังสร้าง...'; render();
+    const transparent = r.type !== 'game' && S.ai.transparent_items;
+    const resp = await fetch('/api/generate-image', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', transparent, size: r.type === 'game' ? '1536x1024' : '1024x1024' })
+    });
+    const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
+    if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+    if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
+    const type = out.format === 'png' ? 'image/png' : 'image/webp';
+    const blob = await b64ToBlob(out.b64, type);
+    const path = `ai/${r.type}_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.${out.format}`;
+    const up = await db().storage.from('items').upload(path, blob, { contentType: type, upsert: true });
+    if (up.error) throw up.error;
+    const url = db().storage.from('items').getPublicUrl(path).data.publicUrl;
+    await applyImage(r, url);
+    try {
+      const { data } = await db().from('image_versions').insert([{ target_type: r.type, target_id: r.id, image_url: url, prompt: r.prompt }]).select().single();
+      if (data) r.versions.unshift(data);
+    } catch (e) { /* ยังไม่ได้รัน SQL: ไม่มีประวัติ แต่รูปใช้ได้แล้ว */ }
+    r.status = '✅ เสร็จ';
+  }
+
+  async function runBatch(list) {
+    if (aiBusy) return;
+    readForm();
+    if (!list.length) { toast('ยังไม่ได้เลือกรายการ', false); return; }
+    if (list.length > 1 && !confirm(`สร้างรูป ${list.length} รูป (คิดค่าใช้จ่ายตามจำนวนรูป) ต้องการเริ่มไหม?`)) return;
+    const cred = getCred(); if (!cred) return;
+    aiBusy = true; aiStop = false; render();
+    let ok = 0, fail = 0;
+    for (const r of list) {
+      if (aiStop) { r.status = '⏹ หยุดแล้ว'; continue; }
+      try { await generateOne(r, cred); ok++; r.checked = false; }
+      catch (e) { r.status = '❌ ' + e.message; fail++; if (/รหัสครู/.test(e.message)) { aiStop = true; } }
+      render();
+    }
+    aiBusy = false; render();
+    toast(`สร้างเสร็จ ${ok} รูป${fail ? ` · ไม่สำเร็จ ${fail}` : ''}`, fail === 0);
+  }
+
+  // ---------------------------------------------------------------
+  // ปุ่มเข้าในหน้าแอดมิน
+  // ---------------------------------------------------------------
+  function addButtons() {
+    const grid = document.querySelector('#admin-dashboard section .grid.grid-cols-2');
+    if (!grid || $('sqx-btn-settings')) return;
+    const mk = (id, icon, title, sub, color, tab) => {
+      const b = document.createElement('button');
+      b.id = id;
+      b.className = 'bg-white rounded-xl p-3 flex items-center gap-2.5 shadow-sm border-2 border-violet-200 hover:border-violet-400 transition-colors text-left';
+      b.innerHTML = `<div class="w-8 h-8 rounded-full ${color} flex items-center justify-center shrink-0 text-lg">${icon}</div><div><p class="text-xs font-bold text-slate-700 leading-tight">${title}</p><p class="text-[9px] text-slate-400">${sub}</p></div>`;
+      b.onclick = () => openPanel(tab);
+      grid.prepend(b);
+    };
+    mk('sqx-btn-ai', '🎨', 'สร้างรูปด้วย AI', 'ไอเทม ตัวละคร ปกเกม', 'bg-violet-50', 'ai');
+    mk('sqx-btn-settings', '⚙️', 'ศูนย์ตั้งค่าระบบ', 'เลเวล กล่องสุ่ม ดันเจี้ยน', 'bg-sky-50', 'level');
+  }
+
+  window.openSystemSettings = openPanel;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButtons); else addButtons();
+})();

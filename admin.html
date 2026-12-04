@@ -1039,6 +1039,8 @@
             // ล็อกอินสำเร็จ เก็บสถานะและชื่อครูไว้ในระบบเครื่อง
             localStorage.setItem('admin_logged_in', 'true');
             localStorage.setItem('admin_name', data.full_name);
+            // ใช้ยืนยันตัวตนตอนกดสร้างรูป AI (หายเมื่อปิดแท็บ)
+            sessionStorage.setItem('sq_admin_cred', JSON.stringify({ u: user, p: pwd }));
             
             showDashboard();
         } catch (err) {
@@ -1071,6 +1073,7 @@
 
     function logoutAdmin() {
         localStorage.removeItem('admin_logged_in');
+        sessionStorage.removeItem('sq_admin_cred');
         window.location.reload();
     }
 
@@ -2851,5 +2854,6 @@ async function updatePlayerProfileDisplay(currentLevel) {
         } catch (e) { console.error(e); }
     }
 </script>
+<script src="admin-extra.js"></script>
 </body>
 </html>
