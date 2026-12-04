@@ -534,7 +534,7 @@
     const f = $('ai-ref').files[0]; if (!f) return;
     try {
       const name = `ai/reference_${Date.now()}.${(f.name.split('.').pop() || 'png').toLowerCase()}`;
-      const { error } = await db().storage.from('items').upload(name, f, { upsert: true, contentType: f.type });
+      const { error } = await db().storage.from('items').upload(name, f, { contentType: f.type });
       if (error) throw error;
       S.ai.reference_url = db().storage.from('items').getPublicUrl(name).data.publicUrl;
       await saveSettings();
@@ -588,7 +588,7 @@
     const type = out.format === 'png' ? 'image/png' : 'image/webp';
     const blob = await b64ToBlob(out.b64, type);
     const path = `ai/${r.type}_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.${out.format}`;
-    const up = await db().storage.from('items').upload(path, blob, { contentType: type, upsert: true });
+    const up = await db().storage.from('items').upload(path, blob, { contentType: type });
     if (up.error) throw up.error;
     const url = db().storage.from('items').getPublicUrl(path).data.publicUrl;
     await applyImage(r, url);
