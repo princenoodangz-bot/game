@@ -147,6 +147,7 @@
     ['gacha', '🎁 กล่องสุ่ม'],
     ['weekly', '🏷️ ไอเทมประจำสัปดาห์'],
     ['ai', '🎨 สร้างรูป AI']
+      ['theme', '🌗 พื้นหลังกลางวัน/คืน'],
   ];
   async function setTab(t) {
     readForm();
@@ -173,6 +174,7 @@
     else if (activeTab === 'coop') body.innerHTML = viewCoop();
     else if (activeTab === 'gacha') body.innerHTML = viewGacha();
     else if (activeTab === 'weekly') body.innerHTML = viewWeekly();
+    else if (activeTab === 'theme') body.innerHTML = viewTheme();
     else body.innerHTML = viewAi();
     bindTab();
   }
@@ -255,6 +257,78 @@
       ${num('dg-bonus', 'โบนัสรางวัลต่อผู้เล่นเพิ่ม', D.perPlayerBonus, 0.05, '0.25 = ยิ่งคนเยอะยิ่งได้มาก +25%/คน')}
     </div>
     <p class="text-xs text-slate-400 mt-3">ความยากและรางวัลของดันเจี้ยนจะคูณเพิ่มตามขั้นเลเวลของแท็บแรกด้วย</p>`;
+  }
+
+  // ---------------- แท็บ: พื้นหลังกลางวัน/กลางคืน ----------------
+  const THEME_PROMPT = {
+    day: 'Vertical (portrait) cute pixel-art style daytime sky background for a kids game app: bright blue sky, fluffy white pixel clouds, soft green hills at the bottom, sunny and cheerful, calm empty space in the middle for UI, no characters, no text, no watermark',
+    night: 'Vertical (portrait) cute pixel-art style night sky background for a kids game app: deep indigo and purple sky, many twinkling stars, a glowing crescent moon, soft silhouette hills at the bottom, calm empty space in the middle for UI, no characters, no text, no watermark'
+  };
+  function viewTheme() {
+    const T = Object.assign({ mode: 'auto', dayUrl: '', nightUrl: '', dayPrompt: THEME_PROMPT.day, nightPrompt: THEME_PROMPT.night }, S.theme || {});
+    const card = (k, title, icon) => `
+      <div class="bg-white border rounded-2xl p-3">
+        <h4 class="font-bold text-slate-700 mb-2">${icon} ${title}</h4>
+        <div class="w-full aspect-[9/16] max-h-72 rounded-xl border bg-slate-100 overflow-hidden mb-2 flex items-center justify-center">
+          ${T[k + 'Url'] ? `<img src="${esc(T[k + 'Url'])}" class="w-full h-full object-cover">` : '<span class="text-xs text-slate-400">ยังไม่ตั้งรูป (ใช้พื้นหลังพิกเซลค่าเริ่มต้น)</span>'}
+        </div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">อัปโหลดรูปเอง</label>
+        <input id="th-file-${k}" type="file" accept="image/*" class="text-xs w-full mb-2">
+        <label class="block text-xs font-bold text-slate-500 mb-1">คำสั่งสร้างรูปด้วย AI</label>
+        <textarea id="th-prompt-${k}" rows="4" class="w-full px-3 py-2 border rounded-xl text-xs">${esc(T[k + 'Prompt'])}</textarea>
+        <div class="flex gap-2 mt-2">
+          <button id="th-gen-${k}" class="flex-1 px-3 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-violet-500 ${aiBusy ? 'opacity-50' : ''}" ${aiBusy ? 'disabled' : ''}>✨ สร้างด้วย AI</button>
+          ${T[k + 'Url'] ? `<button id="th-clear-${k}" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border text-rose-500">เอารูปออก</button>` : ''}
+        </div>
+        <div id="th-status-${k}" class="text-xs text-slate-500 mt-1"></div>
+      </div>`;
+    return `
+    <h3 class="font-bold text-slate-700 mb-2">🌗 พื้นหลังหน้าแดชบอร์ดนักเรียน</h3>
+    <div class="mb-3">
+      <label class="block text-xs font-bold text-slate-500 mb-1">โหมดการสลับ</label>
+      <select id="th-mode" class="px-3 py-2 border rounded-xl text-sm">
+        <option value="auto" ${T.mode === 'auto' ? 'selected' : ''}>อัตโนมัติตามเวลา (06:00–18:00 กลางวัน)</option>
+        <option value="day" ${T.mode === 'day' ? 'selected' : ''}>บังคับกลางวันเสมอ</option>
+        <option value="night" ${T.mode === 'night' ? 'selected' : ''}>บังคับกลางคืนเสมอ</option>
+      </select>
+      <p class="text-[11px] text-slate-400 mt-1">นักเรียนกดปุ่ม ☀️/🌙 สลับเองบนเครื่องตัวเองได้ · รูปแนะนำแนวตั้ง (สร้างด้วย AI จะได้ขนาด 1024×1536) · อย่าลืมกด "บันทึก" ตอนเลือกโหมด</p>
+    </div>
+    <div class="grid md:grid-cols-2 gap-3">${card('day', 'กลางวัน', '☀️')}${card('night', 'กลางคืน', '🌙')}</div>`;
+  }
+  async function themeSaveUrl(k, url) {
+    S.theme = Object.assign({}, S.theme || {}, { [k + 'Url']: url });
+    await saveSettings();
+  }
+  function bindTheme() {
+    ['day', 'night'].forEach(k => {
+      const st = msg => { const e = $('th-status-' + k); if (e) e.textContent = msg; };
+      const pr = $('th-prompt-' + k);
+      if (pr) pr.onchange = () => { S.theme = Object.assign({}, S.theme || {}, { [k + 'Prompt']: pr.value }); };
+      const f = $('th-file-' + k);
+      if (f) f.onchange = async () => {
+        const file = f.files[0]; if (!file) return;
+        st('⏳ กำลังอัปโหลด...');
+        try {
+          const path = `theme/${k}_${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`;
+          const up = await db().storage.from('items').upload(path, file, { contentType: file.type });
+          if (up.error) throw up.error;
+          await themeSaveUrl(k, db().storage.from('items').getPublicUrl(path).data.publicUrl);
+        } catch (e) { st('❌ ' + e.message); }
+      };
+      const g = $('th-gen-' + k);
+      if (g) g.onclick = async () => {
+        const cred = getCred(); if (!cred) return;
+        const prompt = (pr && pr.value.trim()) || THEME_PROMPT[k];
+        S.theme = Object.assign({}, S.theme || {}, { [k + 'Prompt']: prompt });
+        const r = { type: 'scene', id: 'bg_' + k, prompt, versions: [], portrait: true, themeKey: k, status: '' };
+        aiBusy = true; st('⏳ กำลังสร้างรูป (ประมาณ 30–60 วินาที)...');
+        try { await generateOne(r, cred, st); toast('สร้างพื้นหลังเสร็จแล้ว ✅'); }
+        catch (e) { st('❌ ' + e.message); toast(e.message, false); }
+        aiBusy = false; render();
+      };
+      const c = $('th-clear-' + k);
+      if (c) c.onclick = async () => { await themeSaveUrl(k, ''); render(); };
+    });
   }
 
   // ---------------- แท็บ: กล่องสุ่ม ----------------
@@ -360,6 +434,7 @@
         odds: { common: n(`gb-common-${i}`, 0), rare: n(`gb-rare-${i}`, 0), epic: n(`gb-epic-${i}`, 0), legendary: n(`gb-legendary-${i}`, 0) }
       }));
     }
+    if (activeTab === 'theme' && $('th-mode')) S.theme = Object.assign({}, S.theme || {}, { mode: $('th-mode').value });
     if (activeTab === 'weekly' && $('w-enabled')) {
       const s = val('w-start'), e = val('w-end');
       S.weekly = { enabled: c('w-enabled', true), auto: c('w-auto', true), discount: Math.min(90, Math.max(1, n('w-discount', 20))),
@@ -385,6 +460,7 @@
       ['common', 'rare', 'epic', 'legendary'].forEach(k => document.querySelectorAll(`[id^="gb-${k}-"]`).forEach(inp => inp.onchange = () => { readForm(); render(); }));
     }
     if (activeTab === 'weekly') $('w-autoset').onclick = autoWeekly;
+    if (activeTab === 'theme') bindTheme();
     if (activeTab === 'level') document.querySelectorAll('#sqx-body input').forEach(i => i.onchange = () => { readForm(); render(); });
     if (activeTab === 'ai') bindAi();
   }
@@ -551,6 +627,7 @@
 
   function buildPrompt(r) {
     const A = S.ai;
+    if (r.themeKey) return r.prompt;
     const kind = r.type === 'item'
       ? 'A single game item icon, centered, whole object visible, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
       : r.type === 'skin'
@@ -567,6 +644,7 @@
   async function applyImage(r, url) {
     let q;
     if (r.type === 'item') q = db().from('items').update({ image_icon: url }).eq('id', r.id);
+    else if (r.themeKey) { await themeSaveUrl(r.themeKey, url); r.image = url; return; }
     else if (r.type === 'scene') { S.dungeon = Object.assign({}, S.dungeon, { bgUrl: url }); await saveSettings(); r.image = url; return; }
     else if (r.type === 'game') q = db().from('games').update({ cover_image: url }).eq('id', r.id);
     else { const [cls, lv] = r.id.split('|'); q = db().from('level_skins').update({ skin_url: url }).eq('character_class', cls).eq('level', lv); }
@@ -574,13 +652,13 @@
     r.image = url;
   }
 
-  async function generateOne(r, cred) {
-    r.status = '⏳ กำลังสร้าง...'; render();
+  async function generateOne(r, cred, onStatus) {
+    r.status = '⏳ กำลังสร้าง...'; if (!r.themeKey) render();
     const wide = r.type === 'game' || r.type === 'scene';
     const transparent = !wide && S.ai.transparent_items;
     const resp = await fetch('/api/generate-image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', model: S.ai.model || 'gpt-image-1', transparent, size: wide ? '1536x1024' : '1024x1024' })
+      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', model: S.ai.model || 'gpt-image-1', transparent, size: r.portrait ? '1024x1536' : (wide ? '1536x1024' : '1024x1024') })
     });
     const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
     if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');

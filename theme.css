@@ -52,3 +52,23 @@ body{font-family:'Kanit','Prompt',sans-serif !important;background:var(--sq-bg1)
 
 /* game cards */
 .sq-gamecard{border:2px solid rgba(255,255,255,.7);box-shadow:0 10px 26px rgba(10,5,50,.4) !important;cursor:pointer}
+
+
+/* ===== ธีมกลางวัน/กลางคืน (ตั้งค่าได้จากหน้าแอดมิน) ===== */
+.sq-app.sq-day{
+  background:
+    radial-gradient(90px 34px at 18% 12%,rgba(255,255,255,.9),transparent 70%),
+    radial-gradient(120px 40px at 72% 20%,rgba(255,255,255,.85),transparent 70%),
+    radial-gradient(100px 36px at 40% 38%,rgba(255,255,255,.7),transparent 70%),
+    radial-gradient(520px 260px at 50% 105%,rgba(74,170,90,.55),transparent 70%),
+    linear-gradient(180deg,#2f8fe6,#6cc3ff 60%,#a9e0ff) !important;
+}
+.sq-app.sq-day::before{opacity:0 !important}
+.sq-app.sq-hasbg{background-size:cover !important;background-position:center top !important;background-repeat:no-repeat !important}
+#sq-theme-btn{position:fixed;right:12px;bottom:104px;z-index:60;width:42px;height:42px;border-radius:12px;border:2px solid rgba(255,255,255,.85);background:rgba(15,12,41,.55);backdrop-filter:blur(8px);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#sq-theme-btn:active{transform:translateY(2px);box-shadow:none}
+
+/* ===== หน้าต่างเต็มจอ (ร้านค้า อันดับ ภารกิจ โปรไฟล์) ===== */
+#modal-lb,#modal-shop,#modal-quest-board,#modal-profile{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;justify-content:stretch !important;align-items:stretch !important}
+#modal-lb-content,#modal-shop-content,#modal-quest-content,#modal-profile-content{max-width:none !important;width:100% !important;height:100vh !important;height:100dvh !important;border-radius:0 !important;box-shadow:none !important}
+#modal-lb-content>div:first-child,#modal-shop-content>div:first-child,#modal-quest-content>div:first-child,#modal-profile-content>div:first-child{border-radius:0 !important;padding-top:max(1rem,env(safe-area-inset-top)) !important}

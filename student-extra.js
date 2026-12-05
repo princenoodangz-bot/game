@@ -48,6 +48,37 @@
     return Math.max(0, Math.round(L.baseEnergy + tier * L.energyStep));
   };
 
+
+  // ---------------------------------------------------------------
+  // ธีมพื้นหลังกลางวัน/กลางคืน (แอดมินตั้งรูปได้ นักเรียนกดสลับเองได้)
+  // ---------------------------------------------------------------
+  function themeIsDay() {
+    const T = S.theme || {};
+    let pick = null; try { pick = localStorage.getItem('sq_theme_pick'); } catch (e) { }
+    if (pick === 'day' || pick === 'night') return pick === 'day';
+    if (T.mode === 'day') return true;
+    if (T.mode === 'night') return false;
+    const h = new Date().getHours(); return h >= 6 && h < 18;
+  }
+  window.sqApplyTheme = function () {
+    const app = document.querySelector('.sq-app'); if (!app) return;
+    const T = S.theme || {}, day = themeIsDay(), url = day ? T.dayUrl : T.nightUrl;
+    app.classList.toggle('sq-day', day);
+    app.classList.toggle('sq-hasbg', !!url);
+    app.style.backgroundImage = url ? `linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.3)), url("${url}")` : '';
+    document.documentElement.style.background = day ? '#2f8fe6' : '';
+    let b = document.getElementById('sq-theme-btn');
+    if (!b) {
+      b = document.createElement('button'); b.id = 'sq-theme-btn'; b.type = 'button';
+      b.onclick = () => { try { localStorage.setItem('sq_theme_pick', themeIsDay() ? 'night' : 'day'); } catch (e) { } window.sqApplyTheme(); };
+      document.body.appendChild(b);
+    }
+    b.textContent = day ? '☀️' : '🌙'; b.title = day ? 'สลับเป็นกลางคืน' : 'สลับเป็นกลางวัน';
+  };
+  (async () => { try { await refreshSettings(); } catch (e) { } window.sqApplyTheme(); })();
+  document.addEventListener('DOMContentLoaded', () => window.sqApplyTheme());
+  setInterval(() => { if (document.querySelector('.sq-app')) window.sqApplyTheme(); }, 600000);
+
   // ---------------------------------------------------------------
   // ไอเทมประจำสัปดาห์
   // ---------------------------------------------------------------
