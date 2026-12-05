@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="items.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="dungeon-items.js"></script>
 <script src="dungeon3d.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -67,6 +68,14 @@
   .float { position: fixed; pointer-events: none; font-size: 34px; color: #f43f5e; animation: up 0.9s forwards; z-index: 50; text-shadow: 0 2px 0 #fff; }
   @keyframes up { to { transform: translateY(-80px); opacity: 0; } }
 
+  /* ไอเท็มในดันเจี้ยน */
+  #g-inv { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; min-height: 0; }
+  .inv-b { border: 2px solid #fff; background: rgba(15,10,40,.6); padding: 4px 6px; cursor: pointer; clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px)); }
+  .inv-b:active { transform: translateY(2px); }
+  .inv-tag { color: #fde047; font-size: 12px; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  #item-tag { font-size: 14px; text-align: center; color: #fde047; margin-bottom: 4px; text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+  body.dgfull #g-inv { position: absolute; left: 6px; bottom: 100%; margin-bottom: 6px; }
+  body.dgfull #dg-bottom > #item-tag { grid-column: 1 / -1; margin-bottom: 2px; }
   /* ===== โหมดเต็มจอของดันเจี้ยน (ฉาก 3D เต็มหน้าจอ, โจทย์/ปุ่มโปร่งใสซ้อนทับ) ===== */
   #dg-exit, #combo { display: none; }
   body.dgfull { padding: 0; overflow: hidden; min-height: 100dvh; }
@@ -84,9 +93,12 @@
   body.dgfull #dg-bottom .q { font-size: 34px; margin: 2px 0 8px; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.5); }
   body.dgfull #dg-bottom { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 6px 8px 8px; }
   body.dgfull #dg-bottom > .row, body.dgfull #dg-bottom > .q { grid-column: 1 / -1; }
+  body.dgfull #dg-bottom > #item-tag { grid-row: 1; }
+  body.dgfull #dg-bottom > .row { grid-row: 2; }
+  body.dgfull #dg-bottom > .q { grid-row: 3; }
   body.dgfull #dg-bottom .q { font-size: 26px; margin: 0 0 6px; }
-  body.dgfull #dg-bottom .players { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; max-width: 96px; justify-content: center; }
-  body.dgfull #dg-bottom .choices { grid-column: 2; grid-row: 3; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  body.dgfull #dg-bottom .players { grid-column: 1; grid-row: 4; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; max-width: 96px; justify-content: center; }
+  body.dgfull #dg-bottom .choices { grid-column: 2; grid-row: 4; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   /* รายชื่อ: วงกลมเล็กใส่รูปอย่างเดียว */
   body.dgfull #dg-bottom .pl { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.7); background: rgba(255,255,255,.35); justify-content: center; overflow: visible; }
   body.dgfull #dg-bottom .pl.me { border-color: #818cf8; }
@@ -195,6 +207,8 @@
         <div style="font-size:18px;color:#4f46e5" id="qz-team"></div>
       </div>
       <div id="dg-bottom">
+        <div id="g-inv"></div>
+        <div id="item-tag" class="hidden"></div>
       <div class="row" style="justify-content:space-between;margin-top:10px"><span class="timer" id="g-timer"></span><span class="timer" id="g-msg"></span></div>
       <div class="q" id="g-q">…</div>
       <div class="choices" id="g-choices"></div>
@@ -266,6 +280,17 @@ if (!DG.enabled) document.querySelectorAll('.b-red').forEach(b => { b.disabled =
 // โจทย์คณิต (ยากขึ้นตามเลเวล)
 // ===================================================================
 function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function makeHardQuestion() {
+  const t = LV.tier, op = ['+', '-', '×', '×'][rnd(0, 3)];
+  let a, b, ans;
+  if (op === '+') { a = rnd(40, 120 + t * 60); b = rnd(40, 120 + t * 60); ans = a + b; }
+  else if (op === '-') { a = rnd(100, 250 + t * 80); b = rnd(30, a - 10); ans = a - b; }
+  else { a = rnd(6, 12 + t * 2); b = rnd(6, 13 + t); ans = a * b; }
+  const set = new Set([ans]);
+  while (set.size < 4) { const d = ans + rnd(-12, 12); if (d > 0 && d !== ans) set.add(d); }
+  const choices = [...set].sort(() => Math.random() - .5);
+  return { id: Date.now() + '' + rnd(100, 999), text: `${a} ${op} ${b} = ?`, choices, answer: choices.indexOf(ans) };
+}
 function makeQuestion() {
   const t = LV.tier;
   const ops = t === 0 ? ['+', '-', '×'] : t === 1 ? ['+', '-', '×', '÷'] : ['+', '-', '×', '÷', '×'];
@@ -402,7 +427,7 @@ function hostStart() {
   players.forEach(p => H.scores[p.id] = 0);
   if (roomMode === 'dungeon') {
     const max = Math.round(DG.bossHp * (1 + DG.hpPerPlayer * (n - 1)) * LV.diff);
-    Object.assign(H, { bossMax: max, bossHp: max, teamMax: 100, teamHp: 100, endsAt: Date.now() + DG.timeLimit * 1000, nextAttack: Date.now() + 9000 });
+    Object.assign(H, { inv: {}, boost: {}, shield: 0, qCount: 0, bossMax: max, bossHp: max, teamMax: 100, teamHp: 100, endsAt: Date.now() + DG.timeLimit * 1000, nextAttack: Date.now() + 9000 });
   } else {
     H.teamScore = 0;
   }
@@ -416,14 +441,18 @@ function hostPublic(extra) {
   const q = H.q ? { id: H.q.id, text: H.q.text, choices: H.q.choices } : null;
   send('state', Object.assign({
     phase: H.mode, players: H.players, scores: H.scores, q, turnId: H.mode === 'quiz' ? H.players[H.turn % H.players.length].id : null,
-    streak: H.streak || {}, round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
+    streak: H.streak || {}, inv: H.inv || {}, boost: H.boost || {}, shield: H.shield || 0,
+    itemType: H.q ? H.q.itemType || null : null, itemTaken: H.q ? H.q.taken || null : null, round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
     bossHp: H.bossHp, bossMax: H.bossMax, teamHp: H.teamHp, teamMax: H.teamMax, endsAt: H.endsAt, qEndsAt: H.qEndsAt, answered: Object.keys(H.answered)
   }, extra || {}));
 }
 
 function hostNextQuestion() {
-  H.q = makeQuestion(); H.answered = {};
-  H.qEndsAt = Date.now() + (H.mode === 'quiz' ? 15000 : Math.max(6000, 12000 / LV.diff));
+  let itemQ = false;
+  if (H.mode === 'dungeon') { H.qCount = (H.qCount || 0) + 1; itemQ = H.qCount >= 3 && H.qCount % 3 === 0; }
+  H.q = itemQ ? makeHardQuestion() : makeQuestion(); H.answered = {};
+  if (itemQ) H.q.itemType = DG_ITEM_TYPES[rnd(0, DG_ITEM_TYPES.length - 1)];
+  H.qEndsAt = Date.now() + (H.mode === 'quiz' ? 15000 : Math.max(6000, 12000 / LV.diff) + (itemQ ? 6000 : 0));
   H.revealing = false;
   hostPublic();
 }
@@ -447,7 +476,8 @@ function hostLoop() {
   if (H.mode === 'dungeon') {
     if (now > H.endsAt) return hostEnd(false, 'หมดเวลา บอสหนีไปแล้ว');
     if (now > H.nextAttack) {
-      const dmg = Math.round((8 + rnd(0, 6)) * LV.diff);
+      const dmg = H.shield > 0 ? 0 : Math.round((8 + rnd(0, 6)) * LV.diff);
+      if (H.shield > 0) H.shield--;
       H.teamHp = Math.max(0, H.teamHp - dmg); H.nextAttack = now + 9000;
       hostPublic({ bossAttack: dmg });
       if (H.teamHp <= 0) return hostEnd(false, 'ทีมพลังหมด');
@@ -473,13 +503,32 @@ on('answer', p => {
     const ok = p.choice === H.q.answer;
     let hit = 0;
     H.streak = H.streak || {};
-    if (ok) { hit = Math.round(rnd(18, 26) * (1 + 0.15 * LV.tier)); H.bossHp = Math.max(0, H.bossHp - hit); H.scores[p.id] += hit; H.streak[p.id] = (H.streak[p.id] || 0) + 1; }
+    if (ok) { hit = Math.round(rnd(18, 26) * (1 + 0.15 * LV.tier)); if (H.boost[p.id]) { hit *= 2; H.boost[p.id] = false; } H.bossHp = Math.max(0, H.bossHp - hit); H.scores[p.id] += hit; H.streak[p.id] = (H.streak[p.id] || 0) + 1;
+      if (H.q.itemType && !H.q.taken) { H.q.taken = p.id; H.inv[p.id] = (H.inv[p.id] || []).concat(H.q.itemType).slice(-3); } }
     else { H.teamHp = Math.max(0, H.teamHp - 6); H.streak[p.id] = 0; }
     if (H.bossHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(true); }
     if (H.teamHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(false, 'ทีมพลังหมด'); }
     if (Object.keys(H.answered).length >= H.players.length) hostReveal({ hit, hitBy: p.id });
     else hostPublic({ hit, hitBy: p.id });
   }
+});
+
+on('useItem', p => {
+  if (!isHost && !solo) return;
+  if (!H || H.ended || H.mode !== 'dungeon') return;
+  const arr = (H.inv || {})[p.id] || [], i = arr.indexOf(p.type);
+  if (i < 0) return;
+  arr.splice(i, 1);
+  const extra = { used: { type: p.type, by: p.id } };
+  if (p.type === 'bolt') H.boost[p.id] = true;
+  else if (p.type === 'heart') H.teamHp = Math.min(H.teamMax, H.teamHp + 25);
+  else if (p.type === 'shield') H.shield = (H.shield || 0) + 1;
+  else if (p.type === 'ice') H.nextAttack += 6000;
+  else if (p.type === 'bomb') {
+    const dmg = Math.round(H.bossMax * 0.12); H.bossHp = Math.max(0, H.bossHp - dmg); extra.bombDmg = dmg;
+    if (H.bossHp <= 0) { hostPublic(extra); return hostEnd(true); }
+  }
+  hostPublic(extra);
 });
 
 function hostEnd(win, reason) {
@@ -511,6 +560,18 @@ function renderPlayers(s) {
   }).join('');
 }
 
+function useItem(t) { send('useItem', { id: ME ? ME.id : 'me', type: t }); }
+function renderItems(s, myId) {
+  const nm = id => { const p = (s.players || []).find(x => x.id === id); return p ? p.name : ''; };
+  const mine = (s.inv || {})[myId] || [];
+  $('g-inv').innerHTML = mine.map(t => `<button class="inv-b" type="button" title="${esc(DG_ITEMS[t].name)} — ${esc(DG_ITEMS[t].desc)}" onclick="useItem('${t}')">${dgItemSvg(t, 26)}</button>`).join('')
+    + ((s.boost || {})[myId] ? `<span class="inv-tag">${dgItemSvg('bolt', 14)} ×2 พร้อมแล้ว!</span>` : '');
+  const tag = $('item-tag');
+  if (s.itemType && s.reveal === undefined && !s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = `✨ โจทย์ไอเท็ม! ตอบถูกคนแรกได้ ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}`; }
+  else if (s.itemType && s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = `${esc(nm(s.itemTaken))} ได้ ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}!`; }
+  else tag.classList.add('hidden');
+  if (s.used) $('g-msg').textContent = `${nm(s.used.by)} ใช้ ${DG_ITEMS[s.used.type].name}!`;
+}
 let d3tried = false;
 function showCombo(n) {
   const c = $('combo'); if (!c || n < 2) return;
@@ -524,7 +585,7 @@ function renderGame(s) {
     $('boss-bar').style.width = Math.max(0, s.bossHp / s.bossMax * 100) + '%';
     $('boss-hp').textContent = `${s.bossHp}/${s.bossMax}`;
     $('team-bar').style.width = Math.max(0, s.teamHp / s.teamMax * 100) + '%';
-    $('team-hp').textContent = `${s.teamHp}/${s.teamMax}`;
+    $('team-hp').innerHTML = `${s.teamHp}/${s.teamMax}` + (s.shield ? ' ' + dgItemSvg('shield', 14) + '×' + s.shield : '');
     if (window.Dungeon3D) {
       if (!d3tried) { d3tried = true; const st = $('stage3d'); if (DG.bgUrl) st.style.backgroundImage = `url("${DG.bgUrl}")`; st.classList.remove('hidden'); $('boss').classList.add('hidden'); Dungeon3D.start(st, () => { $('boss').classList.remove('hidden'); document.body.classList.remove('dgfull'); }, !!DG.bgUrl);
       if (Dungeon3D.ready) { document.body.classList.add('dgfull'); setTimeout(() => window.dispatchEvent(new Event('resize')), 50); }
@@ -534,6 +595,9 @@ function renderGame(s) {
     }
     if (s.hit) showCombo((s.streak || {})[s.hitBy] || 1);
     if (s.hit) { const b = window.Dungeon3D && Dungeon3D.ready ? $('stage3d') : $('boss'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); floatText('-' + s.hit, b); }
+    renderItems(s, myId);
+    if (s.bossAttack === 0) $('g-msg').textContent = '🛡️ โล่กันการโจมตีของบอสไว้ได้!';
+    if (s.bombDmg) floatText('💣 -' + s.bombDmg, window.Dungeon3D && Dungeon3D.ready ? $('stage3d') : $('boss'), '#f97316');
     if (s.bossAttack) { floatText('💥 -' + s.bossAttack, $('team-bar'), '#16a34a'); $('g-msg').textContent = `บอสโจมตี! ทีมเสียพลัง ${s.bossAttack}`; }
   } else {
     const turnP = (s.players || []).find(p => p.id === s.turnId);

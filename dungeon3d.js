@@ -78,20 +78,36 @@ window.Dungeon3D = (function () {
     return g;
   }
 
-  // ---------- นักเรียนตัวกล่อง ----------
+  // ---------- นักเรียนตัวกล่องพิกเซล (มองจากด้านหลัง ถือปืนเวทไปทางมังกร) ----------
+  const HAIR = [0x3b2a1a, 0x111418, 0xb54a00, 0xf5c518];
   function makeHero(color, i) {
-    const g = new THREE.Group();
-    box(.28, .5, .28, 0x4b5360, -.17, .25, 0, g); box(.28, .5, .28, 0x4b5360, .17, .25, 0, g);
-    box(.72, .7, .42, color, 0, .85, 0, g);
-    box(.55, .55, .55, 0xe0bb7a, 0, 1.5, 0, g);
-    box(.6, .22, .6, color, 0, 1.85, 0, g);
-    box(.62, .2, .1, color, 0, 1.65, .27, g);
-    box(.7, .5, .12, color === 0xf59e0b ? 0xb54a00 : 0xffffff, 0, .9, .27, g); // ผ้าคลุมหลัง
-    const arm = new THREE.Group(); arm.position.set(.5, 1.05, 0); g.add(arm);
-    box(.22, .6, .22, 0xe0bb7a, 0, -.25, 0, arm);
-    box(.12, .12, .8, 0x7a8494, 0, -.5, -.45, arm);
-    box(.22, .22, .22, color, 0, -.5, -.95, arm);
-    box(.22, .6, .22, 0xe0bb7a, -.5, .8, 0, g);
+    const g = new THREE.Group(), skin = 0xe0bb7a, dark = 0x2b313a, hair = HAIR[i % 4];
+    [-1, 1].forEach(s => {
+      box(.32, .22, .4, dark, s * .2, .11, .04, g);                 // รองเท้า
+      box(.26, .42, .28, 0x4b5360, s * .2, .43, 0, g);              // ขากางเกง
+      box(.3, .16, .42, color, s * .52, 1.3, 0, g);                 // บ่าเสื้อ
+    });
+    box(.78, .12, .46, 0xf5c518, 0, .7, 0, g);                      // เข็มขัด
+    box(.74, .62, .44, color, 0, 1.02, 0, g);                       // ลำตัว
+    box(.76, .1, .46, 0xffffff, 0, 1.2, 0, g);                      // แถบเสื้อ
+    box(.5, .5, .2, 0x8b5a2b, 0, 1.0, .3, g);                       // กระเป๋าเป้
+    box(.5, .1, .22, 0x6b4226, 0, 1.24, .3, g);
+    box(.12, .3, .1, 0xf5c518, .2, .86, .42, g);                    // หัวเข็มขัดเป้
+    box(.6, .58, .58, skin, 0, 1.62, 0, g);                         // หัว
+    box(.66, .52, .22, hair, 0, 1.68, .22, g);                      // ผมด้านหลัง
+    box(.66, .16, .66, hair, 0, 1.96, 0, g);                        // ผมด้านบน
+    box(.14, .3, .66, hair, -.34, 1.74, 0, g); box(.14, .3, .66, hair, .34, 1.74, 0, g); // ผมข้าง
+    box(.7, .12, .7, color, 0, 1.86, 0, g);                         // ผ้าคาดหัว
+    box(.14, .32, .1, color, -.12, 1.62, .4, g); box(.14, .26, .1, color, .14, 1.58, .4, g); // ชายผ้า
+    [-1, 1].forEach(s => { box(.1, .1, .06, 0xffffff, s * .14, 1.64, -.31, g); box(.06, .06, .06, dark, s * .14, 1.64, -.34, g); }); // ตา
+    box(.22, .52, .22, skin, -.55, 1.0, -.05, g);                    // แขนซ้าย
+    const arm = new THREE.Group(); arm.position.set(.55, 1.2, 0); g.add(arm);   // แขนขวา + ปืน
+    box(.22, .5, .22, skin, 0, -.2, 0, arm);
+    box(.16, .3, .16, dark, 0, -.38, -.1, arm);
+    box(.24, .24, .72, 0x7a8494, 0, -.46, -.5, arm);
+    box(.1, .12, .42, dark, 0, -.46, -1.0, arm);
+    box(.2, .2, .12, basic(color), 0, -.46, -1.26, arm);
+    g.scale.setScalar(1.15);
     g.userData = { i, t: 0, arm };
     return g;
   }
@@ -125,7 +141,7 @@ window.Dungeon3D = (function () {
     [[-6, -4], [-7.5, 0], [-7.5, 3], [6, -4], [7.5, 0], [7.5, 3], [-9, -2], [9, 2], [-4.8, -7], [4.8, -7], [-10, 5], [10, 5]].forEach(([x, z], i) => env.add(tree(x, z, .6 + (i % 3) * .12)));
     scene.add(env);
     lamp(-3.8, 1.2); lamp(3.8, 1.2);
-    dragon = makeDragon(); dragon.position.set(0, 1.9, -2.2); dragon.scale.setScalar(1.1); scene.add(dragon);
+    dragon = makeDragon(); dragon.position.set(0, 2.0, -3.6); dragon.scale.setScalar(1.1); scene.add(dragon);
   }
 
   // ---------- โพสต์โปรเซสพิกเซล ----------
@@ -224,12 +240,65 @@ window.Dungeon3D = (function () {
       const c = cols[k % cols.length];
       const o = box(.5, .5, .5, basic(c), 0, 0, 0);
       o.add(box(.8, .8, .8, basic(0xffffff, { transparent: true, opacity: .3 }), 0, 0, 0));
-      const p = new THREE.Vector3(.5 + (k - (count - 1) / 2) * .35, 1.4, -.9); hero.localToWorld(p); o.position.copy(p);
+      const p = new THREE.Vector3(.55 + (k - (count - 1) / 2) * .3, .8, -1.3); hero.localToWorld(p); o.position.copy(p);
       o.visible = false; scene.add(o);
-      const to = headWorld(); to.x += (Math.random() - .5) * 1.4; to.y += (Math.random() - .5) * .8;
-      shots.push({ o, to, c, wait: k * .09, combo, cols });
+      const off = new THREE.Vector3((Math.random() - .5) * 1.4, (Math.random() - .5) * .8, 0);
+      shots.push({ o, off, c, wait: k * .09, combo, cols });
     }
   }
+
+  // ---------- ไอเท็มลอย (ก้อนสี่เหลี่ยมวาดจากแพตเทิร์นพิกเซล) ----------
+  let itemObj = null, itemSpark = 0;
+  const BM = {};
+  function buildItem(type) {
+    const def = window.DG_ITEMS && window.DG_ITEMS[type]; if (!def) return null;
+    const g = new THREE.Group(), rows = def.rows, n = rows.length, w = rows[0].length;
+    rows.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.') return; const col = parseInt(def.map[ch].slice(1), 16);
+      box(.25, .25, .25, BM[col] || (BM[col] = basic(col)), (c - (w - 1) / 2) * .25, (n - 1 - r) * .25, 0, g);
+    }));
+    const base = new THREE.Group(); base.add(g); g.position.y = -n * .125; base.scale.setScalar(1.3);
+    return base;
+  }
+  function setItem(type, qid) {
+    if (itemObj && itemObj.qid === qid) return;
+    removeItem(); const g = buildItem(type); if (!g) return;
+    const x = (Math.random() < .5 ? -1 : 1) * rnd(1.6, 3.2);
+    g.position.set(x, 2.6, 1.2); scene.add(g); itemObj = { g, type, qid, mode: 'float', t: 0 };
+  }
+  function removeItem() { if (itemObj) { scene.remove(itemObj.g); itemObj = null; } }
+  function collectItem(heroId) {
+    if (!itemObj || itemObj.mode !== 'float') return;
+    const h = heroes.find(x => x.userData.id === heroId) || heroes[0]; itemObj.mode = 'collect'; itemObj.hero = h;
+  }
+  function vanishItem() { if (itemObj && itemObj.mode === 'float') { itemObj.mode = 'vanish'; itemObj.t = 0; } }
+  function tickItem(dt, s) {
+    if (!itemObj) return; const it = itemObj, def = window.DG_ITEMS[it.type];
+    if (it.mode === 'float') {
+      it.g.position.y = 2.6 + Math.sin(s * 3) * .25; it.g.rotation.y = s * 2.2;
+      itemSpark -= dt; if (itemSpark <= 0) { itemSpark = .12; const p = it.g.position.clone(); p.x += rnd(-.8, .8); p.y += rnd(-.6, .6); part(p, new THREE.Vector3(0, rnd(.5, 1.5), 0), Math.random() < .5 ? 0xffffff : def.color, .14, .6, 0, 0); }
+    } else if (it.mode === 'collect') {
+      const to = it.hero.position.clone(); to.y += 2.3; const d = to.sub(it.g.position), dist = d.length(), step = 12 * dt;
+      it.g.rotation.y += dt * 12;
+      if (dist <= step + .2) { const p = it.g.position.clone(); removeItem(); burst(p, def.color, 30, 5); if (it.hero) it.hero.userData.t = 1; }
+      else it.g.position.add(d.multiplyScalar(step / dist));
+    } else {
+      it.t += dt; it.g.scale.setScalar(Math.max(.01, 1.3 * (1 - it.t * 2))); it.g.rotation.y += dt * 10;
+      if (it.t >= .5) { const p = it.g.position.clone(); removeItem(); burst(p, 0x7a8494, 12, 3); }
+    }
+  }
+  // เอฟเฟกต์ตอนใช้ไอเท็ม
+  D.fx = function (type) {
+    if (!D.ready) return; const dh = headWorld();
+    if (type === 'bomb') { burst(dh, 0xe8691a, 60, 7, [0xe8691a, 0xf5c518, 0xe03545, 0xffffff]); flash = 1; shake = Math.max(shake, .7); }
+    else heroes.forEach(h => {
+      const p = h.position.clone(); p.y += 1;
+      if (type === 'bolt') for (let i = 0; i < 14; i++) part(p, new THREE.Vector3(rnd(-1.5, 1.5), rnd(2, 5), rnd(-1.5, 1.5)), i % 2 ? 0xf5c518 : 0xffffff, rnd(.15, .3), .7, 4, 5);
+      if (type === 'heart') for (let i = 0; i < 14; i++) part(p, new THREE.Vector3(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), i % 2 ? 0x4ade80 : 0xff9aa2, rnd(.18, .3), 1, -1, 3);
+      if (type === 'shield') for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; part(p.clone().add(new THREE.Vector3(Math.cos(a) * .9, 0, Math.sin(a) * .9)), new THREE.Vector3(0, 1, 0), i % 2 ? 0x2a85d6 : 0x9ad4ff, .2, .9, 0, 0); }
+    });
+    if (type === 'ice') for (let i = 0; i < 40; i++) { const p = dh.clone(); p.x += rnd(-2.5, 2.5); p.y += rnd(1, 3); p.z += rnd(-2, 2); part(p, new THREE.Vector3(rnd(-.5, .5), rnd(-4, -2), 0), i % 2 ? 0x9ad4ff : 0xffffff, rnd(.15, .3), 1, 0, 3); }
+  };
 
   function loop(t) {
     raf = requestAnimationFrame(loop);
@@ -245,9 +314,10 @@ window.Dungeon3D = (function () {
       const p = dragon.position.clone(); p.y += .6;
       for (let i = 0; i < 70; i++) part(p, new THREE.Vector3(rnd(-1, 1) * 5, rnd(1, 5), rnd(-1, 1) * 5), [0x2f9b47, 0x5bb35a, 0xfff1a8, 0xf5c518, 0x23703a][i % 5], rnd(.25, .6), rnd(.8, 1.4), 10, 5);
     } else if (!dead) {
-      dragon.position.y = 1.9 + Math.sin(s * 2) * .12;
-      dragon.position.z = -2.2 + b * .8;
-      dragon.rotation.y = Math.sin(s * .7) * .1;
+      dragon.position.x = Math.sin(s * .45) * 3.4;               // บินไปซ้าย-ขวา
+      dragon.position.y = 2.0 + Math.sin(s * 2) * .12;
+      dragon.position.z = -3.6 + b * .8;
+      dragon.rotation.y = -Math.cos(s * .45) * .3;
       dragon.scale.setScalar(1.1 * (1 + Math.sin(s * 2.4) * .015 - flash * .05));
       head.rotation.x = b * .3; jaw.rotation.x = b * .7;
       wings.forEach(w => { w.rotation.z = w.userData.s * (Math.sin(s * 5) * .45 + .15); });
@@ -256,10 +326,11 @@ window.Dungeon3D = (function () {
       bodyMat.color.setHex(0x2f9b47).lerp(new THREE.Color(0xdc2626), (1 - hpRatio) * .65);
       bodyMat.emissive.setRGB(flash * .9, flash * .7, flash * .7);
       if (b > .3) { // พ่นไฟพิกเซล
-        for (let i = 0; i < 3; i++) part(mouthWorld(), new THREE.Vector3(rnd(-1.2, 1.2), rnd(-.3, 1), rnd(7, 10)), [0xe8691a, 0xf5c518, 0xff8c42, 0xe03545][i % 4], rnd(.25, .45), rnd(.5, .8), 0, 4);
+        for (let i = 0; i < 3; i++) { const mw = mouthWorld(); part(mw, new THREE.Vector3(-mw.x * .9 + rnd(-1.2, 1.2), rnd(-1.2, .2), rnd(7, 10)), [0xe8691a, 0xf5c518, 0xff8c42, 0xe03545][i % 4], rnd(.25, .45), rnd(.5, .8), 0, 4); }
       }
       if (hpRatio < .4) { smokeT -= dt; if (smokeT <= 0) { smokeT = .18; const p = dragon.position.clone(); p.x += rnd(-.8, .8); p.y += 1; p.z += rnd(-2, -.5); part(p, new THREE.Vector3(0, 1.4, 0), 0x7a8494, rnd(.25, .45), 1.1, 0, 0); } }
     }
+    tickItem(dt, s);
     heroes.forEach((h, i) => {
       const u = h.userData; u.t = Math.max(0, u.t - dt * 4);
       h.position.y = Math.abs(Math.sin(s * 3 + i)) * .07;
@@ -270,10 +341,10 @@ window.Dungeon3D = (function () {
     for (let i = shots.length - 1; i >= 0; i--) {
       const sh = shots[i];
       if (sh.wait > 0) { sh.wait -= dt; if (sh.wait <= 0) sh.o.visible = true; continue; }
-      const d = sh.to.clone().sub(sh.o.position), dist = d.length(), step = 17 * dt;
+      const to = headWorld().add(sh.off), d = to.clone().sub(sh.o.position), dist = d.length(), step = 18 * dt;
       sh.o.rotation.x += dt * 8; sh.o.rotation.y += dt * 6;
       part(sh.o.position, new THREE.Vector3(rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4)), sh.c, .18, .3, 0, 0);
-      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = Math.min(1, .6 + sh.combo * .1); burst(sh.to, sh.c, Math.min(14 + sh.combo * 5, 60), 4.5 + Math.min(sh.combo, 8) * .3, sh.cols); if (sh.combo >= 4) shake = Math.max(shake, .35); }
+      if (dist <= step) { scene.remove(sh.o); shots.splice(i, 1); flash = Math.min(1, .6 + sh.combo * .1); burst(to, sh.c, Math.min(14 + sh.combo * 5, 60), 4.5 + Math.min(sh.combo, 8) * .3, sh.cols); if (sh.combo >= 4) shake = Math.max(shake, .35); }
       else sh.o.position.add(d.multiplyScalar(step / dist));
     }
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -303,7 +374,7 @@ window.Dungeon3D = (function () {
     const n = Math.min(4, (players || []).length);
     while (heroes.length > n) scene.remove(heroes.pop());
     while (heroes.length < n) { const h = makeHero(COLORS[heroes.length % 4], heroes.length); scene.add(h); heroes.push(h); }
-    heroes.forEach((h, i) => { h.userData.baseX = (i - (n - 1) / 2) * 2.3; h.userData.baseZ = 3.4; h.userData.id = players[i].id; if (!h.userData.placed) { h.position.set(h.userData.baseX, 0, 3.4); h.userData.placed = 1; } });
+    heroes.forEach((h, i) => { h.userData.baseX = (i - (n - 1) / 2) * 2.3; h.userData.baseZ = 4.5; h.userData.id = players[i].id; if (!h.userData.placed) { h.position.set(h.userData.baseX, 0, 4.5); h.userData.placed = 1; } });
   }
 
   D.setPixel = function (on) { D.pixel = !!on; try { localStorage.setItem('sq_pixel', on ? '1' : '0'); } catch (e) {} };
@@ -332,7 +403,10 @@ window.Dungeon3D = (function () {
     hpRatio = s.bossMax ? Math.max(0, s.bossHp / s.bossMax) : 1;
     if (s.bossHp <= 0) dead = 1;
     if (s.hit) { const h = heroes.find(x => x.userData.id === s.hitBy) || heroes[0]; if (h) { h.userData.t = 1; spawnShot(h, (s.streak || {})[s.hitBy] || 1); } }
-    if (s.bossAttack) { breath = 1; shake = 1; }
+    if (s.bossAttack !== undefined) { breath = 1; shake = s.bossAttack > 0 ? 1 : .2; }
+    if (s.itemType && s.reveal === undefined && !s.itemTaken) setItem(s.itemType, s.q && s.q.id);
+    else if (itemObj && itemObj.mode === 'float') { if (s.itemTaken) collectItem(s.itemTaken); else vanishItem(); }
+    if (s.used) D.fx(s.used.type);
   };
   return D;
 })();
