@@ -1,0 +1,3728 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pixel Tactics</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="items.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b192e;
+      font-family: sans-serif;
+      font-weight: bold;
+      color: #f8f6f0;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #1b192e;
+    }
+
+    /* แคนวาสหลัก 384x216 */
+    #canvas-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #1b192e;
+    }
+
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* ชั้น UI ของหน้าเกม */
+    #game-ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    #game-ui.active {
+      display: block;
+    }
+
+    /* แถบข้อมูลด้านบน */
+    #top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      pointer-events: none;
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      background: rgba(27, 25, 46, 0.92);
+      border: 3px solid #f4ecd8;
+      box-shadow: 0 3px 0 #0e0c1a;
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+
+    .stage-badge {
+      background: #f5b942;
+      color: #1b192e;
+      padding: 3px 7px;
+      border: 2px solid #1b192e;
+      font-size: 12px;
+    }
+
+    .mini-group {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .mini-btn {
+      pointer-events: auto;
+      background: #2f2c4f;
+      color: #d8dee9;
+      border: 2px solid #5c568a;
+      padding: 2px 6px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 11px;
+      cursor: pointer;
+      min-height: 30px;
+      min-width: 32px;
+    }
+
+    .mini-btn.active {
+      background: #36c976;
+      color: #1b192e;
+      border-color: #ffe875;
+    }
+
+    .mini-btn.lv-btn.active {
+      background: #f5b942;
+      color: #1b192e;
+      border-color: #fff;
+    }
+
+    .mini-btn.sound-btn {
+      background: #2b59c3;
+      color: #fff;
+      border-color: #f4ecd8;
+      min-width: 36px;
+      font-size: 14px;
+    }
+
+    .mini-btn.sound-btn.muted {
+      background: #5c568a;
+      color: #ccc;
+    }
+
+    .mini-btn.menu-btn {
+      background: #d97724;
+      color: #fff;
+      border-color: #f4ecd8;
+    }
+
+    .timer-badge {
+      background: #2b59c3;
+      color: #fff;
+      padding: 3px 7px;
+      border: 2px solid #1b192e;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .timer-badge.urgent {
+      background: #e03c52;
+      animation: pulseWarn 0.45s infinite alternate;
+    }
+
+    .combo-badge {
+      background: #8b3fd6;
+      color: #ffe875;
+      padding: 3px 7px;
+      border: 2px solid #ffe875;
+      display: none;
+    }
+
+    .combo-badge.show {
+      display: inline-block;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    /* แถบลำดับตา */
+    #turn-order {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .unit-chip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      background: #2c294a;
+      border: 2px solid #5c568a;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .unit-chip.hero { border-color: #4db8ff; }
+    .unit-chip.enemy { border-color: #ff6b6b; }
+    .unit-chip.boss { border-color: #f5b942; background: #4a1e38; }
+
+    .unit-chip.active {
+      background: #f5b942;
+      color: #1b192e;
+      border-color: #fff;
+      box-shadow: 0 0 0 2px #1b192e;
+    }
+
+    .unit-chip.dead {
+      opacity: 0.35;
+      text-decoration: line-through;
+    }
+
+    .chip-icon {
+      width: 18px;
+      height: 18px;
+      image-rendering: pixelated;
+      background: #1b192e;
+      border: 1px solid #f4ecd8;
+    }
+
+    /* แถบข้อความสถานะ */
+    #info-row {
+      position: absolute;
+      top: 52px;
+      left: 8px;
+      right: 8px;
+      z-index: 15;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .info-pill {
+      background: rgba(27, 25, 46, 0.9);
+      border: 2px solid #f5b942;
+      padding: 4px 10px;
+      font-size: 13px;
+      color: #ffe875;
+      box-shadow: 0 2px 0 #0e0c1a;
+    }
+
+    .power-pill {
+      background: rgba(27, 25, 46, 0.9);
+      border: 2px solid #5ef2ff;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #b8f6ff;
+      box-shadow: 0 2px 0 #0e0c1a;
+    }
+
+    .tile-pill {
+      background: rgba(27, 25, 46, 0.85);
+      border: 2px solid #8ca3c7;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #e6f0ff;
+    }
+
+    /* ปุ่มควบคุมกล้อง */
+    #cam-controls {
+      position: absolute;
+      right: 10px;
+      bottom: 124px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    .cam-row {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .cam-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 13px;
+      color: #f8f6f0;
+      background: rgba(35, 32, 61, 0.92);
+      border: 3px solid #f4ecd8;
+      box-shadow: 0 3px 0 #0e0c1a;
+      cursor: pointer;
+    }
+
+    .cam-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0e0c1a;
+    }
+
+    .cam-btn.focus-btn {
+      background: #d97724;
+      border-color: #ffe875;
+    }
+
+    /* แถบควบคุมด้านล่าง */
+    #bottom-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px 10px;
+      pointer-events: none;
+    }
+
+    #item-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(27, 25, 46, 0.92);
+      border: 2px solid #8ca3c7;
+      padding: 4px 8px;
+      min-height: 46px;
+    }
+
+    .item-label {
+      font-size: 12px;
+      color: #cfe0f5;
+      margin-right: 2px;
+    }
+
+    .item-slot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 4px 8px;
+      background: #2f2c4f;
+      color: #fff;
+      border: 2px solid #f4ecd8;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .item-slot:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .item-slot.selected {
+      background: #e0533c;
+      border-color: #ffe875;
+    }
+
+    .item-slot img {
+      width: 21px;
+      height: 21px;
+      image-rendering: pixelated;
+    }
+
+    .item-empty {
+      font-size: 12px;
+      color: #8b95b3;
+      padding: 0 6px;
+    }
+
+    #action-row {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .px-btn {
+      min-width: 96px;
+      min-height: 46px;
+      padding: 8px 14px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 14px;
+      color: #fff;
+      border: 3px solid #f4ecd8;
+      box-shadow: 0 4px 0 #0e0c1a;
+      cursor: pointer;
+      transition: transform 0.06s;
+    }
+
+    .px-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0e0c1a;
+    }
+
+    .px-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .px-btn.selected {
+      outline: 3px solid #ffe875;
+      transform: translateY(-2px);
+    }
+
+    .btn-move { background: #269e5c; }
+    .btn-atk { background: #d6384d; }
+    .btn-end { background: #d97724; }
+    .btn-map { background: #3b6fd8; }
+    .btn-purple { background: #8b3fd6; }
+    .btn-gray { background: #4c5270; }
+
+    /* โมดอลและหน้าจอซ้อนทับ */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(14, 12, 26, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #23203d;
+      border: 4px solid #f4ecd8;
+      box-shadow: 0 8px 0 #0e0c1a;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .menu-title {
+      font-size: 32px;
+      margin: 0 0 6px;
+      color: #ffe875;
+      text-shadow: 3px 3px 0 #0e0c1a;
+      letter-spacing: 1px;
+    }
+
+    .menu-sub {
+      font-size: 14px;
+      color: #cfe0f5;
+      margin-bottom: 16px;
+    }
+
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .menu-footer-info {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #9fb3d1;
+      background: #171529;
+      border: 2px solid #5c568a;
+      padding: 8px;
+    }
+
+    /* หน้าตั้งชื่อผู้เล่น */
+    .count-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .player-setup-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #171529;
+      border: 2px solid #5c568a;
+      padding: 8px 10px;
+    }
+
+    .player-row img {
+      width: 32px;
+      height: 34px;
+      image-rendering: pixelated;
+    }
+
+    .player-row input {
+      flex: 1;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 15px;
+      background: #2c294a;
+      color: #fff;
+      border: 2px solid #8ca3c7;
+    }
+
+    /* หน้าตั้งค่า & โจทย์ครู */
+    .setting-block {
+      text-align: left;
+      background: #171529;
+      border: 2px solid #5c568a;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .setting-label {
+      font-size: 13px;
+      color: #ffe875;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .seg-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      flex: 1;
+      min-height: 44px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 13px;
+      background: #2c294a;
+      color: #d8dee9;
+      border: 2px solid #5c568a;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #36c976;
+      color: #1b192e;
+      border-color: #ffe875;
+    }
+
+    .teacher-area {
+      width: 100%;
+      min-height: 92px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      background: #100e1c;
+      color: #e6f0ff;
+      border: 2px solid #8ca3c7;
+      resize: vertical;
+    }
+
+    .teacher-status {
+      font-size: 12px;
+      margin-top: 6px;
+      color: #7ee6ff;
+    }
+
+    /* หน้าวิธีเล่น */
+    .help-section {
+      text-align: left;
+      background: #171529;
+      border: 2px solid #5c568a;
+      padding: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .help-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #23203d;
+      border: 2px solid #5c568a;
+      padding: 6px;
+      font-size: 12px;
+    }
+
+    .help-card img {
+      width: 28px;
+      height: 28px;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    /* โมดอลโจทย์คณิตศาสตร์ */
+    .boss-tag {
+      display: inline-block;
+      background: #e03c52;
+      color: #ffe875;
+      border: 2px solid #ffe875;
+      padding: 3px 10px;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .q-formula {
+      font-size: 12px;
+      color: #7ee6ff;
+      margin-bottom: 6px;
+    }
+
+    .q-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #cfe0f5;
+      margin-bottom: 6px;
+    }
+
+    .q-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #141224;
+      border: 2px solid #f4ecd8;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .q-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: #36c976;
+      transition: width 0.08s linear;
+    }
+
+    .q-text {
+      font-size: 26px;
+      color: #ffe875;
+      background: #171529;
+      border: 3px solid #5c568a;
+      padding: 14px 10px;
+      margin-bottom: 14px;
+      word-break: break-word;
+    }
+
+    .choices-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      min-height: 54px;
+      font-family: sans-serif;
+      font-weight: bold;
+      font-size: 18px;
+      color: #fff;
+      border: 3px solid #f4ecd8;
+      box-shadow: 0 4px 0 #0e0c1a;
+      cursor: pointer;
+      padding: 6px;
+    }
+
+    .choice-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0e0c1a;
+    }
+
+    .choice-btn:disabled {
+      cursor: default;
+      opacity: 0.75;
+    }
+
+    .c0 { background: #2d7be0; }
+    .c1 { background: #269e5c; }
+    .c2 { background: #d97724; }
+    .c3 { background: #8b3fd6; }
+
+    .choice-btn.correct-ans {
+      background: #1fb865 !important;
+      outline: 3px solid #ffe875;
+      opacity: 1;
+    }
+
+    .choice-btn.wrong-ans {
+      background: #c92a42 !important;
+      opacity: 1;
+    }
+
+    .q-feedback {
+      margin-top: 12px;
+      font-size: 15px;
+      min-height: 24px;
+      color: #ffe875;
+    }
+
+    .summary-title {
+      font-size: 26px;
+      margin: 0 0 10px;
+      color: #ffe875;
+    }
+
+    .summary-stats {
+      background: #171529;
+      border: 2px solid #5c568a;
+      padding: 12px;
+      margin-bottom: 12px;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px;
+      border-bottom: 1px solid #2f2c4f;
+    }
+
+    .handoff-sprite {
+      width: 64px;
+      height: 68px;
+      image-rendering: pixelated;
+      margin: 6px auto 10px;
+      display: block;
+    }
+
+    body:not(.debug) #lv-group { display: none; }
+    #btn-menu-hub { text-decoration: none; display: block; text-align: center; line-height: 30px; }
+    @media (max-width: 720px) {
+      .hud-panel { font-size: 11px; padding: 3px 5px; }
+      #info-row { top: 88px; }
+      .info-pill, .power-pill { font-size: 11px; padding: 3px 7px; }
+      .tile-pill { display: none; }
+      .px-btn { min-width: 78px; min-height: 44px; padding: 6px 8px; font-size: 12px; }
+      .q-text { font-size: 22px; }
+      .choice-btn { min-height: 48px; font-size: 16px; }
+      #cam-controls { bottom: 132px; right: 6px; }
+      .help-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- แคนวาสหลัก 384x216 (แสดงเป็นฉากหลังเมนูด้วย) -->
+    <div id="canvas-wrap">
+      <canvas id="game-canvas" width="384" height="216"></canvas>
+    </div>
+
+    <!-- ชั้น UI หน้าเกม -->
+    <div id="game-ui">
+      <div id="top-bar">
+        <div class="hud-panel">
+          <button class="mini-btn menu-btn" id="btn-to-menu" type="button">เมนู</button>
+          <button class="mini-btn sound-btn" id="btn-hud-sound" type="button" title="เปิด/ปิดเสียง">🔊</button>
+          <span class="stage-badge" id="stage-label">ด่าน 1 / 3</span>
+          <div class="mini-group" id="size-group" title="ขนาดแมพ">
+            <button class="mini-btn active" data-size="7" type="button">7×7</button>
+            <button class="mini-btn" data-size="9" type="button">9×9</button>
+            <button class="mini-btn" data-size="12" type="button">12×12</button>
+          </div>
+          <div class="mini-group" id="lv-group" title="ทดสอบเลเวลตัวละคร">
+            <button class="mini-btn lv-btn active" data-lv="1" type="button">LV.1</button>
+            <button class="mini-btn lv-btn" data-lv="2" type="button">LV.2</button>
+            <button class="mini-btn lv-btn" data-lv="3" type="button">LV.3</button>
+            <button class="mini-btn lv-btn" data-lv="4" type="button">LV.4</button>
+            <button class="mini-btn lv-btn" data-lv="5" type="button">LV.5</button>
+          </div>
+          <span id="turn-label">ตาที่ 1 / 25</span>
+          <span class="timer-badge" id="timer-label">40 วิ</span>
+          <span class="combo-badge" id="combo-label">COMBO x0</span>
+        </div>
+        <div class="hud-panel" id="turn-order"></div>
+      </div>
+
+      <div id="info-row">
+        <div class="info-pill" id="status-pill">ตาของคุณ: น้องแดง</div>
+        <div class="power-pill" id="power-pill">พลังยิงตานี้: 100% (เดิน 0 ช่อง)</div>
+        <div class="tile-pill" id="tile-info">ลากจอเลื่อนกล้อง • แตะช่องเพื่อเลือก</div>
+      </div>
+
+      <div id="cam-controls">
+        <div class="cam-row">
+          <button class="cam-btn" id="btn-zoom-in" type="button" title="ซูมเข้า">+</button>
+          <button class="cam-btn" id="btn-zoom-out" type="button" title="ซูมออก">-</button>
+        </div>
+        <div class="cam-row">
+          <button class="cam-btn" id="btn-overview" type="button">ภาพรวม</button>
+          <button class="cam-btn focus-btn" id="btn-focus" type="button">หาตัวฉัน</button>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <div id="item-bar">
+          <span class="item-label">ไอเท็ม:</span>
+          <span class="item-empty">ยังไม่มีไอเท็ม</span>
+        </div>
+        <div id="action-row">
+          <button class="px-btn btn-move" id="btn-move" type="button">เดิน (3 ช่อง)</button>
+          <button class="px-btn btn-atk" id="btn-attack" type="button">โจมตี</button>
+          <button class="px-btn btn-end" id="btn-end" type="button">จบตา</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. หน้าเมนูหลัก -->
+    <div class="modal-backdrop open" id="menu-modal">
+      <div class="modal-box">
+        <h1 class="menu-title">PIXEL TACTICS</h1>
+        <div class="menu-sub">วางแผนพิกเซลไอโซเมตริก • ตอบคณิต ป.5 เพื่อโจมตีศัตรู!</div>
+        <div class="menu-stack">
+          <button class="px-btn btn-move" id="btn-play-solo" type="button">เล่นคนเดียว (คุม 2 ฮีโร่)</button>
+          <button class="px-btn btn-map" id="btn-play-multi" type="button">เล่นหลายคน (ส่งต่อเครื่อง 2–4 คน)</button>
+          <button class="px-btn btn-purple" id="btn-open-help" type="button">วิธีเล่น & ข้อมูลตัวละคร</button>
+          <button class="px-btn btn-end" id="btn-open-settings" type="button">ตั้งค่า & ชุดโจทย์ของครู</button>
+          <a class="px-btn btn-gray" id="btn-menu-hub" href="index.html">กลับศูนย์รวมเกม 🏠</a>
+        </div>
+        <div class="menu-footer-info" id="student-info" style="margin-top:10px;">กำลังโหลดข้อมูลผู้เล่น...</div>
+        <div class="menu-footer-info" id="menu-settings-summary">
+          เสียง: เปิด • ความยาก: ปานกลาง • แมพ: 7×7 • โจทย์: สุ่มอัตโนมัติ
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. หน้าตั้งชื่อผู้เล่น (โหมดหลายคนส่งต่อเครื่อง) -->
+    <div class="modal-backdrop" id="setup-modal">
+      <div class="modal-box">
+        <h2 class="summary-title">โหมดหลายคน (ส่งต่อเครื่อง)</h2>
+        <div class="menu-sub">เลือกจำนวนนักเรียน 2–4 คน และตั้งชื่อประจำตัว</div>
+        <div class="count-row" id="player-count-row">
+          <button class="seg-btn active" data-count="2" type="button">2 คน</button>
+          <button class="seg-btn" data-count="3" type="button">3 คน</button>
+          <button class="seg-btn" data-count="4" type="button">4 คน</button>
+        </div>
+        <div class="player-setup-list" id="player-setup-list"></div>
+        <div style="display:flex; gap:8px;">
+          <button class="px-btn btn-gray" id="btn-setup-back" type="button" style="flex:1;">กลับ</button>
+          <button class="px-btn btn-move" id="btn-setup-start" type="button" style="flex:2;">เริ่มเกม!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. หน้าวิธีเล่นพร้อมภาพประกอบพิกเซล -->
+    <div class="modal-backdrop" id="help-modal">
+      <div class="modal-box">
+        <h2 class="summary-title">วิธีเล่น Pixel Tactics</h2>
+        <div class="help-section">
+          <b>กติกาหลัก:</b> ผลัดกันเดินและตอบโจทย์คณิตศาสตร์ ป.5 ให้ถูกภายใน 12 วิ เพื่อยิงศัตรู ล้างศัตรูครบ 3 ด่าน (ด่าน 3 มีบอส!)<br>
+          <b>ระยะห่างมีผลต่อความแรง:</b> 1 ช่อง = 100%, 2 ช่อง = 75%, 3 ช่อง = 50%<br>
+          <b>ระยะเดินในตานี้:</b> เดิน 0–1 ช่อง = 100%, 2 ช่อง = 75%, 3+ ช่อง = 50%<br>
+          <b>เลเวล LV.1–LV.5:</b> ตอบถูก/กำจัดศัตรูได้ EXP อัปเลเวลเพิ่มหลอดเลือดและพลังโจมตี!
+        </div>
+        <div class="help-section">
+          <b>ตัวละครและศัตรู</b>
+          <div class="help-grid" id="help-units-grid"></div>
+        </div>
+        <div class="help-section">
+          <b>ไอเท็มลอย (เก็บได้สูงสุด 3 ชิ้น/คน ใช้ไม่เสียแอ็กชัน)</b>
+          <div class="help-grid" id="help-items-grid"></div>
+        </div>
+        <button class="px-btn btn-move" id="btn-help-close" type="button" style="width:100%;">เข้าใจแล้ว!</button>
+      </div>
+    </div>
+
+    <!-- 4. หน้าตั้งค่า & ชุดโจทย์ของครู -->
+    <div class="modal-backdrop" id="settings-modal">
+      <div class="modal-box">
+        <h2 class="summary-title">ตั้งค่า & ชุดโจทย์ของครู</h2>
+        <div class="setting-block">
+          <span class="setting-label">เสียงเอฟเฟกต์ (Web Audio 8-bit)</span>
+          <div class="seg-row" id="set-sound-row">
+            <button class="seg-btn active" data-val="on" type="button">🔊 เปิดเสียง</button>
+            <button class="seg-btn" data-val="off" type="button">🔇 ปิดเสียง</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <span class="setting-label">ระดับความยากของโจทย์สุ่ม</span>
+          <div class="seg-row" id="set-diff-row">
+            <button class="seg-btn" data-val="easy" type="button">ง่าย</button>
+            <button class="seg-btn active" data-val="medium" type="button">ปานกลาง</button>
+            <button class="seg-btn" data-val="hard" type="button">ยาก</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <span class="setting-label">ขนาดแมพเริ่มต้น</span>
+          <div class="seg-row" id="set-map-row">
+            <button class="seg-btn active" data-val="7" type="button">7×7</button>
+            <button class="seg-btn" data-val="9" type="button">9×9</button>
+            <button class="seg-btn" data-val="12" type="button">12×12</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <span class="setting-label">ชุดโจทย์ของครู (เว้นว่าง = ใช้โจทย์สุ่มอัตโนมัติ)</span>
+          <div style="font-size:11px; color:#cfe0f5; margin-bottom:6px;">
+            รูปแบบ: <code>โจทย์|ตัวเลือก1|ตัวเลือก2|ตัวเลือก3|ตัวเลือก4|เลขข้อถูก(1-4)</code> หรือ JSON Array
+          </div>
+          <textarea class="teacher-area" id="teacher-questions-input" placeholder="ตัวอย่าง:&#10;25 × 4 = ?|80|90|100|120|3"></textarea>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button class="mini-btn" id="btn-sample-q" type="button" style="flex:1;">ใส่ตัวอย่างโจทย์ ป.5</button>
+            <button class="mini-btn" id="btn-clear-q" type="button">ล้างโจทย์</button>
+          </div>
+          <div class="teacher-status" id="teacher-q-status">ปัจจุบัน: ใช้โจทย์สุ่มอัตโนมัติ</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="px-btn btn-gray" id="btn-settings-cancel" type="button" style="flex:1;">ปิด</button>
+          <button class="px-btn btn-move" id="btn-settings-save" type="button" style="flex:2;">บันทึกการตั้งค่า</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ป๊อปอัปส่งต่อเครื่อง (Pass-and-Play Handoff) -->
+    <div class="modal-backdrop" id="handoff-modal">
+      <div class="modal-box">
+        <h2 class="summary-title" id="handoff-title">ส่งเครื่องให้ น้องฟ้า!</h2>
+        <img class="handoff-sprite" id="handoff-img" alt="" />
+        <div class="menu-sub" id="handoff-sub">เวลาถูกหยุดไว้ชั่วคราว เมื่อพร้อมแล้วกดปุ่มด้านล่าง</div>
+        <button class="px-btn btn-move" id="btn-handoff-ready" type="button" style="width:100%;">พร้อมลุย!</button>
+      </div>
+    </div>
+
+    <!-- ป๊อปอัปยืนยันกลับหน้าเมนู (ไม่ใช้ confirm) -->
+    <div class="modal-backdrop" id="confirm-menu-modal">
+      <div class="modal-box">
+        <h2 class="summary-title">กลับหน้าเมนูหลัก?</h2>
+        <div class="menu-sub">ความคืบหน้าในด่านนี้จะไม่ถูกบันทึก</div>
+        <div style="display:flex; gap:8px;">
+          <button class="px-btn btn-gray" id="btn-confirm-no" type="button" style="flex:1;">เล่นต่อ</button>
+          <button class="px-btn btn-atk" id="btn-confirm-yes" type="button" style="flex:1;">กลับเมนู</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- โมดอลโจทย์คณิตศาสตร์ -->
+    <div class="modal-backdrop" id="quiz-modal">
+      <div class="modal-box">
+        <div class="boss-tag" id="quiz-boss-tag" style="display:none;">โจทย์บอส! ดาเมจ ×2</div>
+        <div class="q-formula" id="quiz-formula">ระยะ 1 ช่อง (100%) × เดิน 0 ช่อง (100%)</div>
+        <div class="q-header">
+          <span id="quiz-target-label">โจมตี: เดินดิน</span>
+          <span id="quiz-timer-text">12.0 วิ</span>
+        </div>
+        <div class="q-bar-wrap">
+          <div class="q-bar-fill" id="quiz-bar-fill"></div>
+        </div>
+        <div class="q-text" id="quiz-question">12 + 15 = ?</div>
+        <div class="choices-grid" id="quiz-choices"></div>
+        <div class="q-feedback" id="quiz-feedback"></div>
+      </div>
+    </div>
+
+    <!-- โมดอลผ่านด่าน -->
+    <div class="modal-backdrop" id="stage-modal">
+      <div class="modal-box">
+        <h2 class="summary-title" id="stage-clear-title">ผ่านด่าน 1!</h2>
+        <div class="summary-stats" id="stage-clear-desc"></div>
+        <button class="px-btn btn-move" id="btn-next-stage" type="button" style="width:100%;">ไปด่านถัดไป</button>
+      </div>
+    </div>
+
+    <!-- โมดอลสรุปผลเกม -->
+    <div class="modal-backdrop" id="result-modal">
+      <div class="modal-box">
+        <h2 class="summary-title" id="result-title">ชนะเกม!</h2>
+        <div class="summary-stats" id="result-stats"></div>
+        <div class="summary-stats" id="result-leaderboard"></div>
+        <div class="summary-stats" id="result-save" style="text-align:center;">กำลังบันทึกรางวัล...</div>
+        <div style="display:flex; gap:8px;">
+          <a class="px-btn btn-purple" id="btn-result-hub" href="index.html" style="flex:1; text-decoration:none; text-align:center;">🏠 ศูนย์รวมเกม</a>
+          <button class="px-btn btn-gray" id="btn-result-menu" type="button" style="flex:1;">หน้าเมนู</button>
+          <button class="px-btn btn-map" id="btn-restart" type="button" style="flex:2;">เล่นอีกครั้ง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // (1) ค่าคงที่และพาเลตสี Hue-Shifted (CONSTANTS & PALETTE)
+    // =========================================================================
+    const GRID = 7;
+    const TURN_SECONDS = 40;
+    let Q_SECONDS = 12;
+    const MOVE = 3;
+    const ATK_RANGE = 3;
+    const HERO_HP = 10;
+    const DMG = 2;
+    const COMBO_AT = 3;
+    const STAGES = 3;
+    const MAX_TURNS = 25;
+    const XP_WIN = 300;
+    const COIN_WIN = 150;
+    const TEAM_BONUS_PER_CORRECT = 5;
+    const ITEM_EVERY_TEAM_TURNS = 3;
+
+    // สเกลพลังสำหรับระบบเลเวล 5 ขั้น (LV.1–LV.5) และตัวคูณระยะ/การเดิน
+    const HP_SCALE = 10; // HERO_HP(10) * 10 = 100 HP ที่ LV.1 (แบ่งหลอดช่องละ 50 HP)
+    const LEVEL_TABLE = [
+      { lv: 1, expReq: 0,   maxHp: 100, baseDmg: 24, segs: 2 },
+      { lv: 2, expReq: 70,  maxHp: 150, baseDmg: 30, segs: 3 },
+      { lv: 3, expReq: 160, maxHp: 200, baseDmg: 36, segs: 4 },
+      { lv: 4, expReq: 270, maxHp: 250, baseDmg: 42, segs: 5 },
+      { lv: 5, expReq: 400, maxHp: 300, baseDmg: 50, segs: 6 }
+    ];
+
+    const CANVAS_W = 384;
+    const CANVAS_H = 216;
+    const TILE_W = 32;
+    const TILE_H = 16;
+    const ORIGIN_X = 192;
+    const ORIGIN_Y = 58;
+    const STEP_DURATION = 0.18;
+    const WARN_DURATION = 0.6;
+    const BOMB_RANGE = 4;
+
+    const MAP_PRESETS = {
+      7:  { move: 3, minZoom: 0.65 },
+      9:  { move: 4, minZoom: 0.56 },
+      12: { move: 5, minZoom: 0.46 }
+    };
+
+    const HERO_COLORS = [
+      { id: 'red',    defaultName: 'น้องแดง',    label: 'สีแดง' },
+      { id: 'blue',   defaultName: 'น้องฟ้า',    label: 'สีฟ้า' },
+      { id: 'yellow', defaultName: 'น้องเหลือง', label: 'สีเหลือง' },
+      { id: 'green',  defaultName: 'น้องเขียว',  label: 'สีเขียว' }
+    ];
+
+    const TILE = { GRASS: 0, WALL: 1, WATER: 2, BUSH: 3 };
+    const TILE_INFO_TEXT = {
+      [TILE.GRASS]: 'พื้นหญ้า: เดินและยิงผ่านได้ปกติ',
+      [TILE.WALL]:  'กำแพงหิน: เดินและยิงผ่านไม่ได้',
+      [TILE.WATER]: 'น้ำ: เดินไม่ได้ แต่ยิงข้ามได้',
+      [TILE.BUSH]:  'พุ่มไม้: ยืนบนนี้รับดาเมจลดลง'
+    };
+
+    const ITEM_TYPES = ['lightning', 'bomb', 'heart', 'shield', 'ice'];
+    const ITEM_INFO = {
+      lightning: { name: 'สายฟ้า', desc: 'โจมตีถูกครั้งถัดไป ×2' },
+      bomb:      { name: 'ระเบิด', desc: 'ดาเมจพื้นที่ 3×3 (ไม่ต้องตอบโจทย์)' },
+      heart:     { name: 'หัวใจ', desc: 'ฟื้น HP นักเรียนทุกคน +30' },
+      shield:    { name: 'โล่', desc: 'กันดาเมจได้ 1 ครั้ง' },
+      ice:       { name: 'น้ำแข็ง', desc: 'แช่แข็งศัตรูข้ามตาถัดไป' }
+    };
+
+    // พาเลตสีจำกัดแบบ Hue-Shifted (48 สี)
+    const PALETTE = {
+      outline: '#1b192e',
+      skyTop: '#2d4b8e', skyMid: '#4c7cc9', skyLow: '#83b8e8', skyHor: '#c4e6f5',
+      cloudHi: '#ffffff', cloudSh: '#b8d7f0', farIsl: '#5a7fb0',
+      grassA1: '#70cf5d', grassA2: '#4eb348', grassB1: '#5cc253', grassB2: '#3f9c42', grassSh: '#2a753c',
+      flowerY: '#ffe875', flowerW: '#fffdf0',
+      dirtHi: '#b57145', dirtMid: '#8a4f33', dirtSh: '#59302a',
+      rockHi: '#6b7594', rockMid: '#4c5270', rockSh: '#32344d',
+      stoneHi: '#d4dce8', stoneL: '#a2aec4', stoneR: '#717d99',
+      waterHi: '#7ee6ff', waterMid: '#37a4e0', waterSh: '#226cb5',
+      bushHi: '#59c964', bushMid: '#2f964e', bushSh: '#1c5e3f',
+      skinHi: '#ffd8b0', skinSh: '#d99a73',
+      hairBrnHi: '#8c5332', hairBrn: '#573124', hairGld: '#f5c742', hairGldSh: '#b87d24',
+      hairBlk: '#2e2b45', hairBlkHi: '#524d78',
+      shirtHi: '#ffffff', shirtSh: '#b8c7dc', navyMid: '#253561',
+      redHi: '#ff6b6b', redMid: '#de354c',
+      blueHi: '#6bc5ff', blueMid: '#2d7be0',
+      yelHi: '#fff08a', yelMid: '#f5b942',
+      grnHi: '#70eb8c', grnMid: '#269e5c',
+      gruntHi: '#e69045', gruntMid: '#b55c2a', gruntSh: '#6b321c', hornHi: '#fff3c4',
+      purpleHi: '#c084fc', purpleMid: '#8b3fd6', purpleSh: '#4c1d7a',
+      bossHi: '#5c2c52', bossMid: '#3b1c3d', bossDark: '#241129',
+      goldHi: '#fff08a', goldMid: '#f5b942', goldSh: '#b56d1f',
+      packBrn: '#9c5a3c', packYel: '#e6a532',
+      cyanGlow: '#5ef2ff', pinkGlow: '#ff70c8',
+      hpGreen: '#4ce0c8', hpYellow: '#f5c742', hpRed: '#f24b59'
+    };
+
+    // =========================================================================
+    // (1.5) โมดูลเสียงสังเคราะห์ Web Audio API (SFX) - ไม่ใช้ไฟล์เสียงภายนอก
+    // =========================================================================
+    const SFX = (() => {
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let enabled = true;
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (!noiseBuffer && audioCtx) {
+          const len = audioCtx.sampleRate * 0.5;
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        return audioCtx;
+      }
+
+      function tone(type, freqStart, freqEnd, dur, vol = 0.12, delay = 0) {
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, t0);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + dur);
+        }
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+
+      function noise(dur, vol = 0.16, filterFreq = 900, delay = 0) {
+        const ctx = ensureCtx();
+        if (!ctx || !noiseBuffer) return;
+        const t0 = ctx.currentTime + delay;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(filterFreq, t0);
+        filter.frequency.exponentialRampToValueAtTime(120, t0 + dur);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(t0);
+        src.stop(t0 + dur + 0.02);
+      }
+
+      return {
+        setEnabled(val) { enabled = !!val; },
+        isEnabled() { return enabled; },
+        unlock() { ensureCtx(); },
+        click() { tone('square', 520, 680, 0.045, 0.07); },
+        step() { tone('triangle', 220, 340, 0.06, 0.09); },
+        aim() { tone('square', 420, 560, 0.06, 0.07); tone('square', 560, 740, 0.07, 0.06, 0.05); },
+        tick() { tone('square', 880, 820, 0.04, 0.06); },
+        correct(combo = 1) {
+          const base = 520 + Math.min(combo, 6) * 45;
+          tone('square', base, base * 1.25, 0.09, 0.10, 0);
+          tone('square', base * 1.25, base * 1.5, 0.14, 0.11, 0.08);
+        },
+        shoot() { tone('sawtooth', 880, 260, 0.11, 0.09); },
+        wrong() {
+          tone('sawtooth', 260, 180, 0.14, 0.11, 0);
+          tone('sawtooth', 180, 110, 0.22, 0.11, 0.13);
+        },
+        hit() { noise(0.11, 0.14, 1200); tone('square', 180, 75, 0.10, 0.10); },
+        shieldBlock() { tone('triangle', 660, 1180, 0.12, 0.12); tone('sine', 1320, 990, 0.12, 0.08, 0.07); },
+        warn() { tone('square', 520, 520, 0.08, 0.09, 0); tone('square', 680, 680, 0.08, 0.09, 0.12); },
+        pickup() { tone('triangle', 587, 880, 0.08, 0.11, 0); tone('triangle', 880, 1175, 0.12, 0.11, 0.07); },
+        bolt() { noise(0.18, 0.14, 2400); tone('sawtooth', 1400, 280, 0.20, 0.10); },
+        bomb() { noise(0.38, 0.22, 700); tone('sine', 140, 38, 0.34, 0.18); },
+        heal() {
+          tone('sine', 440, 554, 0.09, 0.10, 0);
+          tone('sine', 554, 659, 0.09, 0.10, 0.08);
+          tone('sine', 659, 880, 0.16, 0.10, 0.16);
+        },
+        shield() { tone('triangle', 360, 720, 0.15, 0.11); },
+        freeze() {
+          tone('sine', 1200, 1600, 0.09, 0.08, 0);
+          tone('sine', 1500, 1900, 0.12, 0.08, 0.07);
+          noise(0.16, 0.08, 3200, 0.04);
+        },
+        levelUp() {
+          [523, 659, 784, 1046].forEach((f, i) => tone('square', f, f, 0.11, 0.10, i * 0.08));
+        },
+        death() { noise(0.22, 0.16, 800); tone('sawtooth', 240, 60, 0.24, 0.11); },
+        bossIntro() {
+          [196, 185, 174, 146].forEach((f, i) => tone('sawtooth', f, f * 0.96, 0.18, 0.12, i * 0.15));
+        },
+        stageClear() {
+          [523, 659, 784, 1046, 1318].forEach((f, i) => tone('square', f, f, 0.12, 0.10, i * 0.09));
+        },
+        victory() {
+          const notes = [523, 659, 784, 1046, 784, 1046, 1318];
+          notes.forEach((f, i) => tone('square', f, f, i === notes.length - 1 ? 0.35 : 0.11, 0.10, i * 0.10));
+        },
+        defeat() {
+          [392, 349, 330, 261].forEach((f, i) => tone('triangle', f, f * 0.95, 0.22, 0.12, i * 0.18));
+        }
+      };
+    })();
+
+    // =========================================================================
+    // (2) ตรรกะเกมแบบฟังก์ชันบริสุทธิ์ไม่แตะ DOM (PURE GAME LOGIC)
+    // =========================================================================
+
+    function inBounds(x, y, gridSize) {
+      return x >= 0 && x < gridSize && y >= 0 && y < gridSize;
+    }
+
+    function isWalkableTile(tileType) {
+      return tileType === TILE.GRASS || tileType === TILE.BUSH;
+    }
+
+    function getLevelSpec(lv) {
+      return LEVEL_TABLE[Math.max(0, Math.min(LEVEL_TABLE.length - 1, lv - 1))];
+    }
+
+    // ตัวคูณดาเมจตามระยะห่าง (Chebyshev: 1=100%, 2=75%, 3=50%)
+    function getDistanceMultiplier(ax, ay, tx, ty) {
+      const dist = Math.max(Math.abs(ax - tx), Math.abs(ay - ty));
+      if (dist <= 1) return { dist: 1, mult: 1.0, pct: 100 };
+      if (dist === 2) return { dist: 2, mult: 0.75, pct: 75 };
+      return { dist: Math.max(3, dist), mult: 0.5, pct: 50 };
+    }
+
+    // ตัวคูณดาเมจตามระยะที่เดินในตานั้น (0-1=100%, 2=75%, 3+=50%)
+    function getMoveMultiplier(movedDist) {
+      if (movedDist <= 1) return { mult: 1.0, pct: 100 };
+      if (movedDist === 2) return { mult: 0.75, pct: 75 };
+      return { mult: 0.5, pct: 50 };
+    }
+
+    function previewHeroDamage(hero, target, combo) {
+      const spec = getLevelSpec(hero.level);
+      const comboBonus = combo >= COMBO_AT ? 1.25 : 1.0;
+      const dInfo = getDistanceMultiplier(hero.x, hero.y, target.x, target.y);
+      const mInfo = getMoveMultiplier(hero.movedDistThisTurn);
+      let extra = 1;
+      if (target.type === 'boss') extra *= 2;
+      if (hero.hasLightning) extra *= 2;
+      const dmg = Math.max(5, Math.round(spec.baseDmg * comboBonus * dInfo.mult * mInfo.mult * extra));
+      return { dmg, dInfo, mInfo, extra };
+    }
+
+    function isMapConnected(map, gridSize) {
+      let start = null;
+      let total = 0;
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          if (isWalkableTile(map[y][x])) {
+            total++;
+            if (!start) start = { x, y };
+          }
+        }
+      }
+      if (!start || total === 0) return false;
+      const visited = Array.from({ length: gridSize }, () => Array(gridSize).fill(false));
+      const q = [start];
+      visited[start.y][start.x] = true;
+      let count = 0;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      while (q.length > 0) {
+        const c = q.shift();
+        count++;
+        for (const [dx, dy] of dirs) {
+          const nx = c.x + dx;
+          const ny = c.y + dy;
+          if (inBounds(nx, ny, gridSize) && !visited[ny][nx] && isWalkableTile(map[ny][nx])) {
+            visited[ny][nx] = true;
+            q.push({ x: nx, y: ny });
+          }
+        }
+      }
+      return count === total;
+    }
+
+    function getStageSpawns(gridSize, stage, heroCount) {
+      const mid = Math.floor(gridSize / 2);
+      const heroY = gridSize >= 12 ? gridSize - 3 : gridSize >= 9 ? gridSize - 2 : gridSize - 1;
+      const enemyY = gridSize >= 12 ? 2 : gridSize >= 9 ? 1 : 0;
+
+      const heroOffsets = heroCount === 2 ? [-1, 1] : heroCount === 3 ? [-2, 0, 2] : [-2, -1, 1, 2];
+      const heroes = heroOffsets.slice(0, heroCount).map((off) => ({
+        x: Math.max(0, Math.min(gridSize - 1, mid + off)),
+        y: heroY
+      }));
+
+      let specs = [];
+      if (stage === 1) {
+        specs = [{ off: -2, dy: 0, type: 'grunt' }, { off: 0, dy: 0, type: 'archer' }, { off: 2, dy: 0, type: 'grunt' }];
+      } else if (stage === 2) {
+        specs = [{ off: -2, dy: 0, type: 'grunt' }, { off: -1, dy: 1, type: 'archer' }, { off: 1, dy: 1, type: 'archer' }, { off: 2, dy: 0, type: 'grunt' }];
+      } else {
+        specs = [{ off: 0, dy: 0, type: 'boss' }, { off: -2, dy: 1, type: 'grunt' }, { off: 2, dy: 1, type: 'grunt' }, { off: 0, dy: 1, type: 'archer' }];
+      }
+
+      const enemies = specs.map((s) => ({
+        x: Math.max(0, Math.min(gridSize - 1, mid + s.off)),
+        y: Math.max(0, Math.min(gridSize - 1, enemyY + s.dy)),
+        type: s.type
+      }));
+      return { heroes, enemies };
+    }
+
+    function generateMap(gridSize, stage, heroCount) {
+      const { heroes, enemies } = getStageSpawns(gridSize, stage, heroCount);
+      const reserved = new Set();
+      heroes.forEach((p) => reserved.add(`${p.x},${p.y}`));
+      enemies.forEach((p) => reserved.add(`${p.x},${p.y}`));
+
+      for (let attempt = 0; attempt < 90; attempt++) {
+        const map = Array.from({ length: gridSize }, () => Array(gridSize).fill(TILE.GRASS));
+        for (let y = 0; y < gridSize; y++) {
+          for (let x = 0; x < gridSize; x++) {
+            if (reserved.has(`${x},${y}`)) continue;
+            const r = Math.random();
+            if (r < 0.14) map[y][x] = TILE.WALL;
+            else if (r < 0.24) map[y][x] = TILE.WATER;
+            else if (r < 0.38) map[y][x] = TILE.BUSH;
+          }
+        }
+        if (isMapConnected(map, gridSize)) return map;
+      }
+      return Array.from({ length: gridSize }, () => Array(gridSize).fill(TILE.GRASS));
+    }
+
+    function getRandomItemType() {
+      return ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+    }
+
+    function getUnitAt(state, x, y, excludeIdx = -1) {
+      for (let i = 0; i < state.units.length; i++) {
+        const u = state.units[i];
+        if (i !== excludeIdx && u.hp > 0 && u.x === x && u.y === y) return i;
+      }
+      return -1;
+    }
+
+    function isOccupied(state, x, y, excludeIdx = -1) {
+      return getUnitAt(state, x, y, excludeIdx) !== -1;
+    }
+
+    function spawnMapItem(state) {
+      const candidates = [];
+      for (let y = 0; y < state.gridSize; y++) {
+        for (let x = 0; x < state.gridSize; x++) {
+          if (!isWalkableTile(state.map[y][x])) continue;
+          if (getUnitAt(state, x, y) !== -1) continue;
+          if (state.mapItems.some((it) => it.x === x && it.y === y)) continue;
+          candidates.push({ x, y });
+        }
+      }
+      if (candidates.length === 0) return state.mapItems;
+      const spot = candidates[Math.floor(Math.random() * candidates.length)];
+      return [...state.mapItems, { id: 'it_' + Math.random().toString(36).slice(2, 7), x: spot.x, y: spot.y, type: getRandomItemType() }];
+    }
+
+    // สร้างสถานะของด่าน (แปลงเป็น JSON ได้ทั้งหมด)
+    function createStageState(config, stage = 1, carryHeroes = null, carryStats = null) {
+      const gridSize = config.gridSize || GRID;
+      const preset = MAP_PRESETS[gridSize] || MAP_PRESETS[7];
+      const players = config.players || [
+        { id: 'red', name: 'น้องแดง' },
+        { id: 'blue', name: 'น้องฟ้า' }
+      ];
+      const map = generateMap(gridSize, stage, players.length);
+      const { heroes, enemies } = getStageSpawns(gridSize, stage, players.length);
+
+      const units = players.map((pl, idx) => {
+        const prev = carryHeroes ? carryHeroes.find((h) => h.id === pl.id) : null;
+        const lv = prev ? prev.level : 1;
+        const exp = prev ? prev.exp : 0;
+        const spec = getLevelSpec(lv);
+        let hp = spec.maxHp;
+        let items = [];
+        if (prev) {
+          hp = prev.hp <= 0 ? 30 : Math.min(spec.maxHp, prev.hp + 30);
+          items = [...prev.items];
+          if (items.length < 3) items.push(getRandomItemType());
+        }
+        return {
+          id: pl.id,
+          name: pl.name,
+          team: 'hero',
+          type: 'hero',
+          x: heroes[idx].x,
+          y: heroes[idx].y,
+          level: lv,
+          exp,
+          hp,
+          maxHp: spec.maxHp,
+          moveRange: preset.move,
+          atkRange: ATK_RANGE,
+          moved: false,
+          movedDistThisTurn: 0,
+          attacked: false,
+          facing: idx % 2 === 0 ? 1 : -1,
+          hitFlash: 0,
+          items,
+          hasShield: false,
+          hasLightning: false,
+          correctAnswers: prev ? prev.correctAnswers : 0,
+          wrongAnswers: prev ? prev.wrongAnswers : 0
+        };
+      });
+
+      let gNum = 1, aNum = 1;
+      enemies.forEach((e, idx) => {
+        const isBoss = e.type === 'boss';
+        const isArcher = e.type === 'archer';
+        const eMaxHp = isBoss ? 140 : isArcher ? 30 : 45;
+        units.push({
+          id: `${e.type}_${stage}_${idx}`,
+          name: isBoss ? 'หัวหน้า' : isArcher ? `นักธนู ${aNum++}` : `เดินดิน ${gNum++}`,
+          team: 'enemy',
+          type: e.type,
+          x: e.x,
+          y: e.y,
+          level: stage,
+          exp: 0,
+          hp: eMaxHp,
+          maxHp: eMaxHp,
+          moveRange: isBoss ? 2 : isArcher ? 2 : Math.min(4, preset.move),
+          atkRange: isBoss ? 1 : isArcher ? 4 : 1,
+          dmg: isBoss ? 30 : 20,
+          moved: false,
+          movedDistThisTurn: 0,
+          attacked: false,
+          facing: idx % 2 === 0 ? 1 : -1,
+          hitFlash: 0,
+          items: [],
+          hasShield: false,
+          hasLightning: false,
+          correctAnswers: 0,
+          wrongAnswers: 0
+        });
+      });
+
+      const state = {
+        gridSize,
+        stage,
+        isMultiplayer: !!config.isMultiplayer,
+        difficulty: config.difficulty || 'medium',
+        teamTurn: 1,
+        phase: 'player',
+        result: null,
+        activeUnitIndex: 0,
+        turnTimeLeft: TURN_SECONDS,
+        handoffPending: !!config.isMultiplayer,
+        mode: 'idle',
+        map,
+        units,
+        mapItems: [],
+        enemiesFrozen: false,
+        activeBombItemIndex: -1,
+        reachable: [],
+        attackableTiles: [],
+        attackableUnitIndices: [],
+        bombRangeTiles: [],
+        hoverTile: null,
+        selectedTile: { x: heroes[0].x, y: heroes[0].y },
+        moveAnim: null,
+        warnAnim: null,
+        quiz: null,
+        fxWaitTimer: 0,
+        fxNextAction: null,
+        combo: carryStats ? carryStats.combo : 0,
+        correctCount: carryStats ? carryStats.correctCount : 0,
+        wrongCount: carryStats ? carryStats.wrongCount : 0,
+        projectiles: [],
+        muzzleFlashes: [],
+        floatingTexts: [],
+        particles: [],
+        vfxEvents: [],
+        screenShake: 0,
+        banner: {
+          text: stage === 3 ? 'ด่าน 3/3 — ระวัง! บอสหัวหน้าปรากฏตัว!' : `ด่าน ${stage} / ${STAGES} — เริ่มการต่อสู้!`,
+          isBoss: stage === 3,
+          timer: 2.2
+        },
+        soundQueue: [stage === 3 ? 'bossIntro' : 'click'],
+        statusText: `ด่าน ${stage}/${STAGES} — ตาของคุณ: ${units[0].name}`
+      };
+
+      state.mapItems = spawnMapItem(state);
+      return state;
+    }
+
+    function getReachableTiles(state, unitIndex, maxSteps) {
+      const gSize = state.gridSize;
+      const unit = state.units[unitIndex];
+      const visited = Array.from({ length: gSize }, () => Array(gSize).fill(false));
+      const q = [{ x: unit.x, y: unit.y, dist: 0 }];
+      visited[unit.y][unit.x] = true;
+      const res = [];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      while (q.length > 0) {
+        const c = q.shift();
+        if (c.dist > 0) res.push({ x: c.x, y: c.y, dist: c.dist });
+        if (c.dist >= maxSteps) continue;
+        for (const [dx, dy] of dirs) {
+          const nx = c.x + dx;
+          const ny = c.y + dy;
+          if (inBounds(nx, ny, gSize) && !visited[ny][nx] && isWalkableTile(state.map[ny][nx]) && !isOccupied(state, nx, ny, unitIndex)) {
+            visited[ny][nx] = true;
+            q.push({ x: nx, y: ny, dist: c.dist + 1 });
+          }
+        }
+      }
+      return res;
+    }
+
+    function findPathBFS(state, unitIndex, targetX, targetY) {
+      const gSize = state.gridSize;
+      const unit = state.units[unitIndex];
+      const visited = Array.from({ length: gSize }, () => Array(gSize).fill(false));
+      const parent = Array.from({ length: gSize }, () => Array(gSize).fill(null));
+      const q = [{ x: unit.x, y: unit.y }];
+      visited[unit.y][unit.x] = true;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      while (q.length > 0) {
+        const c = q.shift();
+        if (c.x === targetX && c.y === targetY) {
+          const path = [];
+          let cur = c;
+          while (cur) {
+            path.unshift({ x: cur.x, y: cur.y });
+            cur = parent[cur.y][cur.x];
+          }
+          return path;
+        }
+        for (const [dx, dy] of dirs) {
+          const nx = c.x + dx;
+          const ny = c.y + dy;
+          if (inBounds(nx, ny, gSize) && !visited[ny][nx] && isWalkableTile(state.map[ny][nx]) && !isOccupied(state, nx, ny, unitIndex)) {
+            visited[ny][nx] = true;
+            parent[ny][nx] = c;
+            q.push({ x: nx, y: ny });
+          }
+        }
+      }
+      return [];
+    }
+
+    function getHeroAttackTargets(state, heroIdx) {
+      const gSize = state.gridSize;
+      const hero = state.units[heroIdx];
+      const tiles = [];
+      const unitIndices = [];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+      for (const [dx, dy] of dirs) {
+        for (let step = 1; step <= hero.atkRange; step++) {
+          const nx = hero.x + dx * step;
+          const ny = hero.y + dy * step;
+          if (!inBounds(nx, ny, gSize)) break;
+          if (state.map[ny][nx] === TILE.WALL) break;
+          tiles.push({ x: nx, y: ny });
+          const uIdx = getUnitAt(state, nx, ny, heroIdx);
+          if (uIdx !== -1 && state.units[uIdx].team === 'enemy') {
+            unitIndices.push(uIdx);
+          }
+        }
+      }
+      return { tiles, unitIndices };
+    }
+
+    function getBombRangeTiles(state, heroIdx) {
+      const hero = state.units[heroIdx];
+      const res = [];
+      for (let y = 0; y < state.gridSize; y++) {
+        for (let x = 0; x < state.gridSize; x++) {
+          const d = Math.abs(x - hero.x) + Math.abs(y - hero.y);
+          if (d >= 1 && d <= BOMB_RANGE) res.push({ x, y });
+        }
+      }
+      return res;
+    }
+
+    // แปลงโจทย์ครูจากข้อความ | หรือ JSON
+    function parseTeacherQuestions(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return [];
+      if (trimmed.startsWith('[')) {
+        try {
+          const arr = JSON.parse(trimmed);
+          if (!Array.isArray(arr)) return [];
+          return arr
+            .filter((q) => q && q.text && Array.isArray(q.choices) && q.choices.length === 4)
+            .map((q) => ({
+              text: String(q.text),
+              choices: q.choices.map(String),
+              correctIndex: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
+              answer: String(q.choices[Math.max(0, Math.min(3, Number(q.correctIndex) || 0))])
+            }));
+        } catch (_) {
+          return [];
+        }
+      }
+      const out = [];
+      const lines = trimmed.split('\n');
+      for (const line of lines) {
+        const parts = line.split('|').map((s) => s.trim());
+        if (parts.length >= 6) {
+          const idx = Math.max(0, Math.min(3, parseInt(parts[5], 10) - 1));
+          if (!Number.isNaN(idx)) {
+            const choices = parts.slice(1, 5);
+            out.push({ text: parts[0], choices, correctIndex: idx, answer: choices[idx] });
+          }
+        }
+      }
+      return out;
+    }
+
+    function generateMathQuestion(stage, isBoss, difficulty, customPool) {
+      if (customPool && customPool.length > 0) {
+        const pick = customPool[Math.floor(Math.random() * customPool.length)];
+        return { ...pick, isBoss };
+      }
+
+      const diffBoost = difficulty === 'easy' ? 0 : difficulty === 'hard' ? 2 : 1;
+      const tier = Math.min(4, stage + diffBoost - 1);
+      let a, b, answer, text;
+
+      if (isBoss) {
+        if (Math.random() < 0.5) {
+          a = 12 + Math.floor(Math.random() * (14 + diffBoost * 4));
+          b = 11 + Math.floor(Math.random() * 9);
+          answer = a * b;
+          text = `${a} × ${b} = ?`;
+        } else {
+          a = 150 + Math.floor(Math.random() * 350);
+          b = 120 + Math.floor(Math.random() * 350);
+          answer = a + b;
+          text = `${a} + ${b} = ?`;
+        }
+      } else {
+        const r = Math.random();
+        if (tier <= 1) {
+          if (r < 0.4) { a = 10 + Math.floor(Math.random() * 35); b = 5 + Math.floor(Math.random() * 30); answer = a + b; text = `${a} + ${b} = ?`; }
+          else if (r < 0.75) { a = 25 + Math.floor(Math.random() * 40); b = 6 + Math.floor(Math.random() * (a - 10)); answer = a - b; text = `${a} - ${b} = ?`; }
+          else { a = 2 + Math.floor(Math.random() * 8); b = 2 + Math.floor(Math.random() * 8); answer = a * b; text = `${a} × ${b} = ?`; }
+        } else if (tier === 2) {
+          if (r < 0.35) { a = 35 + Math.floor(Math.random() * 65); b = 25 + Math.floor(Math.random() * 65); answer = a + b; text = `${a} + ${b} = ?`; }
+          else if (r < 0.7) { a = 60 + Math.floor(Math.random() * 60); b = 18 + Math.floor(Math.random() * 40); answer = a - b; text = `${a} - ${b} = ?`; }
+          else { a = 6 + Math.floor(Math.random() * 7); b = 4 + Math.floor(Math.random() * 9); answer = a * b; text = `${a} × ${b} = ?`; }
+        } else {
+          if (r < 0.35) { a = 80 + Math.floor(Math.random() * 140); b = 45 + Math.floor(Math.random() * 120); answer = a + b; text = `${a} + ${b} = ?`; }
+          else if (r < 0.7) { a = 130 + Math.floor(Math.random() * 130); b = 35 + Math.floor(Math.random() * 90); answer = a - b; text = `${a} - ${b} = ?`; }
+          else { a = 8 + Math.floor(Math.random() * 9); b = 6 + Math.floor(Math.random() * 9); answer = a * b; text = `${a} × ${b} = ?`; }
+        }
+      }
+
+      const wrongSet = new Set();
+      const offsets = isBoss ? [-20, -10, -2, 2, 10, 20, -12, 12] : [-10, -3, -2, -1, 1, 2, 3, 10];
+      let guard = 0;
+      while (wrongSet.size < 3 && guard < 60) {
+        guard++;
+        const cand = answer + offsets[Math.floor(Math.random() * offsets.length)];
+        if (cand > 0 && cand !== answer) wrongSet.add(cand);
+      }
+      while (wrongSet.size < 3) wrongSet.add(answer + wrongSet.size + 1);
+
+      const choices = [answer, ...Array.from(wrongSet)];
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      return { text, choices: choices.map(String), correctIndex: choices.indexOf(answer), answer: String(answer), isBoss };
+    }
+
+    // ฟังก์ชันสรุปรางวัลแยกตามข้อกำหนด 3.8
+    function calcReward(result) {
+      const baseXp = result.win ? XP_WIN : Math.round(XP_WIN * 0.2);
+      const bonusXp = result.correctCount * TEAM_BONUS_PER_CORRECT;
+      const coins = result.win ? COIN_WIN : 0;
+      return { xp: baseXp + bonusXp, coins };
+    }
+
+    // เพิ่ม EXP และอัปเลเวลฮีโร่ (LV.1–LV.5)
+    function grantHeroExp(unit, expGain, floatingTexts, particles, soundQueue) {
+      if (unit.team !== 'hero' || unit.hp <= 0) return unit;
+      let newExp = unit.exp + expGain;
+      let newLv = unit.level;
+      while (newLv < 5 && newExp >= getLevelSpec(newLv + 1).expReq) {
+        newLv++;
+      }
+      if (newLv > unit.level) {
+        const oldSpec = getLevelSpec(unit.level);
+        const newSpec = getLevelSpec(newLv);
+        const hpAdd = newSpec.maxHp - oldSpec.maxHp;
+        floatingTexts.push({ gx: unit.x, gy: unit.y, text: `LEVEL UP! LV.${newLv}`, color: PALETTE.goldHi, life: 1.3, maxLife: 1.3 });
+        pushLevelUpParticles(particles, unit.x, unit.y);
+        soundQueue.push('levelUp');
+        return { ...unit, exp: newExp, level: newLv, maxHp: newSpec.maxHp, hp: Math.min(newSpec.maxHp, unit.hp + hpAdd) };
+      }
+      return { ...unit, exp: newExp };
+    }
+
+    function setAllHeroesLevel(state, targetLv) {
+      const spec = getLevelSpec(targetLv);
+      const units = state.units.map((u) => {
+        if (u.team !== 'hero') return u;
+        return { ...u, level: targetLv, exp: spec.expReq, maxHp: spec.maxHp, hp: spec.maxHp };
+      });
+      return { ...state, units, soundQueue: [...state.soundQueue, 'levelUp'] };
+    }
+
+    function checkStageAndGameOver(state) {
+      const aliveHeroes = state.units.filter((u) => u.team === 'hero' && u.hp > 0);
+      const aliveEnemies = state.units.filter((u) => u.team === 'enemy' && u.hp > 0);
+
+      if (aliveHeroes.length === 0 || state.teamTurn > MAX_TURNS) {
+        return {
+          ...state,
+          phase: 'gameover',
+          result: 'lose',
+          mode: 'idle',
+          soundQueue: [...state.soundQueue, 'defeat'],
+          statusText: aliveHeroes.length === 0 ? 'พ่ายแพ้! นักเรียนหมดสติทั้งหมด' : `พ่ายแพ้! เกิน ${MAX_TURNS} ตาในด่านนี้`
+        };
+      }
+
+      if (aliveEnemies.length === 0) {
+        const floatingTexts = [...state.floatingTexts];
+        const particles = [...state.particles];
+        const soundQueue = [...state.soundQueue];
+        const units = state.units.map((u) => grantHeroExp(u, 40, floatingTexts, particles, soundQueue));
+
+        if (state.stage < STAGES) {
+          soundQueue.push('stageClear');
+          return {
+            ...state,
+            units,
+            floatingTexts,
+            particles,
+            soundQueue,
+            phase: 'stage_clear',
+            mode: 'idle',
+            statusText: `ผ่านด่าน ${state.stage}! เตรียมไปด่านถัดไป`
+          };
+        }
+        soundQueue.push('victory');
+        return {
+          ...state,
+          units,
+          floatingTexts,
+          particles,
+          soundQueue,
+          phase: 'gameover',
+          result: 'win',
+          mode: 'idle',
+          statusText: 'ยินดีด้วย! ชนะครบทั้ง 3 ด่านแล้ว!'
+        };
+      }
+      return state;
+    }
+
+    // ฟังก์ชันสร้างพาร์ติเคิลพิกเซล
+    function pushDeathParticles(particles, gx, gy, color) {
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+        const spd = 22 + Math.random() * 38;
+        particles.push({
+          gx, gy, ox: (Math.random() - 0.5) * 6, oy: -8 + (Math.random() - 0.5) * 6,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 24,
+          life: 0.45 + Math.random() * 0.3, maxLife: 0.75,
+          color: i % 3 === 0 ? PALETTE.goldHi : color, size: i % 2 === 0 ? 3 : 2
+        });
+      }
+    }
+
+    function pushSparkParticles(particles, gx, gy, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 16 + Math.random() * 30;
+        particles.push({
+          gx, gy, ox: 0, oy: -8,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 14,
+          life: 0.35 + Math.random() * 0.25, maxLife: 0.6,
+          color, size: 2
+        });
+      }
+    }
+
+    function pushLevelUpParticles(particles, gx, gy) {
+      for (let i = 0; i < 16; i++) {
+        particles.push({
+          gx, gy, ox: (Math.random() - 0.5) * 14, oy: -2,
+          vx: (Math.random() - 0.5) * 12, vy: -35 - Math.random() * 35,
+          life: 0.55 + Math.random() * 0.3, maxLife: 0.85,
+          color: i % 2 === 0 ? PALETTE.goldHi : '#ffffff', size: 2
+        });
+      }
+    }
+
+    function pushHeartParticles(particles, gx, gy) {
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          gx, gy, ox: (Math.random() - 0.5) * 12, oy: -10 - i * 2,
+          vx: (Math.random() - 0.5) * 10, vy: -22 - Math.random() * 14,
+          life: 0.7 + Math.random() * 0.2, maxLife: 0.9,
+          color: PALETTE.hpRed, size: 3, shape: 'heart'
+        });
+      }
+    }
+
+    function startUnitMove(state, unitIndex, targetX, targetY, onArriveAction) {
+      const path = findPathBFS(state, unitIndex, targetX, targetY);
+      if (path.length < 2) return state;
+      const units = state.units.map((u, i) => {
+        if (i !== unitIndex) return u;
+        const screenDx = (path[1].x - path[0].x) - (path[1].y - path[0].y);
+        return { ...u, facing: screenDx === 0 ? u.facing : screenDx > 0 ? 1 : -1 };
+      });
+      return {
+        ...state,
+        units,
+        mode: 'moving',
+        reachable: [],
+        attackableTiles: [],
+        bombRangeTiles: [],
+        moveAnim: { unitIndex, path, stepIndex: 0, progress: 0, onArriveAction }
+      };
+    }
+
+    function toggleMoveMode(state) {
+      if (state.phase !== 'player' || state.handoffPending) return state;
+      const u = state.units[state.activeUnitIndex];
+      if (!u || u.moved) return state;
+      if (state.mode === 'move') return { ...state, mode: 'idle', reachable: [], soundQueue: [...state.soundQueue, 'click'] };
+      return {
+        ...state,
+        mode: 'move',
+        reachable: getReachableTiles(state, state.activeUnitIndex, u.moveRange),
+        attackableTiles: [],
+        bombRangeTiles: [],
+        activeBombItemIndex: -1,
+        soundQueue: [...state.soundQueue, 'click'],
+        statusText: `${u.name}: แตะช่องสีเขียวเพื่อเดิน (เดินไกลพลังยิงจะลดลง)`
+      };
+    }
+
+    function toggleAttackMode(state) {
+      if (state.phase !== 'player' || state.handoffPending) return state;
+      const u = state.units[state.activeUnitIndex];
+      if (!u || u.attacked) return state;
+      if (state.mode === 'attack') return { ...state, mode: 'idle', attackableTiles: [], attackableUnitIndices: [], soundQueue: [...state.soundQueue, 'click'] };
+      const { tiles, unitIndices } = getHeroAttackTargets(state, state.activeUnitIndex);
+      return {
+        ...state,
+        mode: 'attack',
+        reachable: [],
+        bombRangeTiles: [],
+        activeBombItemIndex: -1,
+        attackableTiles: tiles,
+        attackableUnitIndices: unitIndices,
+        soundQueue: [...state.soundQueue, 'aim'],
+        statusText: unitIndices.length > 0
+          ? `${u.name}: แตะศัตรูที่มีกรอบแดงเพื่อตอบโจทย์โจมตี!`
+          : `${u.name}: ไม่มีศัตรูในระยะยิง 3 ช่อง`
+      };
+    }
+
+    function useHeroItem(state, itemIdx) {
+      if (state.phase !== 'player' || state.handoffPending) return state;
+      if (!['idle', 'move', 'attack', 'bomb'].includes(state.mode)) return state;
+      const heroIdx = state.activeUnitIndex;
+      const hero = state.units[heroIdx];
+      if (!hero || itemIdx < 0 || itemIdx >= hero.items.length) return state;
+
+      const itemType = hero.items[itemIdx];
+      if (itemType === 'bomb') {
+        if (state.mode === 'bomb' && state.activeBombItemIndex === itemIdx) {
+          return { ...state, mode: 'idle', bombRangeTiles: [], activeBombItemIndex: -1, soundQueue: [...state.soundQueue, 'click'] };
+        }
+        return {
+          ...state,
+          mode: 'bomb',
+          activeBombItemIndex: itemIdx,
+          reachable: [],
+          attackableTiles: [],
+          bombRangeTiles: getBombRangeTiles(state, heroIdx),
+          soundQueue: [...state.soundQueue, 'aim'],
+          statusText: `${hero.name}: แตะช่องสีส้มเพื่อปาระเบิด 3×3 (ไม่ต้องตอบโจทย์)`
+        };
+      }
+
+      const removeItem = (arr) => arr.map((u, i) => {
+        if (i !== heroIdx) return u;
+        const nextItems = [...u.items];
+        nextItems.splice(itemIdx, 1);
+        return { ...u, items: nextItems };
+      });
+
+      const floatingTexts = [...state.floatingTexts];
+      const particles = [...state.particles];
+      const vfxEvents = [...state.vfxEvents];
+      const soundQueue = [...state.soundQueue];
+
+      if (itemType === 'lightning') {
+        const units = removeItem(state.units).map((u, i) => i === heroIdx ? { ...u, hasLightning: true } : u);
+        floatingTexts.push({ gx: hero.x, gy: hero.y, text: 'สายฟ้า ×2!', color: PALETTE.goldHi, life: 1.0, maxLife: 1.0 });
+        pushSparkParticles(particles, hero.x, hero.y, PALETTE.goldHi, 14);
+        vfxEvents.push({ type: 'bolt', gx: hero.x, gy: hero.y, life: 0.35, maxLife: 0.35 });
+        soundQueue.push('bolt');
+        return { ...state, units, floatingTexts, particles, vfxEvents, soundQueue, screenShake: Math.max(state.screenShake, 3), mode: 'idle', statusText: `${hero.name} ชาร์จสายฟ้า! โจมตีถูกครั้งถัดไป ×2` };
+      }
+
+      if (itemType === 'shield') {
+        const units = removeItem(state.units).map((u, i) => i === heroIdx ? { ...u, hasShield: true } : u);
+        floatingTexts.push({ gx: hero.x, gy: hero.y, text: 'โล่ป้องกัน!', color: PALETTE.cyanGlow, life: 1.0, maxLife: 1.0 });
+        pushSparkParticles(particles, hero.x, hero.y, PALETTE.cyanGlow, 12);
+        soundQueue.push('shield');
+        return { ...state, units, floatingTexts, particles, soundQueue, mode: 'idle', statusText: `${hero.name} กางโล่! กันดาเมจได้ 1 ครั้ง` };
+      }
+
+      if (itemType === 'heart') {
+        const units = removeItem(state.units).map((u) => {
+          if (u.team !== 'hero' || u.hp <= 0) return u;
+          floatingTexts.push({ gx: u.x, gy: u.y, text: '+30 HP', color: PALETTE.hpGreen, life: 1.0, maxLife: 1.0 });
+          pushHeartParticles(particles, u.x, u.y);
+          return { ...u, hp: Math.min(u.maxHp, u.hp + 30) };
+        });
+        soundQueue.push('heal');
+        return { ...state, units, floatingTexts, particles, soundQueue, mode: 'idle', statusText: `${hero.name} ใช้หัวใจ! ฟื้น HP ทุกคน +30` };
+      }
+
+      if (itemType === 'ice') {
+        const units = removeItem(state.units);
+        units.forEach((u) => {
+          if (u.team === 'enemy' && u.hp > 0) {
+            floatingTexts.push({ gx: u.x, gy: u.y, text: 'แช่แข็ง!', color: PALETTE.cyanGlow, life: 1.1, maxLife: 1.1 });
+            pushSparkParticles(particles, u.x, u.y, PALETTE.cyanGlow, 12);
+          }
+        });
+        soundQueue.push('freeze');
+        return { ...state, units, enemiesFrozen: true, floatingTexts, particles, soundQueue, mode: 'idle', statusText: `${hero.name} ใช้น้ำแข็ง! ศัตรูทุกตัวจะข้ามตาถัดไป` };
+      }
+      return state;
+    }
+
+    function executeBombAt(state, gx, gy) {
+      const heroIdx = state.activeUnitIndex;
+      const hero = state.units[heroIdx];
+      const itemIdx = state.activeBombItemIndex;
+      if (itemIdx < 0) return state;
+
+      const floatingTexts = [...state.floatingTexts];
+      const particles = [...state.particles];
+      const projectiles = [...state.projectiles];
+      const vfxEvents = [...state.vfxEvents];
+      const soundQueue = [...state.soundQueue, 'bomb'];
+
+      projectiles.push({ fromX: hero.x, fromY: hero.y, toX: gx, toY: gy, progress: 0, speed: 3.4, color: PALETTE.hpRed, isBomb: true });
+      vfxEvents.push({ type: 'bomb_blast', gx, gy, life: 0.45, maxLife: 0.45 });
+      pushSparkParticles(particles, gx, gy, PALETTE.goldHi, 20);
+      pushSparkParticles(particles, gx, gy, PALETTE.hpRed, 16);
+
+      let killedExp = 0;
+      let units = state.units.map((u, idx) => {
+        if (idx === heroIdx) {
+          const nextItems = [...u.items];
+          nextItems.splice(itemIdx, 1);
+          return { ...u, items: nextItems };
+        }
+        if (u.team === 'enemy' && u.hp > 0 && Math.abs(u.x - gx) <= 1 && Math.abs(u.y - gy) <= 1) {
+          const newHp = Math.max(0, u.hp - 25);
+          floatingTexts.push({ gx: u.x, gy: u.y, text: '-25', color: PALETTE.goldHi, life: 1.0, maxLife: 1.0 });
+          if (newHp <= 0) {
+            killedExp += u.type === 'boss' ? 100 : 50;
+            soundQueue.push('death');
+            pushDeathParticles(particles, u.x, u.y, u.type === 'boss' ? PALETTE.bossHi : u.type === 'archer' ? PALETTE.purpleMid : PALETTE.gruntMid);
+          }
+          return { ...u, hp: newHp, hitFlash: 0.35 };
+        }
+        return u;
+      });
+
+      if (killedExp > 0) {
+        units = units.map((u, i) => i === heroIdx ? grantHeroExp(u, killedExp, floatingTexts, particles, soundQueue) : u);
+      }
+
+      return checkStageAndGameOver({
+        ...state,
+        units,
+        mode: 'idle',
+        bombRangeTiles: [],
+        activeBombItemIndex: -1,
+        projectiles,
+        vfxEvents,
+        floatingTexts,
+        particles,
+        soundQueue,
+        screenShake: 6,
+        statusText: 'ตูม! ระเบิดทำดาเมจ 25 รอบจุดเป้าหมาย'
+      });
+    }
+
+    function openQuizForTarget(state, targetIdx, customPool) {
+      const attacker = state.units[state.activeUnitIndex];
+      const target = state.units[targetIdx];
+      const isBoss = target.type === 'boss';
+      const q = generateMathQuestion(state.stage, isBoss, state.difficulty, customPool);
+      const prev = previewHeroDamage(attacker, target, state.combo);
+      return {
+        ...state,
+        mode: 'quiz',
+        attackableTiles: [],
+        attackableUnitIndices: [],
+        soundQueue: [...state.soundQueue, 'aim'],
+        quiz: {
+          attackerIdx: state.activeUnitIndex,
+          targetIdx,
+          question: q,
+          preview: prev,
+          timeLeft: Q_SECONDS,
+          lastTickSec: Math.ceil(Q_SECONDS),
+          resolved: false,
+          selectedIndex: -1,
+          isCorrect: false,
+          closeTimer: 0
+        }
+      };
+    }
+
+    function submitQuizAnswer(state, choiceIndex, isTimeout = false) {
+      if (state.mode !== 'quiz' || !state.quiz || state.quiz.resolved) return state;
+      const quiz = state.quiz;
+      const isCorrect = !isTimeout && choiceIndex === quiz.question.correctIndex;
+      const attacker = state.units[quiz.attackerIdx];
+      const target = state.units[quiz.targetIdx];
+
+      const newCombo = isCorrect ? state.combo + 1 : 0;
+      const newCorrect = state.correctCount + (isCorrect ? 1 : 0);
+      const newWrong = state.wrongCount + (isCorrect ? 0 : 1);
+
+      const projectiles = [...state.projectiles];
+      const muzzleFlashes = [...state.muzzleFlashes];
+      const floatingTexts = [...state.floatingTexts];
+      const particles = [...state.particles];
+      const vfxEvents = [...state.vfxEvents];
+      const soundQueue = [...state.soundQueue];
+      let shake = state.screenShake;
+
+      let units = state.units.map((u, i) => {
+        if (i !== quiz.attackerIdx) return u;
+        return {
+          ...u,
+          attacked: true,
+          correctAnswers: u.correctAnswers + (isCorrect ? 1 : 0),
+          wrongAnswers: u.wrongAnswers + (isCorrect ? 0 : 1)
+        };
+      });
+
+      if (isCorrect) {
+        const calc = previewHeroDamage(attacker, target, newCombo);
+        const totalDmg = calc.dmg;
+        const screenDx = (target.x - attacker.x) - (target.y - attacker.y);
+        let killed = false;
+
+        units = units.map((u, i) => {
+          if (i === quiz.attackerIdx) {
+            return { ...u, hasLightning: false, facing: screenDx === 0 ? u.facing : screenDx > 0 ? 1 : -1 };
+          }
+          if (i === quiz.targetIdx) {
+            const newHp = Math.max(0, u.hp - totalDmg);
+            if (newHp <= 0) killed = true;
+            return { ...u, hp: newHp, hitFlash: 0.35 };
+          }
+          return u;
+        });
+
+        const shotCount = Math.min(5, 1 + Math.floor(newCombo / 2) + (attacker.hasLightning ? 1 : 0));
+        const shotColors = [PALETTE.cyanGlow, PALETTE.goldHi, PALETTE.pinkGlow, '#80ffaa', PALETTE.redHi];
+        for (let s = 0; s < shotCount; s++) {
+          projectiles.push({
+            fromX: attacker.x, fromY: attacker.y, toX: target.x, toY: target.y,
+            progress: -s * 0.13, speed: 3.9, color: shotColors[(s + newCombo) % shotColors.length]
+          });
+        }
+        muzzleFlashes.push({ gx: attacker.x, gy: attacker.y, life: 0.24 });
+        pushSparkParticles(particles, target.x, target.y, PALETTE.goldHi, 10);
+        floatingTexts.push({
+          gx: target.x, gy: target.y,
+          text: `-${totalDmg}${calc.extra > 1 ? '!' : ''}`,
+          color: calc.extra > 1 ? PALETTE.goldHi : '#fff',
+          life: 1.0, maxLife: 1.0
+        });
+        if (newCombo >= COMBO_AT) {
+          floatingTexts.push({ gx: attacker.x, gy: attacker.y, text: `COMBO x${newCombo}!`, color: PALETTE.pinkGlow, life: 1.0, maxLife: 1.0 });
+        }
+        if (attacker.hasLightning) {
+          vfxEvents.push({ type: 'bolt', gx: target.x, gy: target.y, life: 0.35, maxLife: 0.35 });
+        }
+
+        soundQueue.push(['correct', newCombo], 'shoot', 'hit');
+        shake = Math.max(shake, newCombo >= COMBO_AT || calc.extra > 1 ? 5 : 2.5);
+
+        let expGain = 35;
+        if (killed) {
+          expGain += target.type === 'boss' ? 100 : 50;
+          shake = Math.max(shake, target.type === 'boss' ? 8 : 5);
+          soundQueue.push('death');
+          pushDeathParticles(particles, target.x, target.y, target.type === 'boss' ? PALETTE.bossHi : target.type === 'archer' ? PALETTE.purpleMid : PALETTE.gruntMid);
+        }
+        units = units.map((u, i) => i === quiz.attackerIdx ? grantHeroExp(u, expGain, floatingTexts, particles, soundQueue) : u);
+      } else {
+        soundQueue.push('wrong');
+        floatingTexts.push({ gx: target.x, gy: target.y, text: 'พลาด!', color: PALETTE.hpRed, life: 0.9, maxLife: 0.9 });
+      }
+
+      return {
+        ...state,
+        units,
+        combo: newCombo,
+        correctCount: newCorrect,
+        wrongCount: newWrong,
+        projectiles,
+        muzzleFlashes,
+        floatingTexts,
+        particles,
+        vfxEvents,
+        soundQueue,
+        screenShake: shake,
+        quiz: {
+          ...quiz,
+          resolved: true,
+          selectedIndex: choiceIndex,
+          isCorrect,
+          closeTimer: isCorrect ? 0.65 : 1.15
+        }
+      };
+    }
+
+    function endHeroTurn(state, isTimeout = false) {
+      if (state.phase !== 'player') return state;
+      let nextHeroIdx = -1;
+      for (let i = state.activeUnitIndex + 1; i < state.units.length; i++) {
+        if (state.units[i].team === 'hero' && state.units[i].hp > 0) {
+          nextHeroIdx = i;
+          break;
+        }
+      }
+
+      if (nextHeroIdx !== -1) {
+        const nextHero = state.units[nextHeroIdx];
+        return {
+          ...state,
+          activeUnitIndex: nextHeroIdx,
+          turnTimeLeft: TURN_SECONDS,
+          handoffPending: state.isMultiplayer,
+          mode: 'idle',
+          reachable: [],
+          attackableTiles: [],
+          bombRangeTiles: [],
+          activeBombItemIndex: -1,
+          selectedTile: { x: nextHero.x, y: nextHero.y },
+          soundQueue: [...state.soundQueue, 'click'],
+          statusText: `${isTimeout ? 'หมดเวลา! ' : ''}ตาของคุณ: ${nextHero.name}`
+        };
+      }
+
+      if (state.enemiesFrozen) {
+        const floatingTexts = [...state.floatingTexts];
+        state.units.forEach((u) => {
+          if (u.team === 'enemy' && u.hp > 0) {
+            floatingTexts.push({ gx: u.x, gy: u.y, text: 'ข้ามตา!', color: PALETTE.cyanGlow, life: 1.0, maxLife: 1.0 });
+          }
+        });
+        return {
+          ...state,
+          phase: 'enemy',
+          mode: 'fx_wait',
+          enemiesFrozen: false,
+          reachable: [],
+          attackableTiles: [],
+          bombRangeTiles: [],
+          floatingTexts,
+          fxWaitTimer: 0.85,
+          fxNextAction: { type: 'start_player_phase' },
+          statusText: 'ศัตรูถูกแช่แข็ง! ข้ามตาฝั่งศัตรูทั้งหมด'
+        };
+      }
+
+      const firstEnemyIdx = state.units.findIndex((u) => u.team === 'enemy' && u.hp > 0);
+      if (firstEnemyIdx === -1) return checkStageAndGameOver(state);
+
+      return runEnemyStep({
+        ...state,
+        phase: 'enemy',
+        activeUnitIndex: firstEnemyIdx,
+        mode: 'idle',
+        reachable: [],
+        attackableTiles: [],
+        bombRangeTiles: [],
+        activeBombItemIndex: -1
+      }, firstEnemyIdx);
+    }
+
+    function getEnemyAttackTarget(state, enemyIdx) {
+      const enemy = state.units[enemyIdx];
+      const heroes = state.units.map((u, idx) => ({ u, idx })).filter(({ u }) => u.team === 'hero' && u.hp > 0);
+
+      if (enemy.type === 'boss') {
+        const hitList = heroes.filter(({ u }) => Math.abs(u.x - enemy.x) <= 1 && Math.abs(u.y - enemy.y) <= 1);
+        if (hitList.length > 0) return { targets: hitList.map((h) => h.idx), warnTiles: hitList.map((h) => ({ x: h.u.x, y: h.u.y })) };
+        return null;
+      }
+
+      if (enemy.type === 'grunt') {
+        const adj = heroes.find(({ u }) => Math.abs(u.x - enemy.x) + Math.abs(u.y - enemy.y) === 1);
+        return adj ? { targets: [adj.idx], warnTiles: [{ x: adj.u.x, y: adj.u.y }] } : null;
+      }
+
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [dx, dy] of dirs) {
+        for (let step = 1; step <= enemy.atkRange; step++) {
+          const nx = enemy.x + dx * step;
+          const ny = enemy.y + dy * step;
+          if (!inBounds(nx, ny, state.gridSize)) break;
+          if (state.map[ny][nx] === TILE.WALL) break;
+          const uIdx = getUnitAt(state, nx, ny, enemyIdx);
+          if (uIdx !== -1 && state.units[uIdx].team === 'hero') {
+            return { targets: [uIdx], warnTiles: [{ x: nx, y: ny }] };
+          }
+        }
+      }
+      return null;
+    }
+
+    function runEnemyStep(state, enemyIdx) {
+      const enemy = state.units[enemyIdx];
+      if (!enemy || enemy.hp <= 0) return advanceToNextEnemyOrPlayer(state, enemyIdx);
+
+      const immediateAtk = getEnemyAttackTarget(state, enemyIdx);
+      if (immediateAtk) return startEnemyWarning(state, enemyIdx, immediateAtk);
+
+      const heroes = state.units.filter((u) => u.team === 'hero' && u.hp > 0);
+      if (heroes.length === 0) return checkStageAndGameOver(state);
+
+      const reachable = getReachableTiles(state, enemyIdx, enemy.moveRange);
+      let bestTile = null;
+      let bestScore = Infinity;
+      for (const tile of reachable) {
+        let minD = Infinity;
+        for (const h of heroes) {
+          const d = Math.abs(tile.x - h.x) + Math.abs(tile.y - h.y);
+          if (d < minD) minD = d;
+        }
+        if (minD < bestScore) { bestScore = minD; bestTile = tile; }
+      }
+
+      if (bestTile) {
+        return startUnitMove(
+          { ...state, activeUnitIndex: enemyIdx, statusText: `เฟสศัตรู: ${enemy.name} กำลังเคลื่อนที่...` },
+          enemyIdx, bestTile.x, bestTile.y, { type: 'enemy_after_move', enemyIdx }
+        );
+      }
+      return advanceToNextEnemyOrPlayer(state, enemyIdx);
+    }
+
+    function startEnemyWarning(state, enemyIdx, atkInfo) {
+      const enemy = state.units[enemyIdx];
+      return {
+        ...state,
+        activeUnitIndex: enemyIdx,
+        mode: 'enemy_warn',
+        soundQueue: [...state.soundQueue, 'warn'],
+        warnAnim: { enemyIdx, targets: atkInfo.targets, warnTiles: atkInfo.warnTiles, timer: WARN_DURATION },
+        statusText: `ระวัง! ${enemy.name} กำลังจะโจมตี!`
+      };
+    }
+
+    function executeEnemyAttack(state, enemyIdx, targetIndices) {
+      const enemy = state.units[enemyIdx];
+      const floatingTexts = [...state.floatingTexts];
+      const particles = [...state.particles];
+      const projectiles = [...state.projectiles];
+      const soundQueue = [...state.soundQueue];
+      let shake = state.screenShake;
+
+      const units = state.units.map((u, idx) => {
+        if (!targetIndices.includes(idx) || u.hp <= 0) return u;
+
+        if (enemy.type === 'archer') {
+          projectiles.push({ fromX: enemy.x, fromY: enemy.y, toX: u.x, toY: u.y, progress: 0, speed: 4.0, color: PALETTE.purpleHi });
+        }
+
+        if (u.hasShield) {
+          floatingTexts.push({ gx: u.x, gy: u.y, text: 'โล่กันไว้!', color: PALETTE.cyanGlow, life: 1.0, maxLife: 1.0 });
+          pushSparkParticles(particles, u.x, u.y, PALETTE.cyanGlow, 14);
+          soundQueue.push('shieldBlock');
+          return { ...u, hasShield: false };
+        }
+
+        const onBush = state.map[u.y][u.x] === TILE.BUSH;
+        const dmg = Math.max(10, enemy.dmg - (onBush ? 10 : 0));
+        const newHp = Math.max(0, u.hp - dmg);
+        floatingTexts.push({ gx: u.x, gy: u.y, text: onBush ? `-${dmg} (พุ่มไม้)` : `-${dmg}`, color: PALETTE.hpRed, life: 1.0, maxLife: 1.0 });
+        soundQueue.push('hit');
+        shake = Math.max(shake, enemy.type === 'boss' ? 7 : 3.5);
+        if (newHp <= 0) {
+          soundQueue.push('death');
+          pushDeathParticles(particles, u.x, u.y, PALETTE.blueHi);
+        }
+        return { ...u, hp: newHp, hitFlash: 0.35 };
+      });
+
+      const checked = checkStageAndGameOver({
+        ...state, units, floatingTexts, particles, projectiles, soundQueue, screenShake: shake, warnAnim: null
+      });
+      if (checked.phase === 'gameover') return checked;
+
+      return { ...checked, mode: 'fx_wait', fxWaitTimer: 0.45, fxNextAction: { type: 'next_enemy', prevEnemyIdx: enemyIdx } };
+    }
+
+    function advanceToNextEnemyOrPlayer(state, prevEnemyIdx) {
+      let nextEnemy = -1;
+      for (let i = prevEnemyIdx + 1; i < state.units.length; i++) {
+        if (state.units[i].team === 'enemy' && state.units[i].hp > 0) {
+          nextEnemy = i;
+          break;
+        }
+      }
+      if (nextEnemy !== -1) return runEnemyStep(state, nextEnemy);
+      return startNewPlayerPhase(state);
+    }
+
+    function startNewPlayerPhase(state) {
+      const nextTeamTurn = state.teamTurn + 1;
+      const units = state.units.map((u) => ({ ...u, moved: false, movedDistThisTurn: 0, attacked: false }));
+      let mapItems = state.mapItems;
+      let spawnMsg = '';
+      if (nextTeamTurn % ITEM_EVERY_TEAM_TURNS === 0) {
+        const before = mapItems.length;
+        mapItems = spawnMapItem({ ...state, units, mapItems });
+        if (mapItems.length > before) spawnMsg = ' • มีไอเท็มใหม่โผล่บนสนาม!';
+      }
+
+      const firstHero = units.findIndex((u) => u.team === 'hero' && u.hp > 0);
+      return checkStageAndGameOver({
+        ...state,
+        teamTurn: nextTeamTurn,
+        phase: 'player',
+        activeUnitIndex: firstHero !== -1 ? firstHero : 0,
+        turnTimeLeft: TURN_SECONDS,
+        handoffPending: state.isMultiplayer,
+        mode: 'idle',
+        units,
+        mapItems,
+        selectedTile: firstHero !== -1 ? { x: units[firstHero].x, y: units[firstHero].y } : null,
+        statusText: firstHero !== -1 ? `ตาที่ ${nextTeamTurn} — ตาของคุณ: ${units[firstHero].name}${spawnMsg}` : ''
+      });
+    }
+
+    function tickState(state, dt) {
+      if (state.phase === 'gameover' || state.phase === 'stage_clear') {
+        const particles = state.particles
+          .map((p) => ({ ...p, ox: p.ox + p.vx * dt, oy: p.oy + p.vy * dt, vy: p.vy + 75 * dt, life: p.life - dt }))
+          .filter((p) => p.life > 0);
+        return { ...state, particles, screenShake: Math.max(0, state.screenShake - dt * 18) };
+      }
+
+      let next = state;
+      const soundQueue = [...next.soundQueue];
+
+      const projectiles = next.projectiles.map((p) => ({ ...p, progress: p.progress + dt * p.speed })).filter((p) => p.progress <= 1.05);
+      const muzzleFlashes = next.muzzleFlashes.map((m) => ({ ...m, life: m.life - dt })).filter((m) => m.life > 0);
+      const floatingTexts = next.floatingTexts.map((f) => ({ ...f, life: f.life - dt })).filter((f) => f.life > 0);
+      const particles = next.particles
+        .map((p) => ({ ...p, ox: p.ox + p.vx * dt, oy: p.oy + p.vy * dt, vy: p.vy + (p.shape === 'heart' ? 10 : 75) * dt, life: p.life - dt }))
+        .filter((p) => p.life > 0);
+      const vfxEvents = next.vfxEvents.map((v) => ({ ...v, life: v.life - dt })).filter((v) => v.life > 0);
+      const unitsFlashed = next.units.map((u) => u.hitFlash > 0 ? { ...u, hitFlash: Math.max(0, u.hitFlash - dt) } : u);
+      const banner = next.banner && next.banner.timer > 0 ? { ...next.banner, timer: next.banner.timer - dt } : null;
+
+      next = {
+        ...next,
+        projectiles, muzzleFlashes, floatingTexts, particles, vfxEvents,
+        units: unitsFlashed,
+        banner,
+        screenShake: Math.max(0, next.screenShake - dt * 18),
+        soundQueue
+      };
+
+      // นับถอยหลังเวลาตาผู้เล่น (หยุดตอนส่งต่อเครื่อง/ตอบโจทย์/กำลังเดิน)
+      if (next.phase === 'player' && !next.handoffPending && next.mode !== 'quiz' && next.mode !== 'moving') {
+        const prevSec = Math.ceil(next.turnTimeLeft);
+        const tLeft = next.turnTimeLeft - dt;
+        const curSec = Math.ceil(tLeft);
+        if (curSec < prevSec && curSec <= 5 && curSec > 0) next.soundQueue.push('tick');
+        if (tLeft <= 0) return endHeroTurn(next, true);
+        next = { ...next, turnTimeLeft: tLeft };
+      }
+
+      if (next.mode === 'quiz' && next.quiz) {
+        if (!next.quiz.resolved) {
+          const qt = next.quiz.timeLeft - dt;
+          const curSec = Math.ceil(qt);
+          if (curSec < next.quiz.lastTickSec && curSec <= 3 && curSec > 0) next.soundQueue.push('tick');
+          if (qt <= 0) return submitQuizAnswer(next, -1, true);
+          return { ...next, quiz: { ...next.quiz, timeLeft: qt, lastTickSec: curSec } };
+        } else {
+          const ct = next.quiz.closeTimer - dt;
+          if (ct <= 0) return checkStageAndGameOver({ ...next, mode: 'idle', quiz: null });
+          return { ...next, quiz: { ...next.quiz, closeTimer: ct } };
+        }
+      }
+
+      if (next.mode === 'moving' && next.moveAnim) {
+        const anim = next.moveAnim;
+        const newProg = anim.progress + dt / STEP_DURATION;
+        if (newProg < 1) return { ...next, moveAnim: { ...anim, progress: newProg } };
+
+        const nextStep = anim.stepIndex + 1;
+        const pos = anim.path[nextStep];
+        let units = next.units.map((u, i) => i === anim.unitIndex ? { ...u, x: pos.x, y: pos.y } : u);
+        let mapItems = next.mapItems;
+        const fTexts = [...next.floatingTexts];
+        const parts = [...next.particles];
+        const sQueue = [...next.soundQueue, 'step'];
+
+        parts.push({ gx: pos.x, gy: pos.y, ox: -3, oy: 0, vx: -10, vy: -8, life: 0.25, maxLife: 0.25, color: PALETTE.cloudHi, size: 2 });
+        parts.push({ gx: pos.x, gy: pos.y, ox: 3, oy: 0, vx: 10, vy: -8, life: 0.25, maxLife: 0.25, color: PALETTE.cloudHi, size: 2 });
+
+        const mover = units[anim.unitIndex];
+        if (mover.team === 'hero') {
+          const foundIdx = mapItems.findIndex((it) => it.x === pos.x && it.y === pos.y);
+          if (foundIdx !== -1 && mover.items.length < 3) {
+            const picked = mapItems[foundIdx];
+            mapItems = mapItems.filter((_, idx) => idx !== foundIdx);
+            units = units.map((u, i) => i === anim.unitIndex ? { ...u, items: [...u.items, picked.type] } : u);
+            fTexts.push({ gx: pos.x, gy: pos.y, text: `ได้ ${ITEM_INFO[picked.type].name}!`, color: PALETTE.goldHi, life: 1.0, maxLife: 1.0 });
+            pushSparkParticles(parts, pos.x, pos.y, PALETTE.goldHi, 8);
+            sQueue.push('pickup');
+          }
+        }
+
+        if (nextStep < anim.path.length - 1) {
+          const nPos = anim.path[nextStep + 1];
+          const screenDx = (nPos.x - pos.x) - (nPos.y - pos.y);
+          units = units.map((u, i) => i === anim.unitIndex && screenDx !== 0 ? { ...u, facing: screenDx > 0 ? 1 : -1 } : u);
+          return { ...next, units, mapItems, floatingTexts: fTexts, particles: parts, soundQueue: sQueue, moveAnim: { ...anim, stepIndex: nextStep, progress: 0 } };
+        }
+
+        const stepsMoved = anim.path.length - 1;
+        units = units.map((u, i) => i === anim.unitIndex ? { ...u, moved: true, movedDistThisTurn: stepsMoved } : u);
+        const arrived = {
+          ...next, units, mapItems, floatingTexts: fTexts, particles: parts, soundQueue: sQueue,
+          mode: 'idle', moveAnim: null, selectedTile: { x: pos.x, y: pos.y }
+        };
+
+        if (anim.onArriveAction && anim.onArriveAction.type === 'enemy_after_move') {
+          const eIdx = anim.onArriveAction.enemyIdx;
+          const atkInfo = getEnemyAttackTarget(arrived, eIdx);
+          if (atkInfo) return startEnemyWarning(arrived, eIdx, atkInfo);
+          return advanceToNextEnemyOrPlayer(arrived, eIdx);
+        }
+        return arrived;
+      }
+
+      if (next.mode === 'enemy_warn' && next.warnAnim) {
+        const wt = next.warnAnim.timer - dt;
+        if (wt <= 0) return executeEnemyAttack(next, next.warnAnim.enemyIdx, next.warnAnim.targets);
+        return { ...next, warnAnim: { ...next.warnAnim, timer: wt } };
+      }
+
+      if (next.mode === 'fx_wait') {
+        const ft = next.fxWaitTimer - dt;
+        if (ft <= 0) {
+          const act = next.fxNextAction;
+          const cleared = { ...next, mode: 'idle', fxWaitTimer: 0, fxNextAction: null };
+          if (act && act.type === 'next_enemy') return advanceToNextEnemyOrPlayer(cleared, act.prevEnemyIdx);
+          if (act && act.type === 'start_player_phase') return startNewPlayerPhase(cleared);
+          return cleared;
+        }
+        return { ...next, fxWaitTimer: ft };
+      }
+
+      return next;
+    }
+
+    // =========================================================================
+    // (3) การวาดภาพพิกเซลอาร์ต (PIXEL ART RENDERER, CAMERA & FIREWORKS)
+    // =========================================================================
+    const SPRITES = {};
+    const ITEM_DATA_URLS = {};
+    const PORTRAIT_DATA_URLS = {};
+    const fireworks = [];
+
+    function createOffscreen(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      return { canvas: c, ctx: g };
+    }
+
+    function px(g, x, y, w, h, col) {
+      g.fillStyle = col;
+      g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function fillIsoDiamondPixels(g, ox, oy, colorFn) {
+      for (let y = 0; y < 16; y++) {
+        const half = y < 8 ? y * 2 + 1 : (15 - y) * 2 + 1;
+        const left = 15 - half;
+        const right = 16 + half;
+        for (let x = left; x <= right; x++) {
+          const col = colorFn(x, y, left, right);
+          if (col) { g.fillStyle = col; g.fillRect(ox + x, oy + y, 1, 1); }
+        }
+      }
+    }
+
+    function bakeMatrix(rows, colorMap, scale = 1) {
+      const h = rows.length, w = rows[0].length;
+      const { canvas, ctx: g } = createOffscreen(w * scale, h * scale);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const ch = rows[y][x];
+          if (ch !== '.' && colorMap[ch]) { g.fillStyle = colorMap[ch]; g.fillRect(x * scale, y * scale, scale, scale); }
+        }
+      }
+      return canvas;
+    }
+
+    function flipSpriteX(src) {
+      const { canvas, ctx: g } = createOffscreen(src.width, src.height);
+      g.translate(src.width, 0);
+      g.scale(-1, 1);
+      g.drawImage(src, 0, 0);
+      return canvas;
+    }
+
+    function makeWhiteFlashSprite(src) {
+      const { canvas, ctx: g } = createOffscreen(src.width, src.height);
+      g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    function bakeHighlight(borderCol, fillCol) {
+      const { canvas, ctx: g } = createOffscreen(32, 16);
+      fillIsoDiamondPixels(g, 0, 0, (x, y, l, r) => (x === l || x === r || x === l + 1 || x === r - 1) ? borderCol : fillCol);
+      return canvas;
+    }
+
+    function bakeAllSprites() {
+      for (let i = 0; i < 4; i++) {
+        const isAlt = i % 2 === 1, hasFlower = i >= 2;
+        const c1 = isAlt ? PALETTE.grassB1 : PALETTE.grassA1;
+        const c2 = isAlt ? PALETTE.grassB2 : PALETTE.grassA2;
+        const { canvas, ctx: g } = createOffscreen(32, 16);
+        fillIsoDiamondPixels(g, 0, 0, (x, y, l, r) => (x === l || x === r) ? PALETTE.grassSh : (x + y) % 5 === 0 ? c1 : c2);
+        if (hasFlower) { px(g, 11, 6, 2, 2, PALETTE.flowerY); px(g, 20, 9, 2, 1, PALETTE.flowerW); }
+        SPRITES['grass_' + i] = canvas;
+      }
+
+      {
+        const { canvas, ctx: g } = createOffscreen(32, 28);
+        for (let y = 8; y < 16; y++) {
+          const half = (15 - y) * 2 + 1, left = 15 - half, right = 16 + half;
+          for (let x = left; x <= right; x++) {
+            const isL = x < 16;
+            for (let d = 1; d <= 10; d++) {
+              let col = d <= 2 ? PALETTE.grassSh : d <= 6 ? (isL ? PALETTE.dirtHi : PALETTE.dirtMid) : (isL ? PALETTE.rockMid : PALETTE.rockSh);
+              if (d === 10) col = PALETTE.outline;
+              g.fillStyle = col; g.fillRect(x, y + d, 1, 1);
+            }
+          }
+        }
+        SPRITES.islandSide = canvas;
+      }
+
+      for (let f = 0; f < 3; f++) {
+        const { canvas, ctx: g } = createOffscreen(32, 16);
+        fillIsoDiamondPixels(g, 0, 0, (x, y, l, r) => {
+          if (x === l || x === r) return PALETTE.waterSh;
+          if ((y === 5 || y === 10) && ((x + f * 3) % 7 < 2)) return PALETTE.waterHi;
+          return PALETTE.waterMid;
+        });
+        SPRITES['water_' + f] = canvas;
+      }
+
+      {
+        const { canvas, ctx: g } = createOffscreen(32, 28);
+        fillIsoDiamondPixels(g, 0, 0, (x, y, l, r) => (x === l || x === r) ? PALETTE.outline : (x + y) % 6 === 0 ? PALETTE.stoneHi : PALETTE.stoneL);
+        for (let y = 8; y < 16; y++) {
+          const half = (15 - y) * 2 + 1, left = 15 - half, right = 16 + half;
+          for (let x = left; x <= right; x++) {
+            const isL = x < 16;
+            for (let d = 1; d <= 12; d++) {
+              g.fillStyle = (x === left || x === right || d === 12) ? PALETTE.outline : isL ? PALETTE.stoneL : PALETTE.stoneR;
+              g.fillRect(x, y + d, 1, 1);
+            }
+          }
+        }
+        SPRITES.wall = canvas;
+      }
+
+      SPRITES.bush = bakeMatrix([
+        '......oooooo......', '....ooHHHHHHoo....', '...oHHHhHHhHHHo...', '..oHHMMMMMMHHMMo..',
+        '.oHMMmMMMMMMmMMMo.', '.oMMMMMMMMMMMMMMo.', '.oMMSSMMMMMMSSMMo.', '..oSSSSSSSSSSSSo..',
+        '...ooSSSSSSSSoo...', '.....oooooooo.....'
+      ], { o: PALETTE.outline, H: PALETTE.bushHi, h: PALETTE.flowerY, M: PALETTE.bushMid, m: PALETTE.bushHi, S: PALETTE.bushSh });
+
+      SPRITES.hlMove = bakeHighlight('#80ffaa', 'rgba(40, 224, 120, 0.44)');
+      SPRITES.hlAttack = bakeHighlight('#ff6b6b', 'rgba(242, 75, 89, 0.44)');
+      SPRITES.hlBomb = bakeHighlight('#ffe047', 'rgba(255, 115, 40, 0.55)');
+      SPRITES.hlWarn = bakeHighlight('#ffe047', 'rgba(255, 130, 36, 0.65)');
+      SPRITES.hlActiveHero = bakeHighlight('#ffe875', 'rgba(255, 232, 117, 0.35)');
+      SPRITES.hlHeroBase = bakeHighlight('#6bc5ff', 'rgba(71, 184, 232, 0.22)');
+      SPRITES.hlEnemyBase = bakeHighlight('#ff6b6b', 'rgba(242, 75, 89, 0.20)');
+      SPRITES.hlHover = bakeHighlight('#fffdf0', 'rgba(255, 232, 117, 0.12)');
+
+      SPRITES.arrow = bakeMatrix([
+        '..ooo..', '.oGGGo.', '.oHgGo.', 'ooHgGoo', '.oGgGo.', '..ogo..', '...o...'
+      ], { o: PALETTE.outline, H: PALETTE.goldHi, G: PALETTE.goldMid, g: PALETTE.goldSh });
+
+      const itemMatrices = {
+        lightning: { rows: ['...oo..', '..oYYo.', '.oYYo..', 'oYYYYYo', '..ooYYo', '..oYYo.', '.oo....'], map: { o: PALETTE.outline, Y: PALETTE.goldHi } },
+        bomb:      { rows: ['....oFo', '...oGo.', '.ooKKoo', 'oKKhKKo', 'oKKKKKo', '.oKKKo.', '..ooo..'], map: { o: PALETTE.outline, F: PALETTE.hpRed, G: PALETTE.goldHi, K: PALETTE.rockSh, h: PALETTE.stoneHi } },
+        heart:     { rows: ['.oo.oo.', 'oRRooRo', 'oRhRRRo', 'oRRRRRo', '.oRRRo.', '..oRo..', '...o...'], map: { o: PALETTE.outline, R: PALETTE.hpRed, h: '#ffb8c2' } },
+        shield:    { rows: ['.ooooo.', 'oBBhBBo', 'oBBBBBo', 'oBBbBBo', '.oBBBo.', '..oBo..', '...o...'], map: { o: PALETTE.outline, B: PALETTE.blueHi, b: PALETTE.blueMid, h: '#ffffff' } },
+        ice:       { rows: ['...o...', '.o.C.o.', '..oCo..', 'oCCWCCo', '..oCo..', '.o.C.o.', '...o...'], map: { o: PALETTE.outline, C: PALETTE.cyanGlow, W: '#ffffff' } }
+      };
+
+      for (const k of ITEM_TYPES) {
+        SPRITES['item_' + k] = bakeMatrix(itemMatrices[k].rows, itemMatrices[k].map, 1);
+        ITEM_DATA_URLS[k] = bakeMatrix(itemMatrices[k].rows, itemMatrices[k].map, 3).toDataURL();
+      }
+
+      function registerUnit(key, f0, cmap) {
+        const r0 = bakeMatrix(f0, cmap, 1);
+        const f1 = ['.'.repeat(f0[0].length), ...f0.slice(0, f0.length - 3), f0[f0.length - 2], f0[f0.length - 1]];
+        const r1 = bakeMatrix(f1, cmap, 1);
+        SPRITES[key + '_R0'] = r0;
+        SPRITES[key + '_R1'] = r1;
+        SPRITES[key + '_L0'] = flipSpriteX(r0);
+        SPRITES[key + '_L1'] = flipSpriteX(r1);
+        SPRITES[key + '_WR'] = makeWhiteFlashSprite(r0);
+        SPRITES[key + '_WL'] = makeWhiteFlashSprite(SPRITES[key + '_L0']);
+        PORTRAIT_DATA_URLS[key] = bakeMatrix(f0, cmap, 2).toDataURL();
+      }
+
+      const heroTemplate = [
+        '.....oooooo.....', '....oHHHHhho....', '...oHHhhhhhho...', '..ooBBBBBBBBoo..',
+        '.oBbBssssssBo...', '..ooosEssEsso...', '....ossssssso...', '....ooSSSSSoo...',
+        '..oooWWWWWWoo...', '.oPPoWWwWWWoGG..', '.oPPoWWWWWWGCCC.', '.oPpoWWwWWWoGG..',
+        '..oooNNNNNNoo...', '....oNNNNNNo....', '....oNNooNNo....', '....oBbooBbo....', '....oooooooo....'
+      ];
+
+      const heroThemes = {
+        red:    { H: PALETTE.hairBrnHi, h: PALETTE.hairBrn, B: PALETTE.redMid, b: PALETTE.redHi, P: PALETTE.packBrn, p: PALETTE.dirtSh, C: PALETTE.cyanGlow },
+        blue:   { H: PALETTE.hairGld, h: PALETTE.hairGldSh, B: PALETTE.blueMid, b: PALETTE.blueHi, P: PALETTE.packYel, p: PALETTE.goldSh, C: PALETTE.pinkGlow },
+        yellow: { H: PALETTE.hairBlkHi, h: PALETTE.hairBlk, B: PALETTE.yelMid, b: PALETTE.yelHi, P: PALETTE.packBrn, p: PALETTE.dirtSh, C: PALETTE.goldHi },
+        green:  { H: PALETTE.hairBrnHi, h: PALETTE.hairBrn, B: PALETTE.grnMid, b: PALETTE.grnHi, P: PALETTE.packYel, p: PALETTE.goldSh, C: '#80ffaa' }
+      };
+
+      for (const [key, th] of Object.entries(heroThemes)) {
+        registerUnit(key, heroTemplate, {
+          o: PALETTE.outline, s: PALETTE.skinHi, S: PALETTE.skinSh, E: PALETTE.outline,
+          W: PALETTE.shirtHi, w: PALETTE.shirtSh, N: PALETTE.navyMid, G: PALETTE.stoneR, ...th
+        });
+      }
+
+      registerUnit('grunt', [
+        '...oo......oo...', '...oHo....oHo...', '....ooMMMMoo....', '...oMMmMMMMMo...',
+        '...oMosEsEso....', '....osssssso....', '....ooSSSSoo....', '...ooMMMMMMoo...',
+        '..oMMmMMMMMMoK..', '..oMMMMMMMMoKKK.', '..oMMdMMMMMMoK..', '...ooMMMMMMoo...',
+        '....oDDDDDDo....', '....oDDooDDo....', '....oMMooMMo....', '....oooooooo....'
+      ], { o: PALETTE.outline, H: PALETTE.hornHi, M: PALETTE.gruntMid, m: PALETTE.gruntHi, d: PALETTE.gruntSh, s: PALETTE.skinHi, S: PALETTE.skinSh, E: PALETTE.goldHi, D: PALETTE.rockSh, K: PALETTE.stoneHi });
+
+      registerUnit('archer', [
+        '.....oooooo.....', '....oPPppPPo....', '...oPPppppPPo...', '...oPoEEEEoPo...',
+        '...oPossssoPo...', '....ooPPPPoo....', '...ooPPPPPPoo.o.', '..oPPpPPPPPPoBo.',
+        '..oPPPPPPPPooBBo', '..oPPdPPPPPPoBo.', '...ooPPPPPPoo.o.', '....oDDDDDDo....',
+        '....oDDooDDo....', '....oPPooPPo....', '....oooooooo....'
+      ], { o: PALETTE.outline, P: PALETTE.purpleMid, p: PALETTE.purpleHi, d: PALETTE.purpleSh, E: PALETTE.goldHi, s: PALETTE.skinHi, D: PALETTE.rockSh, B: PALETTE.packBrn });
+
+      registerUnit('boss', [
+        '......o..oo..o........', '......oGoGGoGo........', '......oGGGGGGoo.......', '.....ooBBBBBBoo.......',
+        '....oBBhBBBBBBBo......', '....oBBoEEoEEoBo......', '....oBBBBBBBBBBoo.....', '.....oBBoWWWoBBo..ooo.',
+        '...oooBBBBBBBBooo.oKKo', '..oBBhBBBBBBBBBBooKKKo', '..oBBBBBBBBBBBBBoKKKoo', '..oBBdBBBBBBBBBBooKKo.',
+        '..oBBBBBBBBBBBBBo.oBo.', '...oooBBBBBBBBooo.oBo.', '.....oBBBBBBBBo...ooo.', '.....oBBdBBdBBo.......',
+        '.....oBBooooBBo.......', '.....oBBooooBBo.......', '.....oGGooooGGo.......', '.....oooooooooo.......'
+      ], { o: PALETTE.outline, G: PALETTE.goldMid, B: PALETTE.bossMid, h: PALETTE.bossHi, d: PALETTE.bossDark, E: PALETTE.hpRed, W: PALETTE.hornHi, K: PALETTE.stoneR });
+    }
+
+    // ระบบกล้อง
+    const camera = { x: 192, y: 112, zoom: 1.0, targetX: 192, targetY: 112, targetZoom: 1.0 };
+
+    function gridToScreen(gx, gy) {
+      return { x: ORIGIN_X + (gx - gy) * (TILE_W / 2), y: ORIGIN_Y + (gx + gy) * (TILE_H / 2) };
+    }
+
+    function screenToGrid(cx, cy) {
+      const wx = (cx - CANVAS_W / 2) / camera.zoom + camera.x;
+      const wy = (cy - CANVAS_H / 2) / camera.zoom + camera.y;
+      const dx = wx - ORIGIN_X, dy = wy - ORIGIN_Y;
+      return { x: Math.floor((dx / (TILE_W / 2) + dy / (TILE_H / 2)) / 2), y: Math.floor((dy / (TILE_H / 2) - dx / (TILE_W / 2)) / 2) };
+    }
+
+    function focusCameraOnGrid(gx, gy, zoomVal = null, instant = false) {
+      const p = gridToScreen(gx, gy);
+      camera.targetX = p.x; camera.targetY = p.y - 4;
+      if (zoomVal !== null) camera.targetZoom = zoomVal;
+      if (instant) { camera.x = camera.targetX; camera.y = camera.targetY; camera.zoom = camera.targetZoom; }
+    }
+
+    function setCameraOverview(gridSize, instant = false) {
+      const c = gridToScreen((gridSize - 1) / 2, (gridSize - 1) / 2);
+      camera.targetX = c.x; camera.targetY = c.y + 4;
+      camera.targetZoom = gridSize <= 7 ? 0.96 : gridSize <= 9 ? 0.74 : 0.54;
+      if (instant) { camera.x = camera.targetX; camera.y = camera.targetY; camera.zoom = camera.targetZoom; }
+    }
+
+    function updateCamera(dt) {
+      const k = Math.min(1, dt * 8);
+      camera.x += (camera.targetX - camera.x) * k;
+      camera.y += (camera.targetY - camera.y) * k;
+      camera.zoom += (camera.targetZoom - camera.zoom) * k;
+    }
+
+    function drawSkyBackground(g, timeSec) {
+      px(g, 0, 0, CANVAS_W, 52, PALETTE.skyTop);
+      px(g, 0, 52, CANVAS_W, 56, PALETTE.skyMid);
+      px(g, 0, 108, CANVAS_W, 58, PALETTE.skyLow);
+      px(g, 0, 166, CANVAS_W, 50, PALETTE.skyHor);
+
+      // Dithering ขอบท้องฟ้า
+      for (let x = 0; x < CANVAS_W; x += 4) {
+        px(g, x, 51, 2, 1, PALETTE.skyMid);
+        px(g, x + 2, 107, 2, 1, PALETTE.skyLow);
+        px(g, x, 165, 2, 1, PALETTE.skyHor);
+      }
+
+      const clouds = [{ x: 40, y: 24, w: 34 }, { x: 170, y: 16, w: 46 }, { x: 300, y: 32, w: 38 }];
+      for (const c of clouds) {
+        const cx = Math.floor((c.x + timeSec * 4) % (CANVAS_W + 60)) - 30;
+        px(g, cx + 4, c.y, c.w - 8, 6, PALETTE.cloudHi);
+        px(g, cx, c.y + 4, c.w, 6, PALETTE.cloudHi);
+        px(g, cx + 2, c.y + 9, c.w - 4, 2, PALETTE.cloudSh);
+      }
+
+      px(g, 24, 154, 26, 6, PALETTE.farIsl); px(g, 30, 160, 14, 5, PALETTE.farIsl);
+      px(g, 324, 146, 32, 7, PALETTE.farIsl); px(g, 332, 153, 16, 6, PALETTE.farIsl);
+
+      // ละอองเวท/ใบไม้ลอยเบาๆ
+      for (let i = 0; i < 8; i++) {
+        const ax = (i * 53 + timeSec * (8 + (i % 3) * 3)) % CANVAS_W;
+        const ay = 35 + ((i * 29 + Math.sin(timeSec * 1.5 + i) * 10) % 140);
+        px(g, ax, ay, 2, 2, i % 2 === 0 ? 'rgba(255,240,138,0.6)' : 'rgba(255,255,255,0.5)');
+      }
+    }
+
+    function drawUnitEntity(g, state, unit, isActive, isTargetable, sx, sy, hop, timeSec) {
+      const key = unit.team === 'hero' ? unit.id : unit.type;
+      const frame = Math.floor(timeSec * 2.5) % 2;
+      const dir = unit.facing >= 0 ? 'R' : 'L';
+      const spr = unit.hitFlash > 0 ? SPRITES[key + '_W' + dir] : SPRITES[key + '_' + dir + frame];
+
+      const shakeX = unit.hitFlash > 0 ? Math.round(Math.sin(timeSec * 65) * 2) : 0;
+      const drawX = Math.round(sx - spr.width / 2) + shakeX;
+      const drawY = Math.round(sy - spr.height + 3 - hop);
+
+      const sw = unit.type === 'boss' ? 16 : 10;
+      px(g, sx - sw / 2, sy - 1, sw, 3, 'rgba(27,25,46,0.45)');
+
+      if (isTargetable && Math.floor(timeSec * 8) % 2 === 0) {
+        px(g, drawX - 2, drawY - 2, spr.width + 4, spr.height + 4, 'rgba(242,75,89,0.38)');
+      }
+
+      g.drawImage(spr, drawX, drawY);
+
+      // บัฟโล่ / สายฟ้า / แช่แข็ง
+      if (unit.hasShield) {
+        const a = 0.55 + 0.35 * Math.sin(timeSec * 7);
+        g.save();
+        g.globalAlpha = a;
+        px(g, drawX - 2, drawY, 2, spr.height, PALETTE.cyanGlow);
+        px(g, drawX + spr.width, drawY, 2, spr.height, PALETTE.cyanGlow);
+        px(g, drawX, drawY - 1, spr.width, 1, PALETTE.cyanGlow);
+        g.restore();
+      }
+      if (unit.hasLightning && Math.floor(timeSec * 10) % 2 === 0) {
+        px(g, drawX + spr.width - 2, drawY - 2, 3, 5, PALETTE.goldHi);
+      }
+      if (state.enemiesFrozen && unit.team === 'enemy') {
+        px(g, drawX - 1, drawY + 2, spr.width + 2, spr.height - 2, 'rgba(94, 242, 255, 0.42)');
+        px(g, drawX, drawY + 3, 3, 2, '#ffffff');
+      }
+
+      // แถบ HP เหนือหัว (ฮีโร่แบ่งช่องละ 50 HP ตามเลเวล)
+      const segs = unit.team === 'hero' ? getLevelSpec(unit.level).segs : (unit.type === 'boss' ? 3 : 1);
+      const barW = unit.team === 'hero' ? Math.min(24, 10 + segs * 2) : (unit.type === 'boss' ? 24 : 14);
+      const bx = Math.round(sx - barW / 2);
+      const by = drawY - 5;
+      const ratio = Math.max(0, unit.hp / unit.maxHp);
+      const hpCol = unit.team === 'enemy' ? PALETTE.hpRed : ratio > 0.4 ? PALETTE.hpGreen : PALETTE.hpYellow;
+      px(g, bx - 1, by - 1, barW + 2, 4, unit.team === 'hero' ? PALETTE.blueHi : PALETTE.outline);
+      px(g, bx, by, barW, 2, '#2a2748');
+      px(g, bx, by, Math.ceil(barW * ratio), 2, hpCol);
+      if (unit.team === 'hero' && segs > 1) {
+        for (let s = 1; s < segs; s++) {
+          px(g, bx + Math.round((barW * s) / segs), by, 1, 2, PALETTE.outline);
+        }
+        px(g, bx - 3, by, 2, 2, PALETTE.goldHi);
+      }
+
+      // ป้ายคาดการณ์ดาเมจเมื่อเล็งโจมตี
+      if (isTargetable) {
+        const hero = state.units[state.activeUnitIndex];
+        if (hero) {
+          const pv = previewHeroDamage(hero, unit, state.combo);
+          g.font = 'bold 8px sans-serif';
+          g.textAlign = 'center';
+          const tag = `-${pv.dmg} (${pv.dInfo.pct}%)`;
+          const tw = Math.ceil(g.measureText(tag).width) + 6;
+          px(g, sx - tw / 2, by - 13, tw, 10, PALETTE.outline);
+          px(g, sx - tw / 2 + 1, by - 12, tw - 2, 8, '#a82039');
+          g.fillStyle = PALETTE.goldHi;
+          g.fillText(tag, Math.round(sx), by - 5);
+        }
+      }
+
+      // ลูกศรทอง + ป้ายชื่อชัดเจนสำหรับตัวที่ถึงตาเล่น
+      if (isActive && !isTargetable) {
+        const bounce = Math.round(Math.sin(timeSec * 6) * 2);
+        g.drawImage(SPRITES.arrow, Math.round(sx - 3), by - 9 + bounce);
+        const label = unit.team === 'hero' ? `▶ ${unit.name} LV.${unit.level}` : `ศัตรู: ${unit.name}`;
+        g.font = 'bold 8px sans-serif';
+        g.textAlign = 'center';
+        const tw = Math.ceil(g.measureText(label).width) + 6;
+        const lx = Math.round(sx - tw / 2);
+        const ly = by - 21 + bounce;
+        px(g, lx, ly, tw, 10, PALETTE.outline);
+        px(g, lx + 1, ly + 1, tw - 2, 8, unit.team === 'hero' ? '#23203d' : '#5e1d2f');
+        g.fillStyle = unit.team === 'hero' ? PALETTE.goldHi : '#ffb4a2';
+        g.fillText(label, Math.round(sx), ly + 8);
+      }
+    }
+
+    function updateAndDrawFireworks(g, dt, isWin) {
+      if (isWin && Math.random() < dt * 2.8) {
+        const fx = 50 + Math.random() * (CANVAS_W - 100);
+        const fy = 30 + Math.random() * 90;
+        const colors = [PALETTE.goldHi, PALETTE.cyanGlow, PALETTE.pinkGlow, '#80ffaa', PALETTE.redHi];
+        const col = colors[Math.floor(Math.random() * colors.length)];
+        for (let i = 0; i < 16; i++) {
+          const ang = (Math.PI * 2 * i) / 16;
+          const spd = 25 + Math.random() * 35;
+          fireworks.push({ x: fx, y: fy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.9, col });
+        }
+      }
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.vy += 35 * dt;
+        f.life -= dt;
+        if (f.life <= 0) { fireworks.splice(i, 1); continue; }
+        px(g, f.x, f.y, 2, 2, f.col);
+      }
+    }
+
+    function renderGame(g, state, timeSec, dt) {
+      g.imageSmoothingEnabled = false;
+      drawSkyBackground(g, timeSec);
+
+      const gSize = state.gridSize;
+      const waterFrame = Math.floor(timeSec * 3.5) % 3;
+
+      // Screen Shake
+      const shakeX = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake * 2 : 0;
+      const shakeY = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake * 2 : 0;
+
+      g.save();
+      g.translate(CANVAS_W / 2 + shakeX, CANVAS_H / 2 + shakeY);
+      g.scale(camera.zoom, camera.zoom);
+      g.translate(-camera.x, -camera.y);
+
+      const unitRenderList = [];
+      state.units.forEach((unit, idx) => {
+        if (unit.hp <= 0) return;
+        let sx, sy, hop = 0, sortX = unit.x, sortY = unit.y;
+        if (state.mode === 'moving' && state.moveAnim && state.moveAnim.unitIndex === idx) {
+          const anim = state.moveAnim;
+          const from = anim.path[anim.stepIndex];
+          const to = anim.path[Math.min(anim.stepIndex + 1, anim.path.length - 1)];
+          const pF = gridToScreen(from.x, from.y), pT = gridToScreen(to.x, to.y);
+          const t = Math.min(1, Math.max(0, anim.progress));
+          sx = pF.x + (pT.x - pF.x) * t;
+          sy = pF.y + (pT.y - pF.y) * t;
+          hop = Math.sin(t * Math.PI) * 7;
+          sortX = Math.round(from.x + (to.x - from.x) * t);
+          sortY = Math.round(from.y + (to.y - from.y) * t);
+        } else {
+          const p = gridToScreen(unit.x, unit.y);
+          sx = p.x; sy = p.y;
+        }
+        unitRenderList.push({ unit, idx, sx, sy, hop, sortX, sortY });
+      });
+
+      // รอบที่ 1: พื้นกระเบื้อง + ขอบเกาะ + ไฮไลต์
+      for (let sum = 0; sum <= (gSize - 1) * 2; sum++) {
+        for (let x = 0; x < gSize; x++) {
+          const y = sum - x;
+          if (y < 0 || y >= gSize) continue;
+          const pos = gridToScreen(x, y);
+          const tx = Math.round(pos.x - 16), ty = Math.round(pos.y - 8);
+          const tType = state.map[y][x];
+
+          if (x === gSize - 1 || y === gSize - 1) g.drawImage(SPRITES.islandSide, tx, ty);
+          if (tType === TILE.WATER) g.drawImage(SPRITES['water_' + waterFrame], tx, ty);
+          else {
+            const alt = (x + y) % 2;
+            const flw = ((x * 7 + y * 11) % 9 === 0) && tType === TILE.GRASS ? 2 : 0;
+            g.drawImage(SPRITES['grass_' + (alt + flw)], tx, ty);
+          }
+
+          const uIdx = getUnitAt(state, x, y);
+          if (uIdx !== -1) {
+            if (uIdx === state.activeUnitIndex) {
+              g.save();
+              g.globalAlpha = 0.65 + 0.35 * Math.sin(timeSec * 8);
+              g.drawImage(SPRITES.hlActiveHero, tx, ty);
+              g.restore();
+            } else {
+              g.drawImage(state.units[uIdx].team === 'hero' ? SPRITES.hlHeroBase : SPRITES.hlEnemyBase, tx, ty);
+            }
+          }
+
+          if (state.mode === 'move' && state.reachable.some((r) => r.x === x && r.y === y)) g.drawImage(SPRITES.hlMove, tx, ty);
+          if (state.mode === 'attack' && state.attackableTiles.some((r) => r.x === x && r.y === y)) g.drawImage(SPRITES.hlAttack, tx, ty);
+          if (state.mode === 'bomb') {
+            if (state.bombRangeTiles.some((r) => r.x === x && r.y === y)) {
+              g.save(); g.globalAlpha = 0.45; g.drawImage(SPRITES.hlBomb, tx, ty); g.restore();
+            }
+            if (state.hoverTile && Math.abs(x - state.hoverTile.x) <= 1 && Math.abs(y - state.hoverTile.y) <= 1) g.drawImage(SPRITES.hlAttack, tx, ty);
+          }
+          if (state.mode === 'enemy_warn' && state.warnAnim && state.warnAnim.warnTiles.some((w) => w.x === x && w.y === y)) {
+            g.save(); g.globalAlpha = Math.floor(timeSec * 14) % 2 === 0 ? 0.95 : 0.45; g.drawImage(SPRITES.hlWarn, tx, ty); g.restore();
+          }
+          if ((state.hoverTile && state.hoverTile.x === x && state.hoverTile.y === y) || (state.selectedTile && state.selectedTile.x === x && state.selectedTile.y === y)) {
+            g.drawImage(SPRITES.hlHover, tx, ty);
+          }
+        }
+      }
+
+      // รอบที่ 2: กำแพง พุ่มไม้ ไอเท็มลอย ตัวละคร (Painter's Algorithm)
+      for (let sum = 0; sum <= (gSize - 1) * 2; sum++) {
+        for (let x = 0; x < gSize; x++) {
+          const y = sum - x;
+          if (y < 0 || y >= gSize) continue;
+          const pos = gridToScreen(x, y);
+          const tType = state.map[y][x];
+          if (tType === TILE.WALL) g.drawImage(SPRITES.wall, Math.round(pos.x - 16), Math.round(pos.y - 20));
+          else if (tType === TILE.BUSH) g.drawImage(SPRITES.bush, Math.round(pos.x - 9), Math.round(pos.y - 9));
+
+          const itemHere = state.mapItems.find((it) => it.x === x && it.y === y);
+          if (itemHere) {
+            const floatY = Math.round(Math.sin(timeSec * 4.5 + x + y) * 2.5);
+            px(g, pos.x - 3, pos.y, 6, 2, 'rgba(27,25,46,0.4)');
+            g.drawImage(SPRITES['item_' + itemHere.type], Math.round(pos.x - 3), Math.round(pos.y - 10 + floatY));
+          }
+
+          for (const item of unitRenderList) {
+            if (item.sortX === x && item.sortY === y) {
+              drawUnitEntity(g, state, item.unit, item.idx === state.activeUnitIndex, state.mode === 'attack' && state.attackableUnitIndices.includes(item.idx), item.sx, item.sy, item.hop, timeSec);
+            }
+          }
+        }
+      }
+
+      // รอบที่ 3: กระสุน, หางกระสุน, เอฟเฟกต์สายฟ้า/ระเบิด, พาร์ติเคิล, ตัวเลขลอย
+      for (const m of state.muzzleFlashes) {
+        const p = gridToScreen(m.gx, m.gy);
+        px(g, p.x - 4, p.y - 12, 8, 8, PALETTE.goldHi);
+        px(g, p.x - 2, p.y - 10, 4, 4, '#ffffff');
+      }
+      for (const pr of state.projectiles) {
+        if (pr.progress < 0 || pr.progress > 1) continue;
+        const p1 = gridToScreen(pr.fromX, pr.fromY), p2 = gridToScreen(pr.toX, pr.toY);
+        const arc = pr.isBomb ? 26 : 10;
+        const cx = p1.x + (p2.x - p1.x) * pr.progress;
+        const cy = p1.y - 8 + (p2.y - p1.y) * pr.progress - Math.sin(pr.progress * Math.PI) * arc;
+        // หางกระสุน
+        const pt = Math.max(0, pr.progress - 0.08);
+        const tx = p1.x + (p2.x - p1.x) * pt;
+        const ty = p1.y - 8 + (p2.y - p1.y) * pt - Math.sin(pt * Math.PI) * arc;
+        px(g, tx - 1, ty - 1, 2, 2, pr.color);
+        px(g, cx - 2, cy - 2, pr.isBomb ? 5 : 4, pr.isBomb ? 5 : 4, PALETTE.outline);
+        px(g, cx - 1, cy - 1, pr.isBomb ? 3 : 2, pr.isBomb ? 3 : 2, pr.color);
+      }
+      for (const v of state.vfxEvents) {
+        const p = gridToScreen(v.gx, v.gy);
+        if (v.type === 'bolt') {
+          // สายฟ้าพิกเซลฟาดลงจากฟ้า
+          for (let seg = 0; seg < 6; seg++) {
+            const ox = (seg % 2 === 0 ? -3 : 3);
+            px(g, p.x + ox - 1, p.y - 60 + seg * 10, 4, 11, PALETTE.goldHi);
+            px(g, p.x + ox, p.y - 60 + seg * 10, 2, 11, '#ffffff');
+          }
+        } else if (v.type === 'bomb_blast') {
+          const r = (1 - v.life / v.maxLife) * 28;
+          g.save();
+          g.globalAlpha = v.life / v.maxLife;
+          px(g, p.x - r, p.y - r * 0.6, r * 2, r * 1.2, PALETTE.goldHi);
+          px(g, p.x - r * 0.6, p.y - r * 0.35, r * 1.2, r * 0.7, PALETTE.hpRed);
+          g.restore();
+        }
+      }
+      for (const pt of state.particles) {
+        const p = gridToScreen(pt.gx, pt.gy);
+        px(g, p.x + pt.ox, p.y + pt.oy, pt.size, pt.size, pt.color);
+      }
+      g.font = 'bold 9px sans-serif';
+      g.textAlign = 'center';
+      for (const ft of state.floatingTexts) {
+        const p = gridToScreen(ft.gx, ft.gy);
+        const fy = Math.round(p.y - 18 - (1 - ft.life / ft.maxLife) * 16);
+        g.fillStyle = PALETTE.outline;
+        g.fillText(ft.text, Math.round(p.x) + 1, fy + 1);
+        g.fillStyle = ft.color;
+        g.fillText(ft.text, Math.round(p.x), fy);
+      }
+
+      g.restore();
+
+      // แบนเนอร์ขึ้นด่าน / บอสกลางจอ
+      if (state.banner && state.banner.timer > 0) {
+        const a = Math.min(1, state.banner.timer * 1.5);
+        g.save();
+        g.globalAlpha = a;
+        px(g, 0, 92, CANVAS_W, 28, 'rgba(14, 12, 26, 0.85)');
+        px(g, 0, 92, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
+        px(g, 0, 118, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
+        g.font = 'bold 12px sans-serif';
+        g.textAlign = 'center';
+        g.fillStyle = state.banner.isBoss ? '#ff8a8a' : PALETTE.goldHi;
+        g.fillText(state.banner.text, CANVAS_W / 2, 110);
+        g.restore();
+      }
+
+      // พลุพิกเซลฉลองชัยชนะ
+      updateAndDrawFireworks(g, dt, state.phase === 'gameover' && state.result === 'win');
+    }
+
+    // =========================================================================
+    // (4) UI / อินพุต และการตั้งค่า (UI, SCREENS & INPUT)
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const gameUI = document.getElementById('game-ui');
+
+    const menuModal = document.getElementById('menu-modal');
+    const setupModal = document.getElementById('setup-modal');
+    const helpModal = document.getElementById('help-modal');
+    const settingsModal = document.getElementById('settings-modal');
+    const handoffModal = document.getElementById('handoff-modal');
+    const confirmMenuModal = document.getElementById('confirm-menu-modal');
+    const quizModal = document.getElementById('quiz-modal');
+    const stageModal = document.getElementById('stage-modal');
+    const resultModal = document.getElementById('result-modal');
+
+    const stageLabelEl = document.getElementById('stage-label');
+    const sizeGroupEl = document.getElementById('size-group');
+    const lvGroupEl = document.getElementById('lv-group');
+    const btnHudSound = document.getElementById('btn-hud-sound');
+    const turnLabelEl = document.getElementById('turn-label');
+    const timerLabelEl = document.getElementById('timer-label');
+    const comboLabelEl = document.getElementById('combo-label');
+    const turnOrderEl = document.getElementById('turn-order');
+    const statusPillEl = document.getElementById('status-pill');
+    const powerPillEl = document.getElementById('power-pill');
+    const tileInfoEl = document.getElementById('tile-info');
+    const itemBarEl = document.getElementById('item-bar');
+    const btnMove = document.getElementById('btn-move');
+    const btnAttack = document.getElementById('btn-attack');
+    const btnEnd = document.getElementById('btn-end');
+
+    const STORAGE_KEY = 'pixel_tactics_settings_v5';
+    let settings = { sound: true, difficulty: 'medium', defaultMap: 7, teacherRaw: '' };
+    let customQuestions = [];
+    let currentMatchConfig = { gridSize: 7, isMultiplayer: false, difficulty: 'medium', players: HERO_COLORS.slice(0, 2).map((h) => ({ id: h.id, name: h.defaultName })) };
+    let state = null;
+    let inGame = false;
+    let finishedHookCalled = false;
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) settings = { ...settings, ...JSON.parse(raw) };
+      } catch (_) {}
+      SFX.setEnabled(settings.sound);
+      customQuestions = parseTeacherQuestions(settings.teacherRaw);
+      updateSettingsSummary();
+    }
+
+    function saveSettings() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (_) {}
+      SFX.setEnabled(settings.sound);
+      customQuestions = parseTeacherQuestions(settings.teacherRaw);
+      updateSettingsSummary();
+      syncSoundButton();
+    }
+
+    function syncSoundButton() {
+      btnHudSound.textContent = settings.sound ? '🔊' : '🔇';
+      btnHudSound.classList.toggle('muted', !settings.sound);
+    }
+
+    function updateSettingsSummary() {
+      const dMap = { easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก' };
+      const qText = customQuestions.length > 0 ? `ชุดโจทย์ครู (${customQuestions.length} ข้อ)` : 'สุ่มอัตโนมัติ';
+      document.getElementById('menu-settings-summary').textContent =
+        `เสียง: ${settings.sound ? 'เปิด' : 'ปิด'} • ความยาก: ${dMap[settings.difficulty]} • แมพ: ${settings.defaultMap}×${settings.defaultMap} • โจทย์: ${qText}`;
+    }
+
+    function flushSoundQueue() {
+      if (!state || !state.soundQueue || state.soundQueue.length === 0) return;
+      for (const s of state.soundQueue) {
+        if (Array.isArray(s) && s[0] === 'correct') SFX.correct(s[1]);
+        else if (typeof SFX[s] === 'function') SFX[s]();
+      }
+      state = { ...state, soundQueue: [] };
+    }
+
+    function resizeCanvas() {
+      const wrap = document.getElementById('canvas-wrap');
+      const ratio = CANVAS_W / CANVAS_H;
+      let w = wrap.clientWidth, h = w / ratio;
+      if (h > wrap.clientHeight) { h = wrap.clientHeight; w = h * ratio; }
+      canvas.style.width = Math.floor(w) + 'px';
+      canvas.style.height = Math.floor(h) + 'px';
+    }
+
+    function getCanvasCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: ((clientX - rect.left) / rect.width) * CANVAS_W, y: ((clientY - rect.top) / rect.height) * CANVAS_H };
+    }
+
+    function buildHelpContent() {
+      const uGrid = document.getElementById('help-units-grid');
+      const units = [
+        { k: 'red', t: 'นักเรียน (คุณ): เดิน 3–5, ยิง 3 ช่อง' },
+        { k: 'grunt', t: 'เดินดิน: ประชิด ดาเมจ 20' },
+        { k: 'archer', t: 'นักธนู: ยิงตรง 4 ช่อง ดาเมจ 20' },
+        { k: 'boss', t: 'หัวหน้าบอส: รอบตัว ดาเมจ 30 (ด่าน 3)' }
+      ];
+      uGrid.innerHTML = units.map((u) => `<div class="help-card"><img src="${PORTRAIT_DATA_URLS[u.k]}" alt="" /><span>${u.t}</span></div>`).join('');
+
+      const iGrid = document.getElementById('help-items-grid');
+      iGrid.innerHTML = ITEM_TYPES.map((k) => `<div class="help-card"><img src="${ITEM_DATA_URLS[k]}" alt="" /><span><b>${ITEM_INFO[k].name}:</b> ${ITEM_INFO[k].desc}</span></div>`).join('');
+    }
+
+    function renderPlayerSetupRows(count) {
+      const list = document.getElementById('player-setup-list');
+      list.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const h = HERO_COLORS[i];
+        const row = document.createElement('div');
+        row.className = 'player-row';
+        row.innerHTML = `<img src="${PORTRAIT_DATA_URLS[h.id]}" alt="" /><input type="text" maxlength="14" value="${h.defaultName}" data-id="${h.id}" />`;
+        list.appendChild(row);
+      }
+    }
+
+    function startMatch(config) {
+      currentMatchConfig = { ...config, difficulty: settings.difficulty };
+      inGame = true;
+      finishedHookCalled = false;
+      menuModal.classList.remove('open');
+      setupModal.classList.remove('open');
+      resultModal.classList.remove('open');
+      gameUI.classList.add('active');
+      state = createStageState(currentMatchConfig, 1, null, null);
+      if (state.gridSize === 7) setCameraOverview(7, true);
+      else focusCameraOnGrid(state.units[0].x, state.units[0].y, 1.0, true);
+      syncSoundButton();
+      syncUI();
+    }
+
+    function returnToMenu() {
+      inGame = false;
+      gameUI.classList.remove('active');
+      confirmMenuModal.classList.remove('open');
+      resultModal.classList.remove('open');
+      stageModal.classList.remove('open');
+      handoffModal.classList.remove('open');
+      quizModal.classList.remove('open');
+      menuModal.classList.add('open');
+      setCameraOverview(state.gridSize, false);
+    }
+
+    function syncUI() {
+      if (!state || !inGame) return;
+      stageLabelEl.textContent = `ด่าน ${state.stage} / ${STAGES}`;
+      turnLabelEl.textContent = `ตาที่ ${state.teamTurn} / ${MAX_TURNS}`;
+      const sec = Math.ceil(state.turnTimeLeft);
+      timerLabelEl.textContent = `${sec} วิ`;
+      timerLabelEl.classList.toggle('urgent', state.phase === 'player' && sec <= 10);
+
+      comboLabelEl.textContent = state.combo >= COMBO_AT ? `COMBO x${state.combo} (+25%!)` : `COMBO x${state.combo}`;
+      comboLabelEl.classList.toggle('show', state.combo > 0);
+      statusPillEl.textContent = state.statusText;
+
+      sizeGroupEl.querySelectorAll('.mini-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.size, 10) === state.gridSize));
+      const activeUnit = state.units[state.activeUnitIndex];
+      const curLv = activeUnit && activeUnit.team === 'hero' ? activeUnit.level : 1;
+      lvGroupEl.querySelectorAll('.lv-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.lv, 10) === curLv));
+
+      if (activeUnit && activeUnit.team === 'hero') {
+        const mInfo = getMoveMultiplier(activeUnit.movedDistThisTurn);
+        powerPillEl.textContent = `LV.${activeUnit.level} • พลังยิงตานี้: ${mInfo.pct}% (เดิน ${activeUnit.movedDistThisTurn} ช่อง)`;
+      }
+
+      if (state.selectedTile && inBounds(state.selectedTile.x, state.selectedTile.y, state.gridSize)) {
+        tileInfoEl.textContent = TILE_INFO_TEXT[state.map[state.selectedTile.y][state.selectedTile.x]];
+      }
+
+      // แถบลำดับตา
+      turnOrderEl.innerHTML = '';
+      state.units.forEach((u, idx) => {
+        const chip = document.createElement('div');
+        chip.className = `unit-chip ${u.type === 'boss' ? 'boss' : u.team}${idx === state.activeUnitIndex ? ' active' : ''}${u.hp <= 0 ? ' dead' : ''}`;
+        const pKey = u.team === 'hero' ? u.id : u.type;
+        chip.innerHTML = `<img class="chip-icon" src="${PORTRAIT_DATA_URLS[pKey] || ''}" alt="" /><span>${u.name} ${u.hp}/${u.maxHp}</span>`;
+        turnOrderEl.appendChild(chip);
+      });
+
+      // แถบไอเท็ม
+      const isPlayerCtrl = state.phase === 'player' && !state.handoffPending && ['idle', 'move', 'attack', 'bomb'].includes(state.mode);
+      itemBarEl.innerHTML = '<span class="item-label">ไอเท็ม:</span>';
+      if (activeUnit && activeUnit.team === 'hero' && activeUnit.items.length > 0) {
+        activeUnit.items.forEach((itType, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-slot' + (state.mode === 'bomb' && state.activeBombItemIndex === idx ? ' selected' : '');
+          btn.disabled = !isPlayerCtrl;
+          btn.title = ITEM_INFO[itType].desc;
+          btn.innerHTML = `<img src="${ITEM_DATA_URLS[itType]}" alt="" /><span>${ITEM_INFO[itType].name}</span>`;
+          btn.addEventListener('click', () => { state = useHeroItem(state, idx); syncUI(); });
+          itemBarEl.appendChild(btn);
+        });
+      } else {
+        itemBarEl.innerHTML += '<span class="item-empty">ไม่มีไอเท็ม (เดินเก็บที่ลอยบนพื้น)</span>';
+      }
+
+      const curMove = activeUnit ? activeUnit.moveRange : MOVE;
+      btnMove.disabled = !isPlayerCtrl || !activeUnit || activeUnit.moved;
+      btnMove.classList.toggle('selected', state.mode === 'move');
+      btnMove.textContent = activeUnit && activeUnit.moved ? 'เดินแล้ว' : `เดิน (${curMove} ช่อง)`;
+      btnAttack.disabled = !isPlayerCtrl || !activeUnit || activeUnit.attacked;
+      btnAttack.classList.toggle('selected', state.mode === 'attack');
+      btnAttack.textContent = activeUnit && activeUnit.attacked ? 'โจมตีแล้ว' : 'โจมตี';
+      btnEnd.disabled = !isPlayerCtrl;
+
+      // ป๊อปอัปส่งต่อเครื่อง
+      if (state.phase === 'player' && state.handoffPending && activeUnit && activeUnit.team === 'hero') {
+        handoffModal.classList.add('open');
+        document.getElementById('handoff-title').textContent = `ส่งเครื่องให้ ${activeUnit.name}!`;
+        document.getElementById('handoff-img').src = PORTRAIT_DATA_URLS[activeUnit.id] || '';
+      } else {
+        handoffModal.classList.remove('open');
+      }
+
+      // โมดอลโจทย์คณิตศาสตร์
+      const quizChoicesEl = document.getElementById('quiz-choices');
+      if (state.mode === 'quiz' && state.quiz) {
+        const q = state.quiz;
+        quizModal.classList.add('open');
+        document.getElementById('quiz-boss-tag').style.display = q.question.isBoss ? 'inline-block' : 'none';
+        document.getElementById('quiz-formula').textContent =
+          `ระยะ ${q.preview.dInfo.dist} ช่อง (${q.preview.dInfo.pct}%) × เดิน ${state.units[q.attackerIdx].movedDistThisTurn} ช่อง (${q.preview.mInfo.pct}%) → คาดการณ์ดาเมจ ${q.preview.dmg}`;
+        document.getElementById('quiz-target-label').textContent = `โจมตี: ${state.units[q.targetIdx].name}`;
+        document.getElementById('quiz-question').textContent = q.question.text;
+
+        if (quizChoicesEl.dataset.qtext !== q.question.text) {
+          quizChoicesEl.dataset.qtext = q.question.text;
+          quizChoicesEl.innerHTML = '';
+          q.question.choices.forEach((val, idx) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `choice-btn c${idx}`;
+            b.textContent = val;
+            b.addEventListener('click', () => { state = submitQuizAnswer(state, idx, false); syncUI(); });
+            quizChoicesEl.appendChild(b);
+          });
+        }
+
+        quizChoicesEl.querySelectorAll('.choice-btn').forEach((b, idx) => {
+          b.disabled = q.resolved;
+          b.classList.remove('correct-ans', 'wrong-ans');
+          if (q.resolved) {
+            if (idx === q.question.correctIndex) b.classList.add('correct-ans');
+            else if (idx === q.selectedIndex) b.classList.add('wrong-ans');
+          }
+        });
+
+        document.getElementById('quiz-feedback').textContent = q.resolved
+          ? (q.isCorrect ? 'ถูกต้อง! โจมตีสำเร็จ!' : `ผิดหรือหมดเวลา! เฉลยคือ ${q.question.answer}`)
+          : '';
+      } else {
+        quizModal.classList.remove('open');
+        quizChoicesEl.dataset.qtext = '';
+      }
+
+      // โมดอลผ่านด่าน
+      if (state.phase === 'stage_clear') {
+        stageModal.classList.add('open');
+        document.getElementById('stage-clear-title').textContent = `ผ่านด่าน ${state.stage}!`;
+        document.getElementById('stage-clear-desc').innerHTML =
+          `เยี่ยมมาก! กำจัดศัตรูหมดแล้ว<br>รางวัลผ่านด่าน: ฟื้น HP นักเรียนทุกคน <b>+30</b>, EXP <b>+40</b> และรับ <b>ไอเท็มสุ่มคนละ 1 ชิ้น</b>` +
+          (state.stage === 2 ? '<br><span style="color:#ff6b6b;">คำเตือน: ด่าน 3 มีหัวหน้าบอส!</span>' : '');
+      } else {
+        stageModal.classList.remove('open');
+      }
+
+      // โมดอลสรุปผลเกม + ตารางอันดับ + calcReward + onTacticsFinished
+      if (state.phase === 'gameover') {
+        resultModal.classList.add('open');
+        const isWin = state.result === 'win';
+        const total = state.correctCount + state.wrongCount;
+        const acc = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+        const resObj = { win: isWin, correctCount: state.correctCount, wrongCount: state.wrongCount, accuracy: acc, stage: state.stage };
+        const reward = calcReward(resObj);
+
+        document.getElementById('result-title').textContent = isWin ? 'ชนะเกม! ยอดเยี่ยมมาก!' : 'พ่ายแพ้! ลองใหม่อีกครั้ง';
+        document.getElementById('result-stats').innerHTML =
+          `ด่านที่ไปถึง: <b>${state.stage} / ${STAGES}</b><br>` +
+          `ตอบถูก: <b>${state.correctCount}</b> ข้อ • ตอบผิด: <b>${state.wrongCount}</b> ข้อ • ความแม่นยำ: <b>${acc}%</b><br>` +
+          `รางวัลทีม: <b>+${reward.xp} EXP</b> • <b>+${reward.coins} เหรียญ</b>`;
+
+        const heroesSorted = state.units.filter((u) => u.team === 'hero').sort((a, b) => b.correctAnswers - a.correctAnswers);
+        document.getElementById('result-leaderboard').innerHTML =
+          '<div style="color:#ffe875; margin-bottom:4px;">อันดับผู้ตอบถูกมากที่สุด</div>' +
+          heroesSorted.map((h, i) => `<div class="lb-row"><span>#${i + 1} ${h.name} (LV.${h.level})</span><span>ถูก ${h.correctAnswers} / ผิด ${h.wrongAnswers}</span></div>`).join('');
+
+        if (!finishedHookCalled) {
+          finishedHookCalled = true;
+          if (typeof window.onTacticsFinished === 'function') {
+            try { window.onTacticsFinished({ ...resObj, reward, leaderboard: heroesSorted.map((h) => ({ name: h.name, correct: h.correctAnswers, wrong: h.wrongAnswers })) }); } catch (_) {}
+          }
+        }
+      } else {
+        resultModal.classList.remove('open');
+      }
+    }
+
+    // ปลดล็อกเสียง Web Audio เมื่อแตะครั้งแรก
+    window.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+
+    // ระบบลากกล้องและแตะเลือกช่องบน Canvas
+    let isPointerDown = false, isDragging = false, dragStartX = 0, dragStartY = 0, dragCamX = 0, dragCamY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!inGame) return;
+      e.preventDefault();
+      isPointerDown = true; isDragging = false;
+      dragStartX = e.clientX; dragStartY = e.clientY;
+      dragCamX = camera.targetX; dragCamY = camera.targetY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!inGame) return;
+      const pt = getCanvasCoords(e.clientX, e.clientY);
+      if (isPointerDown) {
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 8) {
+          isDragging = true;
+          const rect = canvas.getBoundingClientRect();
+          camera.targetX = dragCamX - ((e.clientX - dragStartX) * (CANVAS_W / rect.width)) / camera.zoom;
+          camera.targetY = dragCamY - ((e.clientY - dragStartY) * (CANVAS_H / rect.height)) / camera.zoom;
+          camera.x = camera.targetX; camera.y = camera.targetY;
+        }
+        return;
+      }
+      const gp = screenToGrid(pt.x, pt.y);
+      state.hoverTile = inBounds(gp.x, gp.y, state.gridSize) ? gp : null;
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (!inGame || !isPointerDown) return;
+      isPointerDown = false;
+      if (isDragging) { isDragging = false; return; }
+      if (state.phase !== 'player' || state.handoffPending) return;
+
+      const pt = getCanvasCoords(e.clientX, e.clientY);
+      const gp = screenToGrid(pt.x, pt.y);
+      if (!inBounds(gp.x, gp.y, state.gridSize)) return;
+
+      state = { ...state, hoverTile: gp, selectedTile: gp };
+      if (state.mode === 'move' && state.reachable.some((r) => r.x === gp.x && r.y === gp.y)) {
+        state = startUnitMove(state, state.activeUnitIndex, gp.x, gp.y, null);
+      } else if (state.mode === 'attack') {
+        const uIdx = getUnitAt(state, gp.x, gp.y);
+        if (uIdx !== -1 && state.attackableUnitIndices.includes(uIdx)) {
+          state = openQuizForTarget(state, uIdx, customQuestions);
+        }
+      } else if (state.mode === 'bomb' && state.bombRangeTiles.some((r) => r.x === gp.x && r.y === gp.y)) {
+        state = executeBombAt(state, gp.x, gp.y);
+      }
+      syncUI();
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      if (!inGame) return;
+      e.preventDefault();
+      const preset = MAP_PRESETS[state.gridSize] || MAP_PRESETS[7];
+      camera.targetZoom = Math.max(preset.minZoom, Math.min(1.6, camera.targetZoom + (e.deltaY < 0 ? 0.16 : -0.16)));
+    }, { passive: false });
+
+    // ปุ่มหน้าเมนูหลัก
+    document.getElementById('btn-play-solo').addEventListener('click', () => {
+      SFX.click();
+      startMatch({ gridSize: settings.defaultMap, isMultiplayer: false, players: HERO_COLORS.slice(0, 2).map((h) => ({ id: h.id, name: h.defaultName })) });
+    });
+    document.getElementById('btn-play-multi').addEventListener('click', () => {
+      SFX.click();
+      menuModal.classList.remove('open');
+      setupModal.classList.add('open');
+      renderPlayerSetupRows(2);
+    });
+    document.getElementById('btn-open-help').addEventListener('click', () => { SFX.click(); helpModal.classList.add('open'); });
+    document.getElementById('btn-help-close').addEventListener('click', () => { SFX.click(); helpModal.classList.remove('open'); });
+
+    // ปุ่มหน้าตั้งชื่อผู้เล่น
+    document.getElementById('player-count-row').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn');
+      if (!b) return;
+      SFX.click();
+      document.querySelectorAll('#player-count-row .seg-btn').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      renderPlayerSetupRows(parseInt(b.dataset.count, 10));
+    });
+    document.getElementById('btn-setup-back').addEventListener('click', () => { SFX.click(); setupModal.classList.remove('open'); menuModal.classList.add('open'); });
+    document.getElementById('btn-setup-start').addEventListener('click', () => {
+      SFX.click();
+      const inputs = document.querySelectorAll('#player-setup-list input');
+      const players = Array.from(inputs).map((inp, idx) => ({ id: inp.dataset.id, name: inp.value.trim() || HERO_COLORS[idx].defaultName }));
+      startMatch({ gridSize: settings.defaultMap, isMultiplayer: true, players });
+    });
+
+    // ปุ่มหน้าตั้งค่า
+    let draftSettings = { ...settings };
+    function syncSettingsModalUI() {
+      document.querySelectorAll('#set-sound-row .seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.val === 'on') === draftSettings.sound));
+      document.querySelectorAll('#set-diff-row .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.val === draftSettings.difficulty));
+      document.querySelectorAll('#set-map-row .seg-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.val, 10) === draftSettings.defaultMap));
+      document.getElementById('teacher-questions-input').value = draftSettings.teacherRaw;
+      const parsed = parseTeacherQuestions(draftSettings.teacherRaw);
+      document.getElementById('teacher-q-status').textContent = parsed.length > 0 ? `พบชุดโจทย์ครูที่ถูกต้อง ${parsed.length} ข้อ` : 'ปัจจุบัน: ใช้โจทย์สุ่มอัตโนมัติ';
+    }
+
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      SFX.click();
+      draftSettings = { ...settings };
+      syncSettingsModalUI();
+      settingsModal.classList.add('open');
+    });
+    document.getElementById('set-sound-row').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn'); if (!b) return;
+      draftSettings.sound = b.dataset.val === 'on'; SFX.setEnabled(draftSettings.sound); SFX.click(); syncSettingsModalUI();
+    });
+    document.getElementById('set-diff-row').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn'); if (!b) return;
+      SFX.click(); draftSettings.difficulty = b.dataset.val; syncSettingsModalUI();
+    });
+    document.getElementById('set-map-row').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn'); if (!b) return;
+      SFX.click(); draftSettings.defaultMap = parseInt(b.dataset.val, 10); syncSettingsModalUI();
+    });
+    document.getElementById('btn-sample-q').addEventListener('click', () => {
+      SFX.click();
+      draftSettings.teacherRaw =
+        '25 × 4 = ?|80|90|100|120|3\n' +
+        '145 + 255 = ?|390|400|410|420|2\n' +
+        '360 ÷ 9 = ?|30|40|45|50|2\n' +
+        '12 × 12 = ?|124|134|144|154|3';
+      syncSettingsModalUI();
+    });
+    document.getElementById('btn-clear-q').addEventListener('click', () => { SFX.click(); draftSettings.teacherRaw = ''; syncSettingsModalUI(); });
+    document.getElementById('btn-settings-cancel').addEventListener('click', () => { SFX.setEnabled(settings.sound); SFX.click(); settingsModal.classList.remove('open'); });
+    document.getElementById('btn-settings-save').addEventListener('click', () => {
+      draftSettings.teacherRaw = document.getElementById('teacher-questions-input').value;
+      settings = { ...draftSettings };
+      saveSettings();
+      SFX.click();
+      settingsModal.classList.remove('open');
+    });
+
+    // ปุ่มในหน้าเกม
+    btnHudSound.addEventListener('click', () => {
+      settings.sound = !settings.sound;
+      saveSettings();
+      if (settings.sound) SFX.click();
+    });
+    document.getElementById('btn-to-menu').addEventListener('click', () => { SFX.click(); confirmMenuModal.classList.add('open'); });
+    document.getElementById('btn-confirm-no').addEventListener('click', () => { SFX.click(); confirmMenuModal.classList.remove('open'); });
+    document.getElementById('btn-confirm-yes').addEventListener('click', () => { SFX.click(); returnToMenu(); });
+    document.getElementById('btn-handoff-ready').addEventListener('click', () => {
+      SFX.click();
+      state = { ...state, handoffPending: false };
+      syncUI();
+    });
+
+    sizeGroupEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.mini-btn');
+      if (!b) return;
+      SFX.click();
+      startMatch({ ...currentMatchConfig, gridSize: parseInt(b.dataset.size, 10) });
+    });
+
+    lvGroupEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.lv-btn');
+      if (!b) return;
+      state = setAllHeroesLevel(state, parseInt(b.dataset.lv, 10));
+      syncUI();
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => { SFX.click(); camera.targetZoom = Math.min(1.6, camera.targetZoom + 0.22); });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      SFX.click();
+      const preset = MAP_PRESETS[state.gridSize] || MAP_PRESETS[7];
+      camera.targetZoom = Math.max(preset.minZoom, camera.targetZoom - 0.22);
+    });
+    document.getElementById('btn-overview').addEventListener('click', () => { SFX.click(); setCameraOverview(state.gridSize, false); });
+    document.getElementById('btn-focus').addEventListener('click', () => {
+      SFX.click();
+      const u = state.units[state.activeUnitIndex];
+      if (u && u.hp > 0) focusCameraOnGrid(u.x, u.y, 1.05, false);
+    });
+
+    btnMove.addEventListener('click', () => { state = toggleMoveMode(state); syncUI(); });
+    btnAttack.addEventListener('click', () => { state = toggleAttackMode(state); syncUI(); });
+    btnEnd.addEventListener('click', () => { state = endHeroTurn(state, false); syncUI(); });
+    document.getElementById('btn-restart').addEventListener('click', () => { SFX.click(); startMatch(currentMatchConfig); });
+    document.getElementById('btn-result-menu').addEventListener('click', () => { SFX.click(); returnToMenu(); });
+
+    document.getElementById('btn-next-stage').addEventListener('click', () => {
+      SFX.click();
+      const heroes = state.units.filter((u) => u.team === 'hero');
+      const stats = { combo: state.combo, correctCount: state.correctCount, wrongCount: state.wrongCount };
+      state = createStageState(currentMatchConfig, state.stage + 1, heroes, stats);
+      if (state.gridSize === 7) setCameraOverview(7, true);
+      else focusCameraOnGrid(state.units[0].x, state.units[0].y, 1.0, true);
+      syncUI();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+
+    // =========================================================================
+    // (6) เชื่อมระบบ SchoolQuest: นักเรียน ไอเทม รางวัล EXP/เหรียญ
+    // =========================================================================
+    const SUPABASE_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+    let supabaseClient = null;
+    try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.error(e); }
+    const urlParams = new URLSearchParams(window.location.search);
+    const studentId = urlParams.get('student_id');
+    const gameId = urlParams.get('game_id') || 'tactics';
+    if (urlParams.get('debug') === '1') document.body.classList.add('debug');
+
+    let localStudent = null;
+    try { localStudent = JSON.parse(localStorage.getItem('schoolquest_student')); } catch (_) {}
+    if (localStudent && studentId && String(localStudent.id) !== String(studentId)) localStudent = null;
+    const studentName = localStudent && localStudent.first_name ? String(localStudent.first_name).slice(0, 14) : '';
+
+    // ใช้ชื่อนักเรียนเป็นฮีโร่คนแรก
+    if (studentName) {
+      HERO_COLORS[0].defaultName = studentName;
+      currentMatchConfig.players[0].name = studentName;
+    }
+    document.getElementById('student-info').textContent = studentId
+      ? `ผู้เล่น: ${studentName || 'นักเรียน'} • รางวัล EXP/เหรียญจะบันทึกเข้าบัญชีนี้ (เล่นหลายคน: บันทึกให้บัญชีที่ล็อกอินเท่านั้น)`
+      : '⚠️ โหมดทดลองเล่น: ไม่ได้บันทึกรางวัล (เข้าผ่านศูนย์รวมเกมเพื่อเก็บ EXP)';
+
+    // ปุ่มกลับศูนย์รวมเกม พร้อมรหัสนักเรียน
+    const hubHref = studentId ? 'index.html?student_id=' + encodeURIComponent(studentId) : 'index.html';
+    document.getElementById('btn-menu-hub').href = hubHref;
+    document.getElementById('btn-result-hub').href = hubHref;
+
+    // ไอเท็มที่สวมใส่: TIME_20 = เวลาตอบโจทย์เพิ่ม 6 วินาที
+    try { applyItems(gameId, { TIME_20: () => { Q_SECONDS += 6; } }); } catch (_) {}
+
+    // ความยากเริ่มต้นตามเลเวลนักเรียน (ถ้ายังไม่เคยตั้งค่าเอง)
+    try {
+      if (!localStorage.getItem(STORAGE_KEY) && localStudent && typeof sqLevelInfo === 'function') {
+        const tier = sqLevelInfo(localStudent.xp).tier || 0;
+        settings.difficulty = tier <= 0 ? 'easy' : tier >= 3 ? 'hard' : 'medium';
+        updateSettingsSummary();
+      }
+    } catch (_) {}
+
+    // บันทึกรางวัลเมื่อจบเกม (เรียกอัตโนมัติจากหน้าสรุปผล)
+    window.onTacticsFinished = async function (res) {
+      const el = document.getElementById('result-save');
+      if (!studentId || !supabaseClient) { el.textContent = 'โหมดทดลองเล่น: ไม่ได้บันทึกรางวัล'; return; }
+      el.textContent = 'กำลังบันทึกรางวัล...';
+      try {
+        const realGameId = await resolveGameId(supabaseClient, gameId);
+        if (!realGameId) throw new Error('ไม่พบเกมนี้ในตาราง games (ให้ครูเพิ่มเกมที่หน้าแอดมิน ใส่ URL เป็น tactics.html)');
+        const rewardScore = Math.max(0, res.reward.xp);
+        const { error } = await supabaseClient.from('scores').insert([{ student_id: studentId, game_id: realGameId, score: rewardScore }]);
+        if (error) throw error;
+
+        let xpMultiplier = 1;
+        try {
+          const { data: g } = await supabaseClient.from('games').select('reward_xp_multiplier').eq('id', realGameId).single();
+          if (g) xpMultiplier = Number(g.reward_xp_multiplier) || 1;
+        } catch (_) {}
+        const earnedXP = Math.round(rewardScore * xpMultiplier * sqLevelInfo(localStudent && localStudent.xp).xpMul);
+        const earnedCoins = Math.max(0, res.reward.coins);
+
+        const { data: st, error: stErr } = await supabaseClient.from('students').select('coins, xp, xp_math').eq('id', studentId).single();
+        if (stErr || !st) throw (stErr || new Error('ไม่พบนักเรียน'));
+        const updated = { coins: (st.coins || 0) + earnedCoins, xp: (st.xp || 0) + earnedXP, xp_math: (st.xp_math || 0) + earnedXP };
+        const { error: upErr } = await supabaseClient.from('students').update(updated).eq('id', studentId);
+        if (upErr) throw upErr;
+        try {
+          const local = JSON.parse(localStorage.getItem('schoolquest_student'));
+          if (local && String(local.id) === String(studentId)) { Object.assign(local, updated); localStorage.setItem('schoolquest_student', JSON.stringify(local)); }
+        } catch (_) {}
+        el.textContent = `บันทึกสำเร็จ! ✅ ได้ ⭐ ${earnedXP} EXP | 🪙 ${earnedCoins} เหรียญ`;
+        el.style.color = '#7ee6ff';
+      } catch (err) {
+        console.error(err);
+        el.textContent = '❌ บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : '');
+        el.style.color = '#ff8a8a';
+      }
+    };
+
+    // =========================================================================
+    // (5) ลูปเกม (GAME LOOP)
+    // =========================================================================
+    let lastTime = 0;
+
+    function gameLoop(ts) {
+      const timeSec = ts / 1000;
+      const dt = lastTime === 0 ? 0.016 : Math.min(0.05, (ts - lastTime) / 1000);
+      lastTime = ts;
+
+      if (inGame && state) {
+        const prevMode = state.mode;
+        const prevPhase = state.phase;
+        const prevActive = state.activeUnitIndex;
+        const prevResolved = state.quiz ? state.quiz.resolved : false;
+
+        state = tickState(state, dt);
+        flushSoundQueue();
+
+        if (prevActive !== state.activeUnitIndex || prevPhase !== state.phase) {
+          const u = state.units[state.activeUnitIndex];
+          if (u && u.hp > 0 && state.gridSize > 7) focusCameraOnGrid(u.x, u.y, null, false);
+        }
+
+        if (state.mode === 'quiz' && state.quiz) {
+          document.getElementById('quiz-timer-text').textContent = `${Math.max(0, state.quiz.timeLeft).toFixed(1)} วิ`;
+          document.getElementById('quiz-bar-fill').style.width = `${Math.max(0, (state.quiz.timeLeft / Q_SECONDS) * 100)}%`;
+        } else {
+          const sec = Math.ceil(state.turnTimeLeft);
+          timerLabelEl.textContent = `${sec} วิ`;
+          timerLabelEl.classList.toggle('urgent', state.phase === 'player' && sec <= 10);
+        }
+
+        if (prevMode !== state.mode || prevPhase !== state.phase || prevActive !== state.activeUnitIndex || prevResolved !== (state.quiz ? state.quiz.resolved : false)) {
+          syncUI();
+        }
+      }
+
+      updateCamera(dt);
+      if (state) renderGame(ctx, state, timeSec, dt);
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      bakeAllSprites();
+      buildHelpContent();
+      loadSettings();
+      resizeCanvas();
+      // สร้างฉากหลังเกาะลอยฟ้าให้แสดงบนหน้าเมนูหลักทันที
+      state = createStageState(currentMatchConfig, 1, null, null);
+      state.soundQueue = [];
+      setCameraOverview(7, true);
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
