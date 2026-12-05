@@ -154,6 +154,7 @@
       <h2 style="margin-bottom:10px">เลือกโหมดของห้อง</h2>
       <div class="grid g2">
         <button class="big b-red" onclick="createRoom('dungeon')"><span class="emo">🐉</span>ดันเจี้ยนตีบอส<small>ทุกคนช่วยกันตอบ ตีบอสให้ล้ม · ได้ EXP และเหรียญมากกว่า</small></button>
+        <button class="big b-red" onclick="createRoom('dungeon', true)"><span class="emo">⚔️</span>ดันเจี้ยนแข่งกัน<small>ตอบถูกคนแรกได้ไอเท็ม · มีอันดับรายคน</small></button>
         <button class="big b-blue" onclick="createRoom('quiz')"><span class="emo">🧠</span>ตอบคำถามผลัดกัน<small>ผลัดกันตอบทีละคน เก็บคะแนนทีม</small></button>
       </div>
       <div class="err" id="create-err"></div>
@@ -310,6 +311,7 @@ function makeQuestion() {
 // ===================================================================
 // การสื่อสาร: ห้องจริงใช้ Supabase Realtime, เล่นคนเดียวส่งในเครื่อง
 // ===================================================================
+let roomVs = false;
 let channel = null, roomCode = '', roomId = null, roomMode = 'dungeon', isHost = false, solo = false;
 let present = {};          // ผู้เล่นที่อยู่ในห้อง { id: {id,name,avatar} }
 let state = null;          // สถานะเกมล่าสุด (หัวห้องเป็นคนส่ง)
@@ -323,9 +325,9 @@ function send(ev, payload) {
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newCode() { let s = ''; for (let i = 0; i < 6; i++) s += CODE_CHARS[rnd(0, CODE_CHARS.length - 1)]; return s; }
 
-async function createRoom(mode) {
+async function createRoom(mode, vs) {
   if (!ME || !ME.id) { $('create-err').textContent = 'ต้องล็อกอินก่อนจึงสร้างห้องได้'; return; }
-  roomMode = mode; isHost = true; solo = false;
+  roomMode = mode; roomVs = !!vs; isHost = true; solo = false;
   $('create-err').textContent = '⏳ กำลังสร้างห้อง...';
   try {
     let row = null;
@@ -376,7 +378,7 @@ function enterRoom() {
         await channel.track(myMeta());
         try { await sb.from('room_players').upsert([{ room_id: roomId, student_id: ME.id, name: myName(), avatar: ME.avatar_image || '' }]); } catch (e) {}
         $('lobby-code').textContent = roomCode;
-        $('lobby-mode').textContent = roomMode === 'dungeon' ? '🐉 ดันเจี้ยนตีบอส' : '🧠 ตอบคำถามผลัดกัน';
+        $('lobby-mode').textContent = roomMode === 'dungeon' ? (roomVs ? '⚔️ ดันเจี้ยนแข่งกัน' : '🐉 ดันเจี้ยนตีบอส') : '🧠 ตอบคำถามผลัดกัน';
         show('scr-lobby'); voiceShowBar(); onPresence(); resolve();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         $('join-err').textContent = $('create-err').textContent = 'เชื่อมต่อห้องไม่ได้ ลองใหม่อีกครั้ง'; reject(new Error(status));
@@ -427,7 +429,7 @@ function hostStart() {
   players.forEach(p => H.scores[p.id] = 0);
   if (roomMode === 'dungeon') {
     const max = Math.round(DG.bossHp * (1 + DG.hpPerPlayer * (n - 1)) * LV.diff);
-    Object.assign(H, { inv: {}, boost: {}, shield: 0, qCount: 0, bossMax: max, bossHp: max, teamMax: 100, teamHp: 100, endsAt: Date.now() + DG.timeLimit * 1000, nextAttack: Date.now() + 9000 });
+    Object.assign(H, { vs: roomVs, teamCorrect: 0, inv: {}, boost: {}, shield: 0, qCount: 0, bossMax: max, bossHp: max, teamMax: 100, teamHp: 100, endsAt: Date.now() + DG.timeLimit * 1000, nextAttack: Date.now() + 9000 });
   } else {
     H.teamScore = 0;
   }
@@ -442,7 +444,7 @@ function hostPublic(extra) {
   send('state', Object.assign({
     phase: H.mode, players: H.players, scores: H.scores, q, turnId: H.mode === 'quiz' ? H.players[H.turn % H.players.length].id : null,
     streak: H.streak || {}, inv: H.inv || {}, boost: H.boost || {}, shield: H.shield || 0,
-    itemType: H.q ? H.q.itemType || null : null, itemTaken: H.q ? H.q.taken || null : null, round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
+    itemType: H.q ? H.q.itemType || null : null, itemTaken: H.q ? H.q.taken || null : null, itemTakers: H.q ? H.q.takers || [] : [], vs: !!H.vs, round: H.round, totalRounds: H.totalRounds, teamScore: H.teamScore || 0,
     bossHp: H.bossHp, bossMax: H.bossMax, teamHp: H.teamHp, teamMax: H.teamMax, endsAt: H.endsAt, qEndsAt: H.qEndsAt, answered: Object.keys(H.answered)
   }, extra || {}));
 }
@@ -504,7 +506,11 @@ on('answer', p => {
     let hit = 0;
     H.streak = H.streak || {};
     if (ok) { hit = Math.round(rnd(18, 26) * (1 + 0.15 * LV.tier)); if (H.boost[p.id]) { hit *= 2; H.boost[p.id] = false; } H.bossHp = Math.max(0, H.bossHp - hit); H.scores[p.id] += hit; H.streak[p.id] = (H.streak[p.id] || 0) + 1;
-      if (H.q.itemType && !H.q.taken) { H.q.taken = p.id; H.inv[p.id] = (H.inv[p.id] || []).concat(H.q.itemType).slice(-3); } }
+      H.teamCorrect = (H.teamCorrect || 0) + 1;
+      if (H.q.itemType && (!H.vs || !H.q.taken)) {   // ร่วมมือ: ทุกคนที่ตอบถูกได้ / แข่งกัน: คนแรกคนเดียว
+        if (!H.q.taken) H.q.taken = p.id;
+        H.q.takers = (H.q.takers || []).concat(p.id);
+        H.inv[p.id] = (H.inv[p.id] || []).concat(H.q.itemType).slice(-3); } }
     else { H.teamHp = Math.max(0, H.teamHp - 6); H.streak[p.id] = 0; }
     if (H.bossHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(true); }
     if (H.teamHp <= 0) { hostPublic({ hit, hitBy: p.id }); return hostEnd(false, 'ทีมพลังหมด'); }
@@ -534,7 +540,7 @@ on('useItem', p => {
 function hostEnd(win, reason) {
   if (H.ended) return;
   H.ended = true; clearInterval(hostTick);
-  send('state', { phase: 'end', mode: H.mode, win, reason: reason || '', scores: H.scores, teamScore: H.teamScore || 0, players: H.players });
+  send('state', { phase: 'end', mode: H.mode, win, reason: reason || '', scores: H.scores, teamScore: H.teamScore || 0, players: H.players, vs: !!H.vs, teamCorrect: H.teamCorrect || 0 });
   if (!solo && roomId) sb.from('rooms').update({ status: 'finished' }).eq('id', roomId).then(() => {});
 }
 
@@ -567,8 +573,8 @@ function renderItems(s, myId) {
   $('g-inv').innerHTML = mine.map(t => `<button class="inv-b" type="button" title="${esc(DG_ITEMS[t].name)} — ${esc(DG_ITEMS[t].desc)}" onclick="useItem('${t}')">${dgItemSvg(t, 26)}</button>`).join('')
     + ((s.boost || {})[myId] ? `<span class="inv-tag">${dgItemSvg('bolt', 14)} ×2 พร้อมแล้ว!</span>` : '');
   const tag = $('item-tag');
-  if (s.itemType && s.reveal === undefined && !s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = `✨ โจทย์ไอเท็ม! ตอบถูกคนแรกได้ ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}`; }
-  else if (s.itemType && s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = `${esc(nm(s.itemTaken))} ได้ ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}!`; }
+  if (s.itemType && s.reveal === undefined && !s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = `✨ โจทย์ไอเท็ม! ${s.vs ? 'ตอบถูกคนแรกได้' : 'ตอบถูกทุกคนได้'} ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}`; }
+  else if (s.itemType && s.itemTaken) { tag.classList.remove('hidden'); tag.innerHTML = (s.vs || (s.itemTakers || []).length < 2 ? esc(nm(s.itemTaken)) : (s.itemTakers || []).map(nm).map(esc).join(', ')) + ` ได้ ${dgItemSvg(s.itemType, 18)} ${esc(DG_ITEMS[s.itemType].name)}!`; }
   else tag.classList.add('hidden');
   if (s.used) $('g-msg').textContent = `${nm(s.used.by)} ใช้ ${DG_ITEMS[s.used.type].name}!`;
 }
@@ -645,6 +651,7 @@ function floatText(t, el, color) {
 // ===================================================================
 // จบเกม + บันทึก EXP / เหรียญ (แต่ละเครื่องบันทึกของตัวเอง)
 // ===================================================================
+function rankOf(s, id) { const arr = Object.entries(s.scores || {}).sort((a, b) => b[1] - a[1]); const i = arr.findIndex(e => e[0] === id); return (i < 0 ? arr.length : i + 1) + '/' + (s.players || []).length; }
 let finished = false;
 async function finishLocal(s) {
   if (finished) return; finished = true;
@@ -658,11 +665,13 @@ async function finishLocal(s) {
     const bonus = 1 + DG.perPlayerBonus * (n - 1);
     const full = s.win ? 1 : 0.2;   // แพ้ได้ 20% เป็นรางวัลปลอบใจ
     xp = Math.round(DG.xpReward * bonus * LV.xpMul * full);
+    const tc = s.teamCorrect || 0;
+    if (!s.vs && s.win) xp += Math.round(tc * 5 * LV.xpMul);   // ร่วมมือ: โบนัสตามจำนวนข้อที่ทีมตอบถูกรวมกัน
     coins = Math.round(DG.coinReward * bonus * full);
     score = Object.values(s.scores || {}).reduce((a, b) => a + b, 0);
     $('r-emo').textContent = s.win ? '🏆' : '💫';
     $('r-title').textContent = s.win ? 'ล้มบอสสำเร็จ!' : 'บอสยังไม่ล้ม';
-    $('r-sub').textContent = (s.reason ? s.reason + ' · ' : '') + `ทีมโจมตีรวม ${score} · คุณโจมตี ${myScore}`;
+    $('r-sub').textContent = (s.reason ? s.reason + ' · ' : '') + `ทีมโจมตีรวม ${score} · คุณโจมตี ${myScore}` + (s.vs ? ' · อันดับ ' + rankOf(s, myId) : (s.win ? ` · ทีมตอบถูก ${tc} ข้อ (โบนัส +${Math.round(tc * 5 * LV.xpMul)} EXP)` : ''));
   } else {
     const base = COOP.sharedXp ? (s.teamScore || 0) : myScore;
     score = base;
@@ -851,7 +860,7 @@ function voiceRender() {
 // ===================================================================
 // ตีบอสคนเดียว
 // ===================================================================
-function startSoloDungeon() { solo = true; isHost = true; roomMode = 'dungeon'; hostStart(); }
+function startSoloDungeon() { roomVs = false; solo = true; isHost = true; roomMode = 'dungeon'; hostStart(); }
 
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 </script>
