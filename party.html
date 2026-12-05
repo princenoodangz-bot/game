@@ -751,6 +751,20 @@ function voiceStop(retrack) {
   if (retrack && channel && ME) channel.track(myMeta());
   voiceRender();
 }
+// iPhone/iPad: ต้องแตะจอก่อนถึงจะเล่นเสียงเพื่อนได้
+function voiceNeedTap() {
+  if (document.getElementById('v-tap')) return;
+  const b = document.createElement('button');
+  b.id = 'v-tap'; b.type = 'button'; b.textContent = '🔊 แตะเพื่อฟังเสียงเพื่อน';
+  b.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9999;padding:12px 20px;border-radius:999px;border:3px solid #fff;background:#22c55e;color:#fff;font-weight:800;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+  b.onclick = () => {
+    Object.values(V.audios).forEach(a => { try { a.play(); } catch (e) {} });
+    Object.values(V.meters).forEach(m => { try { m.resume && m.resume(); } catch (e) {} });
+    b.remove();
+  };
+  document.body.appendChild(b);
+}
+document.addEventListener('pointerdown', () => { Object.values(V.audios).forEach(a => { if (a.paused) a.play().catch(() => {}); }); }, true);
 function makePeer(id) {
   const pc = new RTCPeerConnection({ iceServers: iceServers() });
   V.pcs[id] = pc;
@@ -760,7 +774,7 @@ function makePeer(id) {
     let a = V.audios[id];
     if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); V.audios[id] = a; }
     a.srcObject = e.streams[0]; a.muted = !!V.localMute[id];
-    a.play().catch(() => {});
+    a.play().catch(() => voiceNeedTap());
     meter(id, e.streams[0]);
   };
   pc.onconnectionstatechange = () => {
