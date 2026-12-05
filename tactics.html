@@ -1080,8 +1080,9 @@
       { lv: 5, expReq: 400, maxHp: 300, baseDmg: 50, segs: 6 }
     ];
 
-    const CANVAS_W = 384;
-    const CANVAS_H = 216;
+    let CANVAS_W = 384;   // แนวตั้งบนมือถือ: ปรับเป็น 216 x (สูงตามจอ) ใน resizeCanvas
+    let CANVAS_H = 216;
+    let IS_PORTRAIT = false;
     const TILE_W = 32;
     const TILE_H = 16;
     const ORIGIN_X = 192;
@@ -2906,14 +2907,14 @@
     function focusCameraOnGrid(gx, gy, zoomVal = null, instant = false) {
       const p = gridToScreen(gx, gy);
       camera.targetX = p.x; camera.targetY = p.y - 4;
-      if (zoomVal !== null) camera.targetZoom = zoomVal;
+      if (zoomVal !== null) camera.targetZoom = IS_PORTRAIT ? zoomVal * 1.7 : zoomVal;
       if (instant) { camera.x = camera.targetX; camera.y = camera.targetY; camera.zoom = camera.targetZoom; }
     }
 
     function setCameraOverview(gridSize, instant = false) {
       const c = gridToScreen((gridSize - 1) / 2, (gridSize - 1) / 2);
       camera.targetX = c.x; camera.targetY = c.y + 4;
-      camera.targetZoom = gridSize <= 7 ? 0.96 : gridSize <= 9 ? 0.74 : 0.54;
+      camera.targetZoom = IS_PORTRAIT ? Math.min(2.4, (CANVAS_W * 0.96) / (gridSize * TILE_W)) : gridSize <= 7 ? 0.96 : gridSize <= 9 ? 0.74 : 0.54;
       if (instant) { camera.x = camera.targetX; camera.y = camera.targetY; camera.zoom = camera.targetZoom; }
     }
 
@@ -2925,19 +2926,21 @@
     }
 
     function drawSkyBackground(g, timeSec) {
-      px(g, 0, 0, CANVAS_W, 52, PALETTE.skyTop);
-      px(g, 0, 52, CANVAS_W, 56, PALETTE.skyMid);
-      px(g, 0, 108, CANVAS_W, 58, PALETTE.skyLow);
-      px(g, 0, 166, CANVAS_W, 50, PALETTE.skyHor);
+      const k = CANVAS_H / 216;
+      const b1 = Math.round(52 * k), b2 = Math.round(108 * k), b3 = Math.round(166 * k);
+      px(g, 0, 0, CANVAS_W, b1, PALETTE.skyTop);
+      px(g, 0, b1, CANVAS_W, b2 - b1, PALETTE.skyMid);
+      px(g, 0, b2, CANVAS_W, b3 - b2, PALETTE.skyLow);
+      px(g, 0, b3, CANVAS_W, CANVAS_H - b3 + 1, PALETTE.skyHor);
 
       // Dithering ขอบท้องฟ้า
       for (let x = 0; x < CANVAS_W; x += 4) {
-        px(g, x, 51, 2, 1, PALETTE.skyMid);
-        px(g, x + 2, 107, 2, 1, PALETTE.skyLow);
-        px(g, x, 165, 2, 1, PALETTE.skyHor);
+        px(g, x, b1 - 1, 2, 1, PALETTE.skyMid);
+        px(g, x + 2, b2 - 1, 2, 1, PALETTE.skyLow);
+        px(g, x, b3 - 1, 2, 1, PALETTE.skyHor);
       }
 
-      const clouds = [{ x: 40, y: 24, w: 34 }, { x: 170, y: 16, w: 46 }, { x: 300, y: 32, w: 38 }];
+      const clouds = [{ x: 40, y: 24 * k, w: 34 }, { x: 170, y: 16 * k, w: 46 }, { x: 300 * (CANVAS_W / 384), y: 32 * k, w: 38 }, { x: 100, y: 90 * k, w: 30 }];
       for (const c of clouds) {
         const cx = Math.floor((c.x + timeSec * 4) % (CANVAS_W + 60)) - 30;
         px(g, cx + 4, c.y, c.w - 8, 6, PALETTE.cloudHi);
@@ -2945,13 +2948,14 @@
         px(g, cx + 2, c.y + 9, c.w - 4, 2, PALETTE.cloudSh);
       }
 
-      px(g, 24, 154, 26, 6, PALETTE.farIsl); px(g, 30, 160, 14, 5, PALETTE.farIsl);
-      px(g, 324, 146, 32, 7, PALETTE.farIsl); px(g, 332, 153, 16, 6, PALETTE.farIsl);
+      const fy = Math.round(154 * k), fx2 = CANVAS_W - 60;
+      px(g, 24, fy, 26, 6, PALETTE.farIsl); px(g, 30, fy + 6, 14, 5, PALETTE.farIsl);
+      px(g, fx2, fy - 8, 32, 7, PALETTE.farIsl); px(g, fx2 + 8, fy - 1, 16, 6, PALETTE.farIsl);
 
       // ละอองเวท/ใบไม้ลอยเบาๆ
       for (let i = 0; i < 8; i++) {
         const ax = (i * 53 + timeSec * (8 + (i % 3) * 3)) % CANVAS_W;
-        const ay = 35 + ((i * 29 + Math.sin(timeSec * 1.5 + i) * 10) % 140);
+        const ay = 35 + ((i * 29 + Math.sin(timeSec * 1.5 + i) * 10) % (140 * k));
         px(g, ax, ay, 2, 2, i % 2 === 0 ? 'rgba(255,240,138,0.6)' : 'rgba(255,255,255,0.5)');
       }
     }
@@ -3235,13 +3239,14 @@
         const a = Math.min(1, state.banner.timer * 1.5);
         g.save();
         g.globalAlpha = a;
-        px(g, 0, 92, CANVAS_W, 28, 'rgba(14, 12, 26, 0.85)');
-        px(g, 0, 92, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
-        px(g, 0, 118, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
+        const by = Math.round(CANVAS_H / 2 - 16);
+        px(g, 0, by, CANVAS_W, 28, 'rgba(14, 12, 26, 0.85)');
+        px(g, 0, by, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
+        px(g, 0, by + 26, CANVAS_W, 2, state.banner.isBoss ? PALETTE.hpRed : PALETTE.goldHi);
         g.font = 'bold 12px sans-serif';
         g.textAlign = 'center';
         g.fillStyle = state.banner.isBoss ? '#ff8a8a' : PALETTE.goldHi;
-        g.fillText(state.banner.text, CANVAS_W / 2, 110);
+        g.fillText(state.banner.text, CANVAS_W / 2, by + 18);
         g.restore();
       }
 
@@ -3334,13 +3339,35 @@
       state = { ...state, soundQueue: [] };
     }
 
+    function zoomLimits(gridSize) {
+      const preset = MAP_PRESETS[gridSize] || MAP_PRESETS[7];
+      if (!IS_PORTRAIT) return { min: preset.minZoom, max: 1.6 };
+      return { min: Math.min(preset.minZoom, (CANVAS_W * 0.9) / (gridSize * TILE_W)), max: 3.4 };
+    }
+
     function resizeCanvas() {
       const wrap = document.getElementById('canvas-wrap');
-      const ratio = CANVAS_W / CANVAS_H;
-      let w = wrap.clientWidth, h = w / ratio;
-      if (h > wrap.clientHeight) { h = wrap.clientHeight; w = h * ratio; }
-      canvas.style.width = Math.floor(w) + 'px';
-      canvas.style.height = Math.floor(h) + 'px';
+      const cw = wrap.clientWidth, ch = wrap.clientHeight;
+      const portrait = ch > cw * 1.15;
+      let nw = 384, nh = 216;
+      if (portrait) { nw = 216; nh = Math.min(640, Math.max(216, Math.round(216 * ch / cw))); }
+      if (nw !== CANVAS_W || nh !== CANVAS_H) {
+        IS_PORTRAIT = portrait;
+        CANVAS_W = nw; CANVAS_H = nh;
+        canvas.width = nw; canvas.height = nh;
+        if (typeof state !== 'undefined' && state) setCameraOverview(state.gridSize, true);
+      }
+      IS_PORTRAIT = portrait;
+      if (portrait) {
+        canvas.style.width = cw + 'px';
+        canvas.style.height = Math.round(nw === 216 ? cw * nh / nw : ch) + 'px';
+      } else {
+        const ratio = CANVAS_W / CANVAS_H;
+        let w = cw, h = w / ratio;
+        if (h > ch) { h = ch; w = h * ratio; }
+        canvas.style.width = Math.floor(w) + 'px';
+        canvas.style.height = Math.floor(h) + 'px';
+      }
     }
 
     function getCanvasCoords(clientX, clientY) {
@@ -3649,7 +3676,8 @@
       if (!inGame) return;
       e.preventDefault();
       const preset = MAP_PRESETS[state.gridSize] || MAP_PRESETS[7];
-      camera.targetZoom = Math.max(preset.minZoom, Math.min(1.6, camera.targetZoom + (e.deltaY < 0 ? 0.16 : -0.16)));
+      const zl = zoomLimits(state.gridSize);
+      camera.targetZoom = Math.max(zl.min, Math.min(zl.max, camera.targetZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
     }, { passive: false });
 
     // ปุ่มหน้าเมนูหลัก
@@ -3769,11 +3797,11 @@
       syncUI();
     });
 
-    document.getElementById('btn-zoom-in').addEventListener('click', () => { SFX.click(); camera.targetZoom = Math.min(1.6, camera.targetZoom + 0.22); });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => { SFX.click(); camera.targetZoom = Math.min(zoomLimits(state.gridSize).max, camera.targetZoom * 1.25); });
     document.getElementById('btn-zoom-out').addEventListener('click', () => {
       SFX.click();
       const preset = MAP_PRESETS[state.gridSize] || MAP_PRESETS[7];
-      camera.targetZoom = Math.max(preset.minZoom, camera.targetZoom - 0.22);
+      camera.targetZoom = Math.max(zoomLimits(state.gridSize).min, camera.targetZoom * 0.8);
     });
     document.getElementById('btn-overview').addEventListener('click', () => { SFX.click(); setCameraOverview(state.gridSize, false); });
     document.getElementById('btn-focus').addEventListener('click', () => {
