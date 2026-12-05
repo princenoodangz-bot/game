@@ -1428,9 +1428,42 @@
                 <div class="flex gap-1.5">
                     <button onclick="viewStudentProgress('${encodedStd}')" class="text-purple-500 bg-purple-50 hover:bg-purple-100 p-1.5 rounded-lg transition-colors" title="ดูความคืบหน้า"><i class="fa-solid fa-chart-pie"></i></button>
                     <button onclick="editStudent('${encodedStd}')" class="text-admin-blue bg-blue-50 hover:bg-blue-100 p-1.5 rounded-lg transition-colors" title="แก้ไขข้อมูล"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="resetStudentData('${std.id}')" class="text-red-500 bg-red-50 hover:bg-red-100 p-1.5 rounded-lg transition-colors" title="รีเซ็ตข้อมูลเกมของเด็กคนนี้"><i class="fa-solid fa-rotate-left"></i></button>
                 </div>
             </div>`;
         });
+    }
+
+    // รีเซ็ตความคืบหน้าของเด็ก 1 คน: คงไว้แค่ชื่อ/รหัส/ห้อง ที่เหลือกลับเป็นค่าเริ่มต้น
+    async function resetStudentData(id) {
+        const std = allStudents.find(x => String(x.id) === String(id));
+        if (!std) return alert('ไม่พบนักเรียน');
+        const name = (std.first_name || '') + ' ' + (std.last_name || '');
+        const typed = prompt('⚠️ รีเซ็ตข้อมูลเกมของ "' + name.trim() + '" ทั้งหมด (EXP เหรียญ เพชร ไอเท็ม ตัวละคร สตรีค คะแนนและประวัติ)\nกู้คืนไม่ได้!\n\nพิมพ์รหัสนักเรียน ' + std.student_code + ' เพื่อยืนยัน');
+        if (typed === null) return;
+        if (typed.trim() !== String(std.student_code)) return alert('รหัสไม่ตรง ยกเลิกการรีเซ็ต');
+        // สร้างค่าเริ่มต้นเฉพาะคอลัมน์ที่มีอยู่จริงในตาราง
+        const keep = ['id', 'student_code', 'first_name', 'last_name', 'class_room', 'password', 'pin', 'created_at'];
+        const core = {}, extra = {};
+        Object.keys(std).forEach(k => {
+            if (keep.includes(k)) return;
+            if (/^(xp|exp)(_.*)?$/.test(k) && k !== 'xp_multiplier') core[k] = 0;
+            else if (k === 'coins' || k === 'diamonds' || /streak$/.test(k) || k === 'last_rewarded_level') core[k] = 0;
+            else if (k === 'inventory_items' || k === 'equipped_items') core[k] = [];
+            else if (k === 'last_login_date' || k === 'last_login_reward') core[k] = null;
+            else if (k === 'avatar_image' || k === 'character_class' || k === 'equipped_item_id') extra[k] = null;
+        });
+        try {
+            let res = await supabaseClient.from('students').update(Object.assign({}, core, extra)).eq('id', std.id);
+            if (res.error) res = await supabaseClient.from('students').update(core).eq('id', std.id);   // ถ้าคอลัมน์ตัวละครห้ามว่าง ให้ข้ามไป
+            if (res.error) throw res.error;
+            // ลบประวัติ/ไอเท็ม/คะแนนของเด็กคนนี้ (ข้ามตารางที่ไม่มี)
+            for (const t of ['student_inventory', 'scores', 'game_logs', 'gacha_log', 'quest_submissions']) {
+                try { await supabaseClient.from(t).delete().eq('student_id', std.id); } catch (e) { }
+            }
+            alert('✅ รีเซ็ตข้อมูลของ ' + name.trim() + ' แล้ว\n(ถ้าเด็กเปิดเกมค้างอยู่ ให้รีเฟรชหน้าหรือล็อกอินใหม่)');
+            loadStudentsList(); updateDashboardStats();
+        } catch (err) { alert('❌ ' + err.message); }
     }
 
     function filterStudents() {
