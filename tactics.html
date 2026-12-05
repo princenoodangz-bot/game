@@ -789,6 +789,7 @@
         <div class="hud-panel">
           <button class="mini-btn menu-btn" id="btn-to-menu" type="button">เมนู</button>
           <button class="mini-btn sound-btn" id="btn-hud-sound" type="button" title="เปิด/ปิดเสียง">🔊</button>
+          <button class="mini-btn sound-btn" id="btn-hud-music" type="button" title="เปิด/ปิดดนตรี">🎵</button>
           <span class="stage-badge" id="stage-label">ด่าน 1 / 3</span>
           <div class="mini-group" id="size-group" title="ขนาดแมพ">
             <button class="mini-btn active" data-size="7" type="button">7×7</button>
@@ -869,6 +870,7 @@
           <button class="seg-btn" data-count="4" type="button">4 คน</button>
         </div>
         <div class="player-setup-list" id="player-setup-list"></div>
+        <div class="menu-footer-info" id="setup-note" style="margin:0 0 12px;"></div>
         <div style="display:flex; gap:8px;">
           <button class="px-btn btn-gray" id="btn-setup-back" type="button" style="flex:1;">กลับ</button>
           <button class="px-btn btn-move" id="btn-setup-start" type="button" style="flex:2;">เริ่มเกม!</button>
@@ -883,8 +885,11 @@
         <div class="help-section">
           <b>กติกาหลัก:</b> ผลัดกันเดินและตอบโจทย์คณิตศาสตร์ ป.5 ให้ถูกภายใน 12 วิ เพื่อยิงศัตรู ล้างศัตรูครบ 3 ด่าน (ด่าน 3 มีบอส!)<br>
           <b>ระยะห่างมีผลต่อความแรง:</b> 1 ช่อง = 100%, 2 ช่อง = 75%, 3 ช่อง = 50%<br>
-          <b>ระยะเดินในตานี้:</b> เดิน 0–1 ช่อง = 100%, 2 ช่อง = 75%, 3+ ช่อง = 50%<br>
+          <b>ระยะเดินในตานี้:</b> ไม่เดิน = 100%, เดินทุก 1 ช่องแรงลดลง 10% (เดิน 2 ช่อง = 80%, 5 ช่อง = 50%) ต่ำสุด 30%<br>
           <b>เลเวล LV.1–LV.5:</b> ตอบถูก/กำจัดศัตรูได้ EXP อัปเลเวลเพิ่มหลอดเลือดและพลังโจมตี!
+        </div>
+        <div class="help-section">
+          <b>โหมดผู้เล่น:</b> 1–2 คน = ร่วมมือสู้บอทศัตรู 3 ตัว · 3 คน = ร่วมมือ · <b>4 คน = แข่งทีม A vs B</b> (ไม่มีบอท ทีมไหนล้มอีกทีมหมดก่อนชนะ)<br>
         </div>
         <div class="help-section">
           <b>ตัวละครและศัตรู</b>
@@ -907,6 +912,13 @@
           <div class="seg-row" id="set-sound-row">
             <button class="seg-btn active" data-val="on" type="button">🔊 เปิดเสียง</button>
             <button class="seg-btn" data-val="off" type="button">🔇 ปิดเสียง</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <span class="setting-label">ดนตรีพื้นหลัง</span>
+          <div class="seg-row" id="set-music-row">
+            <button class="seg-btn active" data-val="on" type="button">🎵 เปิดดนตรี</button>
+            <button class="seg-btn" data-val="off" type="button">🔕 ปิดดนตรี</button>
           </div>
         </div>
         <div class="setting-block">
@@ -1177,6 +1189,11 @@
       }
 
       return {
+        rawCtx() {   // บริบทเสียงสำหรับดนตรี (ไม่ขึ้นกับสวิตช์เสียงเอฟเฟกต์)
+          if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); }
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          return audioCtx;
+        },
         setEnabled(val) { enabled = !!val; },
         isEnabled() { return enabled; },
         unlock() { ensureCtx(); },
@@ -1231,6 +1248,77 @@
       };
     })();
 
+
+    // =========================================================================
+    // (1.6) ดนตรีพื้นหลัง 8-bit สังเคราะห์ด้วย Web Audio (เมนู / ต่อสู้ / บอส) — ไม่ใช้ไฟล์เสียง
+    // =========================================================================
+    const MUSIC = (() => {
+      const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
+      const TRACKS = {
+        menu: {
+          bpm: 96, wave: 'triangle',
+          lead: [72,0,76,0,79,0,76,0, 74,0,77,0,81,0,77,0, 72,0,76,0,79,0,84,0, 83,0,79,0,76,0,74,0],
+          roots: [48, 53, 48, 55], bassEvery: 4
+        },
+        battle: {
+          bpm: 132, wave: 'square',
+          lead: [69,72,76,72,69,72,77,72, 67,71,74,71,67,71,76,71, 69,72,76,81,79,76,72,76, 77,76,74,72,71,0,67,0],
+          roots: [45, 41, 43, 40], bassEvery: 2
+        },
+        boss: {
+          bpm: 152, wave: 'sawtooth',
+          lead: [62,0,62,65,0,62,0,61, 62,0,62,65,0,69,0,68, 67,0,67,70,0,67,0,66, 65,0,64,0,62,0,0,0],
+          roots: [38, 38, 43, 45], bassEvery: 2
+        }
+      };
+      let master = null, enabled = true, cur = null, timer = null, nextTime = 0, step = 0, name = '';
+
+      function note(freq, t, dur, type, vol) {
+        const c = SFX.rawCtx(); if (!c || !master) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + dur + 0.03);
+      }
+      function schedule() {
+        const c = SFX.rawCtx(); if (!c || !cur || !enabled) return;
+        while (nextTime < c.currentTime + 0.4) {
+          const sd = 60 / cur.bpm / 2;
+          const l = cur.lead[step % 32];
+          if (l) note(mtof(l), nextTime, sd * 1.7, cur.wave, 0.07);
+          if (step % cur.bassEvery === 0) note(mtof(cur.roots[Math.floor((step % 32) / 8)] - 12), nextTime, sd * 1.8, 'triangle', 0.12);
+          if (cur.bpm >= 130 && step % 4 === 2) note(180, nextTime, 0.04, 'square', 0.025);   // จังหวะเบาๆ
+          nextTime += sd; step++;
+        }
+      }
+      function ensureMaster() {
+        const c = SFX.rawCtx(); if (!c) return false;
+        if (!master) { master = c.createGain(); master.gain.value = 0.55; master.connect(c.destination); }
+        return true;
+      }
+      return {
+        setEnabled(v) {
+          enabled = !!v;
+          if (!enabled) { if (timer) { clearInterval(timer); timer = null; } }
+          else if (cur) this.play(name, true);
+        },
+        play(n, force) {
+          if (n === name && !force && timer) return;
+          name = n;
+          if (!n || !TRACKS[n]) { this.stop(); return; }
+          cur = TRACKS[n];
+          if (!enabled || !ensureMaster()) return;
+          if (timer) clearInterval(timer);
+          const c = SFX.rawCtx(); nextTime = c.currentTime + 0.08; step = 0;
+          timer = setInterval(schedule, 100); schedule();
+        },
+        stop() { name = ''; cur = null; if (timer) { clearInterval(timer); timer = null; } }
+      };
+    })();
+
     // =========================================================================
     // (2) ตรรกะเกมแบบฟังก์ชันบริสุทธิ์ไม่แตะ DOM (PURE GAME LOGIC)
     // =========================================================================
@@ -1257,9 +1345,8 @@
 
     // ตัวคูณดาเมจตามระยะที่เดินในตานั้น (0-1=100%, 2=75%, 3+=50%)
     function getMoveMultiplier(movedDist) {
-      if (movedDist <= 1) return { mult: 1.0, pct: 100 };
-      if (movedDist === 2) return { mult: 0.75, pct: 75 };
-      return { mult: 0.5, pct: 50 };
+      const pct = Math.max(30, 100 - 10 * Math.max(0, movedDist));   // เดินช่องละ -10% (ต่ำสุด 30%)
+      return { mult: pct / 100, pct };
     }
 
     function previewHeroDamage(hero, target, combo) {
@@ -1326,6 +1413,7 @@
         specs = [{ off: 0, dy: 0, type: 'boss' }, { off: -2, dy: 1, type: 'grunt' }, { off: 2, dy: 1, type: 'grunt' }, { off: 0, dy: 1, type: 'archer' }];
       }
 
+      if (heroCount === 2) specs = specs.slice(0, 3);   // เล่น 2 คน: ศัตรูบอท 3 ตัว
       const enemies = specs.map((s) => ({
         x: Math.max(0, Math.min(gridSize - 1, mid + s.off)),
         y: Math.max(0, Math.min(gridSize - 1, enemyY + s.dy)),
@@ -1334,8 +1422,8 @@
       return { heroes, enemies };
     }
 
-    function generateMap(gridSize, stage, heroCount) {
-      const { heroes, enemies } = getStageSpawns(gridSize, stage, heroCount);
+    function generateMap(gridSize, stage, heroCount, versus) {
+      const { heroes, enemies } = versus ? getVersusSpawns(gridSize) : getStageSpawns(gridSize, stage, heroCount);
       const reserved = new Set();
       heroes.forEach((p) => reserved.add(`${p.x},${p.y}`));
       enemies.forEach((p) => reserved.add(`${p.x},${p.y}`));
@@ -1356,8 +1444,23 @@
       return Array.from({ length: gridSize }, () => Array(gridSize).fill(TILE.GRASS));
     }
 
-    function getRandomItemType() {
-      return ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+    function getRandomItemType(noIce) {
+      const pool = noIce ? ITEM_TYPES.filter((t) => t !== 'ice') : ITEM_TYPES;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // โหมดแข่งทีม 4 คน (ทีม A: ผู้เล่น 1,3 / ทีม B: ผู้เล่น 2,4) — ลำดับตาสลับ A,B,A,B
+    function isFoe(state, a, b) {
+      return state.versus ? (b.team === 'hero' && !!a.side && a.side !== b.side) : b.team === 'enemy';
+    }
+    function getVersusSpawns(gridSize) {
+      const mid = Math.floor(gridSize / 2);
+      const botY = gridSize >= 12 ? gridSize - 3 : gridSize >= 9 ? gridSize - 2 : gridSize - 1;
+      const topY = gridSize >= 12 ? 2 : gridSize >= 9 ? 1 : 0;
+      return {
+        heroes: [{ x: mid - 1, y: botY }, { x: mid + 1, y: topY }, { x: mid + 1, y: botY }, { x: mid - 1, y: topY }],
+        enemies: []
+      };
     }
 
     function getUnitAt(state, x, y, excludeIdx = -1) {
@@ -1384,7 +1487,7 @@
       }
       if (candidates.length === 0) return state.mapItems;
       const spot = candidates[Math.floor(Math.random() * candidates.length)];
-      return [...state.mapItems, { id: 'it_' + Math.random().toString(36).slice(2, 7), x: spot.x, y: spot.y, type: getRandomItemType() }];
+      return [...state.mapItems, { id: 'it_' + Math.random().toString(36).slice(2, 7), x: spot.x, y: spot.y, type: getRandomItemType(!!state.versus) }];
     }
 
     // สร้างสถานะของด่าน (แปลงเป็น JSON ได้ทั้งหมด)
@@ -1395,8 +1498,9 @@
         { id: 'red', name: 'น้องแดง' },
         { id: 'blue', name: 'น้องฟ้า' }
       ];
-      const map = generateMap(gridSize, stage, players.length);
-      const { heroes, enemies } = getStageSpawns(gridSize, stage, players.length);
+      const versus = !!config.versus && players.length === 4;
+      const map = generateMap(gridSize, stage, players.length, versus);
+      const { heroes, enemies } = versus ? getVersusSpawns(gridSize) : getStageSpawns(gridSize, stage, players.length);
 
       const units = players.map((pl, idx) => {
         const prev = carryHeroes ? carryHeroes.find((h) => h.id === pl.id) : null;
@@ -1414,6 +1518,7 @@
           id: pl.id,
           name: pl.name,
           team: 'hero',
+          side: versus ? (idx % 2 === 0 ? 'A' : 'B') : null,
           type: 'hero',
           x: heroes[idx].x,
           y: heroes[idx].y,
@@ -1472,6 +1577,8 @@
         gridSize,
         stage,
         isMultiplayer: !!config.isMultiplayer,
+        versus,
+        winnerSide: null,
         difficulty: config.difficulty || 'medium',
         teamTurn: 1,
         phase: 'player',
@@ -1506,11 +1613,11 @@
         vfxEvents: [],
         screenShake: 0,
         banner: {
-          text: stage === 3 ? 'ด่าน 3/3 — ระวัง! บอสหัวหน้าปรากฏตัว!' : `ด่าน ${stage} / ${STAGES} — เริ่มการต่อสู้!`,
-          isBoss: stage === 3,
+          text: versus ? 'ศึกชิงชัย ทีม A vs ทีม B — เริ่มการต่อสู้!' : stage === 3 ? 'ด่าน 3/3 — ระวัง! บอสหัวหน้าปรากฏตัว!' : `ด่าน ${stage} / ${STAGES} — เริ่มการต่อสู้!`,
+          isBoss: !versus && stage === 3,
           timer: 2.2
         },
-        soundQueue: [stage === 3 ? 'bossIntro' : 'click'],
+        soundQueue: [!versus && stage === 3 ? 'bossIntro' : 'click'],
         statusText: `ด่าน ${stage}/${STAGES} — ตาของคุณ: ${units[0].name}`
       };
 
@@ -1588,7 +1695,7 @@
           if (state.map[ny][nx] === TILE.WALL) break;
           tiles.push({ x: nx, y: ny });
           const uIdx = getUnitAt(state, nx, ny, heroIdx);
-          if (uIdx !== -1 && state.units[uIdx].team === 'enemy') {
+          if (uIdx !== -1 && isFoe(state, hero, state.units[uIdx])) {
             unitIndices.push(uIdx);
           }
         }
@@ -1650,24 +1757,31 @@
       }
 
       const diffBoost = difficulty === 'easy' ? 0 : difficulty === 'hard' ? 2 : 1;
-      const tier = Math.min(4, stage + diffBoost - 1);
+      const tier = Math.min(5, stage + diffBoost);
+      const rn = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
       let a, b, answer, text;
 
       if (isBoss) {
         if (Math.random() < 0.5) {
-          a = 12 + Math.floor(Math.random() * (14 + diffBoost * 4));
-          b = 11 + Math.floor(Math.random() * 9);
+          a = 13 + Math.floor(Math.random() * (18 + diffBoost * 5));
+          b = 12 + Math.floor(Math.random() * 12);
           answer = a * b;
           text = `${a} × ${b} = ?`;
         } else {
-          a = 150 + Math.floor(Math.random() * 350);
-          b = 120 + Math.floor(Math.random() * 350);
+          a = 250 + Math.floor(Math.random() * 450);
+          b = 180 + Math.floor(Math.random() * 450);
           answer = a + b;
           text = `${a} + ${b} = ?`;
         }
       } else {
         const r = Math.random();
-        if (tier <= 1) {
+        if (tier >= 2 && r < 0.18) {            // โจทย์หาร
+          b = rn(3, 7 + tier); answer = rn(4, 8 + tier * 3); a = b * answer; text = `${a} ÷ ${b} = ?`;
+        } else if (tier >= 3 && r < 0.36) {     // โจทย์สองขั้นตอน
+          a = rn(4, 6 + tier); b = rn(3, 9); const c = rn(10, 50);
+          if (Math.random() < 0.5) { answer = a * b + c; text = `${a} × ${b} + ${c} = ?`; }
+          else { const cc = Math.min(c, a * b - 1); answer = a * b - cc; text = `${a} × ${b} - ${cc} = ?`; }
+        } else if (tier <= 1) {
           if (r < 0.4) { a = 10 + Math.floor(Math.random() * 35); b = 5 + Math.floor(Math.random() * 30); answer = a + b; text = `${a} + ${b} = ?`; }
           else if (r < 0.75) { a = 25 + Math.floor(Math.random() * 40); b = 6 + Math.floor(Math.random() * (a - 10)); answer = a - b; text = `${a} - ${b} = ?`; }
           else { a = 2 + Math.floor(Math.random() * 8); b = 2 + Math.floor(Math.random() * 8); answer = a * b; text = `${a} × ${b} = ?`; }
@@ -1738,6 +1852,19 @@
     }
 
     function checkStageAndGameOver(state) {
+      if (state.versus) {
+        const sideHp = (sd) => state.units.filter((u) => u.side === sd && u.hp > 0).reduce((t, u) => t + u.hp, 0);
+        const aAlive = state.units.filter((u) => u.side === 'A' && u.hp > 0).length;
+        const bAlive = state.units.filter((u) => u.side === 'B' && u.hp > 0).length;
+        if (aAlive === 0 || bAlive === 0 || state.teamTurn > MAX_TURNS) {
+          const win = aAlive === 0 ? 'B' : bAlive === 0 ? 'A' : (sideHp('A') >= sideHp('B') ? 'A' : 'B');
+          return {
+            ...state, phase: 'gameover', result: win === 'A' ? 'win' : 'lose', winnerSide: win, mode: 'idle',
+            soundQueue: [...state.soundQueue, 'victory'], statusText: `ทีม ${win} ชนะ!`
+          };
+        }
+        return state;
+      }
       const aliveHeroes = state.units.filter((u) => u.team === 'hero' && u.hp > 0);
       const aliveEnemies = state.units.filter((u) => u.team === 'enemy' && u.hp > 0);
 
@@ -1948,7 +2075,7 @@
 
       if (itemType === 'heart') {
         const units = removeItem(state.units).map((u) => {
-          if (u.team !== 'hero' || u.hp <= 0) return u;
+          if (u.team !== 'hero' || u.hp <= 0 || (state.versus && u.side !== hero.side)) return u;
           floatingTexts.push({ gx: u.x, gy: u.y, text: '+30 HP', color: PALETTE.hpGreen, life: 1.0, maxLife: 1.0 });
           pushHeartParticles(particles, u.x, u.y);
           return { ...u, hp: Math.min(u.maxHp, u.hp + 30) };
@@ -1995,7 +2122,7 @@
           nextItems.splice(itemIdx, 1);
           return { ...u, items: nextItems };
         }
-        if (u.team === 'enemy' && u.hp > 0 && Math.abs(u.x - gx) <= 1 && Math.abs(u.y - gy) <= 1) {
+        if (isFoe(state, hero, u) && u.hp > 0 && Math.abs(u.x - gx) <= 1 && Math.abs(u.y - gy) <= 1) {
           const newHp = Math.max(0, u.hp - 25);
           floatingTexts.push({ gx: u.x, gy: u.y, text: '-25', color: PALETTE.goldHi, life: 1.0, maxLife: 1.0 });
           if (newHp <= 0) {
@@ -2191,6 +2318,8 @@
           statusText: `${isTimeout ? 'หมดเวลา! ' : ''}ตาของคุณ: ${nextHero.name}`
         };
       }
+
+      if (state.versus) return startNewPlayerPhase(state);
 
       if (state.enemiesFrozen) {
         const floatingTexts = [...state.floatingTexts];
@@ -2963,7 +3092,7 @@
               g.drawImage(SPRITES.hlActiveHero, tx, ty);
               g.restore();
             } else {
-              g.drawImage(state.units[uIdx].team === 'hero' ? SPRITES.hlHeroBase : SPRITES.hlEnemyBase, tx, ty);
+              g.drawImage((state.units[uIdx].side ? state.units[uIdx].side === 'A' : state.units[uIdx].team === 'hero') ? SPRITES.hlHeroBase : SPRITES.hlEnemyBase, tx, ty);
             }
           }
 
@@ -3117,7 +3246,7 @@
     const btnEnd = document.getElementById('btn-end');
 
     const STORAGE_KEY = 'pixel_tactics_settings_v5';
-    let settings = { sound: true, difficulty: 'medium', defaultMap: 7, teacherRaw: '' };
+    let settings = { sound: true, music: true, difficulty: 'medium', defaultMap: 7, teacherRaw: '' };
     let customQuestions = [];
     let currentMatchConfig = { gridSize: 7, isMultiplayer: false, difficulty: 'medium', players: HERO_COLORS.slice(0, 2).map((h) => ({ id: h.id, name: h.defaultName })) };
     let state = null;
@@ -3130,6 +3259,7 @@
         if (raw) settings = { ...settings, ...JSON.parse(raw) };
       } catch (_) {}
       SFX.setEnabled(settings.sound);
+      MUSIC.setEnabled(settings.music);
       customQuestions = parseTeacherQuestions(settings.teacherRaw);
       updateSettingsSummary();
     }
@@ -3137,6 +3267,7 @@
     function saveSettings() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (_) {}
       SFX.setEnabled(settings.sound);
+      MUSIC.setEnabled(settings.music);
       customQuestions = parseTeacherQuestions(settings.teacherRaw);
       updateSettingsSummary();
       syncSoundButton();
@@ -3145,6 +3276,8 @@
     function syncSoundButton() {
       btnHudSound.textContent = settings.sound ? '🔊' : '🔇';
       btnHudSound.classList.toggle('muted', !settings.sound);
+      const bm = document.getElementById('btn-hud-music');
+      if (bm) { bm.textContent = settings.music ? '🎵' : '🎵✖'; bm.classList.toggle('muted', !settings.music); }
     }
 
     function updateSettingsSummary() {
@@ -3192,6 +3325,9 @@
     }
 
     function renderPlayerSetupRows(count) {
+      document.getElementById('setup-note').textContent = count === 4
+        ? '⚔️ 4 คน = แข่งทีม: ทีม A (ผู้เล่น 1 กับ 3) สู้ทีม B (ผู้เล่น 2 กับ 4) ไม่มีบอท ใครล้มอีกทีมหมดก่อนชนะ (รางวัลเข้าบัญชีที่ล็อกอินตามผลของทีม A)'
+        : count === 3 ? '🤝 3 คน = ร่วมมือกันสู้ศัตรูบอท' : '🤝 2 คน = ร่วมมือกันสู้ศัตรูบอท 3 ตัว';
       const list = document.getElementById('player-setup-list');
       list.innerHTML = '';
       for (let i = 0; i < count; i++) {
@@ -3228,11 +3364,20 @@
       quizModal.classList.remove('open');
       menuModal.classList.add('open');
       setCameraOverview(state.gridSize, false);
+      updateMusic();
+    }
+
+    function updateMusic() {
+      if (!SFX.rawCtx || !audioUnlocked) return;
+      if (!inGame || !state) MUSIC.play('menu');
+      else if (state.phase === 'gameover') MUSIC.stop();
+      else MUSIC.play(!state.versus && state.stage === 3 ? 'boss' : 'battle');
     }
 
     function syncUI() {
+      updateMusic();
       if (!state || !inGame) return;
-      stageLabelEl.textContent = `ด่าน ${state.stage} / ${STAGES}`;
+      stageLabelEl.textContent = state.versus ? 'ศึกทีม A vs B' : `ด่าน ${state.stage} / ${STAGES}`;
       turnLabelEl.textContent = `ตาที่ ${state.teamTurn} / ${MAX_TURNS}`;
       const sec = Math.ceil(state.turnTimeLeft);
       timerLabelEl.textContent = `${sec} วิ`;
@@ -3260,9 +3405,9 @@
       turnOrderEl.innerHTML = '';
       state.units.forEach((u, idx) => {
         const chip = document.createElement('div');
-        chip.className = `unit-chip ${u.type === 'boss' ? 'boss' : u.team}${idx === state.activeUnitIndex ? ' active' : ''}${u.hp <= 0 ? ' dead' : ''}`;
+        chip.className = `unit-chip ${u.type === 'boss' ? 'boss' : (u.side ? (u.side === 'A' ? 'hero' : 'enemy') : u.team)}${idx === state.activeUnitIndex ? ' active' : ''}${u.hp <= 0 ? ' dead' : ''}`;
         const pKey = u.team === 'hero' ? u.id : u.type;
-        chip.innerHTML = `<img class="chip-icon" src="${PORTRAIT_DATA_URLS[pKey] || ''}" alt="" /><span>${u.name} ${u.hp}/${u.maxHp}</span>`;
+        chip.innerHTML = `<img class="chip-icon" src="${PORTRAIT_DATA_URLS[pKey] || ''}" alt="" /><span>${u.side ? '[' + u.side + '] ' : ''}${u.name} ${u.hp}/${u.maxHp}</span>`;
         turnOrderEl.appendChild(chip);
       });
 
@@ -3363,7 +3508,7 @@
         const resObj = { win: isWin, correctCount: state.correctCount, wrongCount: state.wrongCount, accuracy: acc, stage: state.stage };
         const reward = calcReward(resObj);
 
-        document.getElementById('result-title').textContent = isWin ? 'ชนะเกม! ยอดเยี่ยมมาก!' : 'พ่ายแพ้! ลองใหม่อีกครั้ง';
+        document.getElementById('result-title').textContent = state.versus ? `🏆 ทีม ${state.winnerSide} ชนะ!` : isWin ? 'ชนะเกม! ยอดเยี่ยมมาก!' : 'พ่ายแพ้! ลองใหม่อีกครั้ง';
         document.getElementById('result-stats').innerHTML =
           `ด่านที่ไปถึง: <b>${state.stage} / ${STAGES}</b><br>` +
           `ตอบถูก: <b>${state.correctCount}</b> ข้อ • ตอบผิด: <b>${state.wrongCount}</b> ข้อ • ความแม่นยำ: <b>${acc}%</b><br>` +
@@ -3386,7 +3531,8 @@
     }
 
     // ปลดล็อกเสียง Web Audio เมื่อแตะครั้งแรก
-    window.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+    let audioUnlocked = false;
+    window.addEventListener('pointerdown', () => { SFX.unlock(); audioUnlocked = true; updateMusic(); }, { once: true });
 
     // ระบบลากกล้องและแตะเลือกช่องบน Canvas
     let isPointerDown = false, isDragging = false, dragStartX = 0, dragStartY = 0, dragCamX = 0, dragCamY = 0;
@@ -3476,13 +3622,14 @@
       SFX.click();
       const inputs = document.querySelectorAll('#player-setup-list input');
       const players = Array.from(inputs).map((inp, idx) => ({ id: inp.dataset.id, name: inp.value.trim() || HERO_COLORS[idx].defaultName }));
-      startMatch({ gridSize: settings.defaultMap, isMultiplayer: true, players });
+      startMatch({ gridSize: settings.defaultMap, isMultiplayer: true, versus: players.length === 4, players });
     });
 
     // ปุ่มหน้าตั้งค่า
     let draftSettings = { ...settings };
     function syncSettingsModalUI() {
       document.querySelectorAll('#set-sound-row .seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.val === 'on') === draftSettings.sound));
+      document.querySelectorAll('#set-music-row .seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.val === 'on') === draftSettings.music));
       document.querySelectorAll('#set-diff-row .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.val === draftSettings.difficulty));
       document.querySelectorAll('#set-map-row .seg-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.val, 10) === draftSettings.defaultMap));
       document.getElementById('teacher-questions-input').value = draftSettings.teacherRaw;
@@ -3499,6 +3646,10 @@
     document.getElementById('set-sound-row').addEventListener('click', (e) => {
       const b = e.target.closest('.seg-btn'); if (!b) return;
       draftSettings.sound = b.dataset.val === 'on'; SFX.setEnabled(draftSettings.sound); SFX.click(); syncSettingsModalUI();
+    });
+    document.getElementById('set-music-row').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn'); if (!b) return;
+      draftSettings.music = b.dataset.val === 'on'; MUSIC.setEnabled(draftSettings.music); SFX.click(); syncSettingsModalUI();
     });
     document.getElementById('set-diff-row').addEventListener('click', (e) => {
       const b = e.target.closest('.seg-btn'); if (!b) return;
@@ -3518,7 +3669,7 @@
       syncSettingsModalUI();
     });
     document.getElementById('btn-clear-q').addEventListener('click', () => { SFX.click(); draftSettings.teacherRaw = ''; syncSettingsModalUI(); });
-    document.getElementById('btn-settings-cancel').addEventListener('click', () => { SFX.setEnabled(settings.sound); SFX.click(); settingsModal.classList.remove('open'); });
+    document.getElementById('btn-settings-cancel').addEventListener('click', () => { SFX.setEnabled(settings.sound); MUSIC.setEnabled(settings.music); SFX.click(); settingsModal.classList.remove('open'); });
     document.getElementById('btn-settings-save').addEventListener('click', () => {
       draftSettings.teacherRaw = document.getElementById('teacher-questions-input').value;
       settings = { ...draftSettings };
@@ -3528,6 +3679,10 @@
     });
 
     // ปุ่มในหน้าเกม
+    document.getElementById('btn-hud-music').addEventListener('click', () => {
+      settings.music = !settings.music;
+      saveSettings();
+    });
     btnHudSound.addEventListener('click', () => {
       settings.sound = !settings.sound;
       saveSettings();
