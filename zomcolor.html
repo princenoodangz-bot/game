@@ -225,6 +225,7 @@
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 12px rgba(0,0,0,0.35);
   }
+  .fire-btn.locked { opacity: 0.95; background: rgba(255,160,0,0.9); border-color: #ffd54f; box-shadow: 0 0 14px #ffb300; }
   .fire-btn.pressed { opacity: 0.8; transform: scale(0.94); background: rgba(255,82,82,0.85); }
   #btn-fire-left {
     left: calc(18px + var(--sal));
@@ -2292,6 +2293,7 @@ function updateCamera(dt) {
 
 function endGame(G) {
   G.running = false;
+  setFireLock(false);
   closeMathModal();
   closeShop();
   closeModal('modal-pause');
@@ -3021,6 +3023,7 @@ function appendChat(name, team, text) {
 }
 
 function leaveToMenu() {
+  setFireLock(false);
   G = null;
   closeMathModal();
   closeShop();
@@ -3036,6 +3039,16 @@ function leaveToMenu() {
 const keys = {};
 const joy = { id: null, vx: 0, vy: 0 };
 const fireTouches = new Set();
+let fireLock = false;
+function setFireLock(v) {
+  fireLock = !!v;
+  for (const id of ['btn-fire-left', 'btn-fire-right']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.classList.toggle('locked', fireLock);
+    el.textContent = fireLock ? '🔒' : 'ยิง';
+  }
+}
 let mouseFire = false;
 
 window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
@@ -3080,7 +3093,7 @@ function initTouchControls() {
     }
   };
   const releaseAll = () => {
-    active.clear(); fireTouches.clear(); resetJoy(); refreshPressed();
+    active.clear(); fireTouches.clear(); setFireLock(false); resetJoy(); refreshPressed();
   };
   document.addEventListener('touchstart', e => {
     if (!tc.classList.contains('active')) return;
@@ -3092,7 +3105,8 @@ function initTouchControls() {
       if (el.closest('#joy-zone') && !fire && ![...active.values()].some(a => a.kind === 'joy')) {
         joy.id = 'touch'; active.set(t.identifier, { kind: 'joy' }); updateJoy(t); used = true;
       } else if (fire) {
-        fireTouches.add('t' + t.identifier); active.set(t.identifier, { kind: 'fire', el: fire }); used = true;
+        if (fireLock) setFireLock(false);
+        fireTouches.add('t' + t.identifier); active.set(t.identifier, { kind: 'fire', el: fire, y0: t.clientY }); used = true;
       } else if (el.closest('#btn-dash')) {
         pressDash(); used = true;
       }
@@ -3106,6 +3120,7 @@ function initTouchControls() {
       if (!a) continue;
       used = true;
       if (a.kind === 'joy') updateJoy(t);
+      else if (a.kind === 'fire' && !fireLock && a.y0 - t.clientY > 60) setFireLock(true);
     }
     if (used) e.preventDefault();
   }, { passive: false });
@@ -3131,7 +3146,8 @@ function initTouchControls() {
   jz.addEventListener('pointercancel', endJoy);
   for (const id of ['btn-fire-left', 'btn-fire-right']) {
     const btn = document.getElementById(id);
-    btn.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); fireTouches.add(e.pointerId); btn.classList.add('pressed'); btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); if (fireLock) setFireLock(false); btn._y0 = e.clientY; fireTouches.add(e.pointerId); btn.classList.add('pressed'); btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && fireTouches.has(e.pointerId) && !fireLock && btn._y0 - e.clientY > 60) setFireLock(true); });
     const endF = e => { if (e.pointerType === 'touch') return; fireTouches.delete(e.pointerId); btn.classList.remove('pressed'); };
     btn.addEventListener('pointerup', endF);
     btn.addEventListener('pointercancel', endF);
@@ -3161,7 +3177,8 @@ function getLocalInput() {
   if (keys.KeyD || keys.ArrowRight) vx += 1;
   const len = Math.hypot(vx, vy);
   if (len > 1) { vx /= len; vy /= len; }
-  const fire = fireTouches.size > 0 || !!keys.Space || mouseFire;
+  if (fireLock && G) { const me = G.players.find(p => p.id === Net.myId); if (me && !me.alive) setFireLock(false); }
+  const fire = fireLock || fireTouches.size > 0 || !!keys.Space || mouseFire;
   return { vx, vy, fire };
 }
 
