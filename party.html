@@ -143,7 +143,7 @@
   <!-- หน้าแรก -->
   <section id="scr-home">
     <div class="grid g3">
-      <button class="big b-red" onclick="startSoloDungeon()"><span class="emo">🐲</span>ตีบอสคนเดียว<small>ฝึกก่อนชวนเพื่อน · ตอบเลขถูก = โจมตีบอส</small></button>
+      <button class="big b-red" onclick="location.href='dragon_dungeon.html'"><span class="emo">🐲</span>ตีบอสคนเดียว<small>ฝึกก่อนชวนเพื่อน · ตอบเลขถูก = โจมตีบอส</small></button>
       <button class="big b-blue" onclick="showCreate()"><span class="emo">🏠</span>สร้างห้อง<small>ได้รหัสห้องไปบอกเพื่อน 2–4 คน</small></button>
       <button class="big b-green" onclick="showJoin()"><span class="emo">🔑</span>เข้าห้องเพื่อน<small>พิมพ์รหัสห้อง 6 ตัว</small></button>
     </div>
@@ -155,8 +155,7 @@
     <div class="card">
       <h2 style="margin-bottom:10px">เลือกโหมดของห้อง</h2>
       <div class="grid g2">
-        <button class="big b-red" onclick="createRoom('dungeon')"><span class="emo">🐉</span>ดันเจี้ยนตีบอส<small>ทุกคนช่วยกันตอบ ตีบอสให้ล้ม · ได้ EXP และเหรียญมากกว่า</small></button>
-        <button class="big b-red" onclick="createRoom('dungeon', true)"><span class="emo">⚔️</span>ดันเจี้ยนแข่งกัน<small>ตอบถูกคนแรกได้ไอเท็ม · มีอันดับรายคน</small></button>
+        <button class="big b-red" onclick="location.href='dragon_dungeon.html'"><span class="emo">🐉</span>ดันเจี้ยนตีบอส<small>ทุกคนช่วยกันตอบ ตีบอสให้ล้ม · ได้ EXP และเหรียญมากกว่า</small></button>
         <button class="big b-blue" onclick="createRoom('quiz')"><span class="emo">🧠</span>ตอบคำถามผลัดกัน<small>ผลัดกันตอบทีละคน เก็บคะแนนทีม</small></button>
       </div>
       <div class="err" id="create-err"></div>

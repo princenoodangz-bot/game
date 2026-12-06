@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const norm = f => String(f || '').replace(/\.html$/i, '');
-  const ALL_TIME = ['Math Game', 'farm_jump_science', 'heart_defender_game', 'little_bird_math_p5', 'magnet_fractions', 'pixel_pet_clock', 'multiply_shooter', 'ลูกแก้วกลิ้งเขาวงกตเอียง 3 มิติ', 'วิ่งตะลุยด่านสะกดคำ 3 มิติ', 'tactics', 'jungle_run', 'zomcolor'];
+  const ALL_TIME = ['Math Game', 'farm_jump_science', 'heart_defender_game', 'little_bird_math_p5', 'magnet_fractions', 'pixel_pet_clock', 'multiply_shooter', 'ลูกแก้วกลิ้งเขาวงกตเอียง 3 มิติ', 'วิ่งตะลุยด่านสะกดคำ 3 มิติ', 'tactics', 'jungle_run', 'zomcolor', 'dragon_dungeon'];
   const SUPPORT = {
     TIME_20: ALL_TIME,
     HP_50: ALL_TIME.filter(x => x !== 'tactics'),
