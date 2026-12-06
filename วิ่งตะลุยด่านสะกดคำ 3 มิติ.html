@@ -320,8 +320,13 @@
                 if (scoreError) throw scoreError;
 
                 // 2. อัปเดตตาราง students (เหรียญ, XP) ตามโค้ดต้นแบบของคุณครู
-                const earnedCoins = Math.floor(score / 10);
-                const earnedXP = Math.round(score * sqLevelInfo().xpMul);
+                let xpMultiplier = 1, coinDivisor = 10;
+                try {
+                    const { data: g } = await supabaseClient.from('games').select('reward_xp_multiplier, reward_coin_divisor').eq('id', realGameId).maybeSingle();
+                    if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
+                } catch (_) { }
+                const earnedCoins = Math.floor(score / coinDivisor);
+                const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
                 const earnedThaiXP = Math.floor(score / 2); // แอบประยุกต์ใช้เป็นค่าวิชานี้
 
                 const newCoins = playerStats.coins + earnedCoins;
