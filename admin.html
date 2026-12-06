@@ -1981,7 +1981,7 @@
                 item_type: document.getElementById('item-type').value,
                 description: document.getElementById('item-desc').value.trim(),
                 item_effect: document.getElementById('item-effect').value.trim(), 
-                target_game_id: document.getElementById('item-target-game').value || null, 
+                target_game_id: window.sqFxLoad ? null : (document.getElementById('item-target-game').value || null), 
                 price_coins: parseInt(document.getElementById('item-price-coins').value) || 0,
                 price_diamonds: parseInt(document.getElementById('item-price-diamonds').value) || 0,
                 is_active: document.getElementById('item-active').checked
@@ -2066,6 +2066,7 @@
             setTimeout(() => {
                 document.getElementById('item-target-game').value = item.target_game_id || '';
             }, 100); 
+            if (window.sqFxLoad) setTimeout(() => sqFxLoad(item), 150);
             
             document.getElementById('item-price-coins').value = item.price_coins;
             document.getElementById('item-price-diamonds').value = item.price_diamonds;
@@ -2902,5 +2903,6 @@ async function updatePlayerProfileDisplay(currentLevel) {
 <script src="admin-extra.js"></script>
 <script src="admin-maint.js"></script>
 <script src="admin-patch.js"></script>
+<script src="admin-itemfx.js"></script>
 </body>
 </html>

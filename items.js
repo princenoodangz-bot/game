@@ -1,6 +1,29 @@
 // items.js — ระบบไอเทมกลางสำหรับทุกเกม
 // วิธีใช้ในเกม: applyItems(gameId, { ชื่อเอฟเฟกต์: () => ทำอะไรกับตัวแปรของเกม })
 // เรียกครั้งเดียวตอนเริ่มเกม (และตอนเริ่มใหม่) หลังตั้งค่าตัวแปรเริ่มต้นแล้ว
+// รูปแบบเอฟเฟกต์ที่เก็บในช่อง item_effect:  รหัส[:ค่า][@ไฟล์เกม1,ไฟล์เกม2]
+//   เช่น "TIME_20@multiply_shooter.html,Math Game.html"  หรือ  "EXP_BONUS:10"  (ไม่มี @ = ทุกเกม)
+// รหัสที่รองรับ: TIME_20 (ช่วยเรื่องเวลา) · HP_50 (ช่วยชีวิต/โล่) · EXP_BONUS:N (โบนัส EXP +N%)
+function sqParseEffect(raw) {
+    raw = String(raw || '');
+    const at = raw.indexOf('@');
+    const head = at >= 0 ? raw.slice(0, at) : raw;
+    const games = at >= 0 ? raw.slice(at + 1).split(',').map(s => s.trim()).filter(Boolean) : [];
+    const c = head.indexOf(':');
+    return { code: (c >= 0 ? head.slice(0, c) : head).trim(), value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games };
+}
+// ไอเทมชิ้นนี้มีผลกับเกมหน้านี้ไหม (เทียบด้วยชื่อไฟล์เกม; รองรับของเก่าที่เลือกเกมเดียวด้วย uuid)
+function sqItemApplies(item, gameId) {
+    const file = decodeURIComponent(location.pathname.split('/').pop() || '');
+    const p = sqParseEffect(item.effect);
+    let targets = p.games.slice();
+    if (item.target_game) {
+        targets.push(item.target_game);
+        try { const m = JSON.parse(localStorage.getItem('sq_games_map') || '{}'); if (m[item.target_game]) targets.push(m[item.target_game]); } catch (e) { }
+    }
+    if (!targets.length) return true; // ว่าง = ใช้ได้ทุกเกม
+    return targets.some(x => x === file || x === file.replace(/\.html$/i, '') || x === gameId);
+}
 function applyItems(gameId, effects) {
     let student = null;
     try {
@@ -9,14 +32,26 @@ function applyItems(gameId, effects) {
 
     const items = (student && student.equipped_items) || [];
     items.forEach(item => {
-        // target_game ว่าง = ใช้ได้ทุกเกม
-        if (item.target_game !== '' && item.target_game !== gameId) return;
-        const run = effects[item.effect];
+        if (!sqItemApplies(item, gameId)) return;
+        const p = sqParseEffect(item.effect);
+        const run = effects[p.code];
         if (typeof run === 'function') {
-            run();
-            console.log('✨ ไอเทมทำงาน:', item.effect);
+            run(p.value);
+            console.log('✨ ไอเทมทำงาน:', p.code);
         }
     });
+}
+// โบนัส EXP จากไอเทมที่สวมใส่ (EXP_BONUS:N) สำหรับเกมหน้านี้
+function sqItemExpMul() {
+    let mul = 1;
+    try {
+        const st = JSON.parse(localStorage.getItem('schoolquest_student'));
+        ((st && st.equipped_items) || []).forEach(it => {
+            const p = sqParseEffect(it.effect);
+            if (p.code === 'EXP_BONUS' && p.value > 0 && sqItemApplies(it)) mul += p.value / 100;
+        });
+    } catch (e) { }
+    return mul;
 }
 
 
@@ -78,7 +113,7 @@ function sqLevelInfo(totalXp) {
     return {
         level, tier,
         energyCost: Math.round(L.baseEnergy + L.energyStep * tier),
-        xpMul: (1 + L.xpStep * tier) * bonus,
+        xpMul: (1 + L.xpStep * tier) * bonus * sqItemExpMul(),
         diff: 1 + L.diffStep * tier
     };
 }

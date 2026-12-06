@@ -806,6 +806,7 @@
             
             // ตัดเกมซ้ำ (ชื่อหรือไฟล์เดียวกัน) เก็บอันล่าสุดไว้อันเดียว
             const seen = new Set();
+            try { const gm = {}; (games || []).forEach(g => { gm[g.id] = g.game_url; }); localStorage.setItem('sq_games_map', JSON.stringify(gm)); } catch (e) { }
             allGamesList = (window.sqPatchFilter ? window.sqPatchFilter('games', games || []) : (games || [])).filter(g => {
                 const k = String(g.game_url || g.game_name || '').trim().toLowerCase().split('?')[0];
                 const n = 'n:' + String(g.game_name || '').trim().toLowerCase();
