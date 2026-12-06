@@ -497,7 +497,7 @@
     }));
     (gm.data || []).forEach(g => rows.push({
       type: 'game', id: String(g.id), name: g.game_name, sub: g.category || '', image: g.cover_image,
-      prompt: `Game cover for "${g.game_name}"${g.description ? ' — ' + g.description : ''}`, raw: g
+      prompt: `Game cover for "${g.game_name}"${g.description ? ' — ' + g.description : ''}`, raw: g, cover: coverPromptFor(g)
     }));
     rows.push({
       type: 'scene', id: 'dungeon_bg', name: 'ฉากพื้นหลังดันเจี้ยน', sub: 'ใช้ในหน้าดันเจี้ยน', image: (S.dungeon && S.dungeon.bgUrl) || '',
@@ -628,6 +628,33 @@
     const c = { u: u.trim(), p: p.trim() }; sessionStorage.setItem('sq_admin_cred', JSON.stringify(c)); return c;
   }
 
+  // ===== พรอมต์ปกเกมแนว "ศึกร้อยละ" (จับคู่ด้วยชื่อไฟล์เกมใน games.game_url) =====
+  const COVER_STYLE = 'Kids game cover art, isometric voxel / blocky 3D cartoon world, bright blue sky with clouds, trees, water and a small castle, cute blocky boy and girl heroes with fun poses holding the game symbol, a golden trophy or main symbol floating at the top, a big bold Thai game title in the center with thick outline and shadow, below it a dark rounded banner with three round icon badges with short Thai captions, saturated warm colors, wide 4:3 landscape, child-safe, no violence, no watermark, no extra logos. Thai text must be spelled exactly as given.';
+  const COVER_PROMPTS = {
+    percent_duel: ['ศึกร้อยละ', 'subtitle "คณิตศาสตร์"; two kids competing on percentages; trophy with a % sign, -30% sale sign, pie chart 50%/25%/25%, calculator, sign "75% ของ 200 = ?"; banner badges: "หาร้อยละ", "เศษส่วน/ทศนิยม", "ส่วนลด"'],
+    angle_duel: ['ศึกมุม', 'two kids dueling with a giant protractor; right, acute and obtuse angles glowing on the ground; badges: "มุมฉาก", "มุมแหลม", "มุมป้าน"'],
+    protractor_measure_duel: ['ศึกวัดมุม', 'two kids holding protractors measuring the angles of a blocky castle with laser lines showing degrees; badges: "วัดมุม", "องศา", "แข่ง 2 คน"'],
+    protractor_read_duel: ['ศึกอ่านโปรแทรกเตอร์', 'a giant floating protractor with a pointer needle, two kids racing to read the angle; badges: "อ่านค่า", "องศา", "แข่ง 2 คน"'],
+    mathduel: ['ศึกคณิตรวมมิตร', 'two kids on opposite sides, dice and numbers with plus minus times divide symbols floating in the middle, golden trophy; badges: "บวก ลบ", "คูณ หาร", "แข่ง 2 คน"'],
+    'math game': ['ลูกโป่งรวมร้อย', 'colorful balloons with numbers floating in the sky, a kid aiming a pin to pop balloons that add up to 100; badges: "บวกเลข", "รวมให้ได้ 100", "ปักลูกโป่ง"'],
+    zomcolor: ['ซอมสี', 'cute friendly green blocky cartoon zombies (not scary), kids in different colored shirts shooting magic bolts, rainbow item crates; badges: "ยิงซอมบี้", "ตอบโจทย์คูณ", "ชวนเพื่อน"'],
+    multiply_shooter: ['ยานยิงคูณเลข', 'a blocky spaceship shooting lasers at rocks showing multiplication problems, colorful blocky planets and stars; badges: "ท่องสูตรคูณ", "ยิงให้ถูก", "เก็บคะแนน"'],
+    little_bird_math_p5: ['นกน้อยนักคำนวณ', 'a cute blocky little bird flying between pipes and clouds with floating numbers; badges: "บินหลบ", "คิดเลข", "ป.5"'],
+    magnet_fractions: ['เบ็ดแม่เหล็ก', 'a kid fishing with a red magnet fishing rod, blocky fish holding fractions 1/2 and 3/4 in a pond; badges: "เศษส่วน", "ตกปลา", "เปรียบเทียบ"'],
+    jungle_run: ['วิ่งป่าตะลุยมาตรา', 'a kid running through a lush blocky jungle jumping over logs, giant ruler and weighing scale; badges: "ความยาว", "น้ำหนัก", "วิ่งหลบ"'],
+    farm_jump_science: ['กระโดดข้ามท้องนา', 'green and golden blocky rice fields, a kid jumping across paddy ridges, buffalo, hut and sun; badges: "วิทยาศาสตร์", "กระโดดข้ามนา", "ป.6"'],
+    heart_defender_game: ['พิทักษ์หัวใจ', 'a big glowing red heart in the center, a kid with a shield protecting it from cute tiny cartoon germs; badges: "ร่างกาย", "ป้องกันหัวใจ", "วิทยาศาสตร์"'],
+    pixel_pet_clock: ['สัตว์เลี้ยงพิกเซล', 'cute blocky pets (cat, dog, rabbit) around a big clock; badges: "ดูนาฬิกา", "เลี้ยงสัตว์", "ตั้งเวลา"'],
+    tactics: ['ศึกยุทธวิธี', 'a big blocky chess-like battle board with kid knights and a cute small dragon; badges: "วางแผน", "ตาละตัว", "ชวนเพื่อน"'],
+    party: ['ดันเจี้ยนมังกร', 'a colorful cave, a big non-scary green blocky dragon, 3-4 kids with swords and shields cooperating, treasure chest; badges: "ตอบเลขโจมตี", "ผ่านด่าน", "เล่น 1-5 คน"'],
+    dragon_dungeon: ['ดันเจี้ยนมังกร', 'a colorful cave, a big non-scary green blocky dragon, 3-4 kids with swords and shields cooperating, treasure chest; badges: "ตอบเลขโจมตี", "ผ่านด่าน", "เล่น 1-5 คน"']
+  };
+  function coverPromptFor(g) {
+    const key = String((g && (g.game_url || '')) || '').split(/[?#]/)[0].split('/').pop().replace(/\.html?$/i, '');
+    let k2 = key; try { k2 = decodeURIComponent(key); } catch (e) {}
+    return COVER_PROMPTS[k2.toLowerCase()] || null;
+  }
+
   function buildPrompt(r) {
     const A = S.ai;
     if (r.themeKey) return r.prompt;
@@ -638,6 +665,10 @@
         : r.type === 'scene'
           ? 'Wide landscape game background scene, no characters, no text, no watermark'
           : 'Game cover illustration, wide landscape composition, colorful scene with cute characters, large bold game title text';
+    if (r.type === 'game' && r.cover) {
+      const refc = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
+      return `${A.style}${refc}\n${COVER_STYLE}\nTitle text (Thai, spell exactly): "${r.cover[0]}". Scene: ${r.cover[1]}.`;
+    }
     const ref = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
     return `${A.style}${ref}\n${kind}.\nSubject: ${r.prompt}`;
   }
