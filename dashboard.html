@@ -806,7 +806,7 @@
             
             // ตัดเกมซ้ำ (ชื่อหรือไฟล์เดียวกัน) เก็บอันล่าสุดไว้อันเดียว
             const seen = new Set();
-            allGamesList = (games || []).filter(g => {
+            allGamesList = (window.sqPatchFilter ? window.sqPatchFilter('games', games || []) : (games || [])).filter(g => {
                 const k = String(g.game_url || g.game_name || '').trim().toLowerCase().split('?')[0];
                 const n = 'n:' + String(g.game_name || '').trim().toLowerCase();
                 if (seen.has('u:' + k) || seen.has(n)) return false;
@@ -1140,13 +1140,14 @@
             const ownedItemIds = myInv ? myInv.map(inv => inv.item_id) : [];
 
             // 2. โหลดไอเทมในร้าน
-            const { data: items, error } = await supabaseClient
+            let { data: items, error } = await supabaseClient
                 .from('items')
                 .select('*')
                 .eq('is_active', true)
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
+            if (window.sqPatchFilter) items = window.sqPatchFilter('items', items || []);
 
             // ไอเทมประจำสัปดาห์ (ลดราคา) + แถบกล่องสุ่ม
             const weeklyDeal = window.sqWeeklyDeal ? window.sqWeeklyDeal(items) : null;

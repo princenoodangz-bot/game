@@ -66,10 +66,19 @@ function sqLevelInfo(totalXp) {
     try { L = Object.assign(L, (JSON.parse(localStorage.getItem('sq_settings') || '{}') || {}).level || {}); } catch (e) { }
     const level = sqLevelFromXp(totalXp);
     const tier = Math.min(L.maxTier, Math.floor((level - 1) / Math.max(1, L.tierEvery)));
+    // โบนัส EXP จากแพตช์ (ตั้งในแอดมิน): ช่วงหลังอัปเดตเสร็จ
+    let bonus = 1;
+    try {
+        const P = JSON.parse(localStorage.getItem('sq_patch') || 'null');
+        if (P && P.on !== false && P.at && P.bonusPct) {
+            const live = +new Date(P.at) + (P.durMin == null ? 20 : P.durMin) * 60000, now = Date.now();
+            if (now >= live && now < live + (P.bonusMin == null ? 60 : P.bonusMin) * 60000) bonus = 1 + P.bonusPct / 100;
+        }
+    } catch (e) { }
     return {
         level, tier,
         energyCost: Math.round(L.baseEnergy + L.energyStep * tier),
-        xpMul: 1 + L.xpStep * tier,
+        xpMul: (1 + L.xpStep * tier) * bonus,
         diff: 1 + L.diffStep * tier
     };
 }

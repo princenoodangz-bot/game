@@ -1,0 +1,47 @@
+name: Scheduled release
+# ทุก ~5 นาที: ถ้าแอดมินตั้งแพตช์ (app_settings key=patch) ไว้ และถึงเวลาแล้ว -> รวมสาขา dev เข้า main
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      SB_URL: https://gtcjixepijvcgvyfpqws.supabase.co
+      SB_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Check patch and merge dev
+        run: |
+          set -e
+          PATCH=$(curl -sS "$SB_URL/rest/v1/app_settings?key=eq.patch&select=value" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY")
+          VAL=$(echo "$PATCH" | jq -c '.[0].value // empty')
+          if [ -z "$VAL" ]; then echo "no patch"; exit 0; fi
+          ON=$(echo "$VAL" | jq -r '.on')
+          MERGE=$(echo "$VAL" | jq -r '.mergeDev')
+          MERGED=$(echo "$VAL" | jq -r '.merged // false')
+          AT=$(echo "$VAL" | jq -r '.at')
+          if [ "$ON" = "false" ] || [ "$MERGE" != "true" ] || [ "$MERGED" = "true" ]; then echo "nothing to do"; exit 0; fi
+          NOW=$(date +%s); T=$(date -d "$AT" +%s)
+          if [ "$NOW" -lt "$T" ]; then echo "not yet ($AT)"; exit 0; fi
+          git fetch origin dev || { echo "no dev branch"; exit 0; }
+          git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
+          if git merge --no-edit origin/dev; then
+            git push origin main
+            RESULT=merged
+          else
+            git merge --abort || true
+            RESULT=conflict
+          fi
+          echo "result: $RESULT"
+          NEW=$(echo "$VAL" | jq -c --arg r "$RESULT" '. + {merged: true, mergeResult: $r}')
+          curl -sS -X PATCH "$SB_URL/rest/v1/app_settings?key=eq.patch" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H "Content-Type: application/json" -d "$(jq -n --argjson v "$NEW" '{value:$v}')"

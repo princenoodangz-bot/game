@@ -205,11 +205,12 @@
     body.innerHTML = `<div class="py-16 text-center"><div class="text-8xl inline-block animate-bounce">🎁</div><p class="mt-4 font-bold text-violet-600">กำลังเปิดกล่อง...</p></div>`;
     try {
       // ไอเทมทั้งหมดที่เปิดขาย + ของที่มีแล้ว
-      const [{ data: items, error: e1 }, { data: inv }] = await Promise.all([
+      let [{ data: items, error: e1 }, { data: inv }] = await Promise.all([
         db().from('items').select('*').eq('is_active', true),
         db().from('student_inventory').select('item_id').eq('student_id', st.id)
       ]);
       if (e1) throw e1;
+      if (window.sqPatchFilter) items = window.sqPatchFilter('items', items || []);
       if (!items || !items.length) throw new Error('ยังไม่มีไอเทมในระบบ');
       const owned = new Set((inv || []).map(x => String(x.item_id)));
       let rarity = rollRarity(b.odds);
