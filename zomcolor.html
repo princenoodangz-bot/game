@@ -1846,6 +1846,10 @@ function findAutoTarget(G, p) {
   return best;
 }
 
+// ชนิดกระสุนตามไอเทม (ใช้วาดให้ต่างกัน และส่งให้เพื่อนออนไลน์)
+function bulletKind(b) {
+  return b.laser ? 1 : b.pierce ? 2 : b.explode ? 3 : b.fire ? 4 : b.ice ? 5 : b.shock ? 6 : b.homing ? 7 : 0;
+}
 function fireWeapon(G, p) {
   const rapid = hasBuff(p, 'rapid');
   p.fireCd = rapid ? 0.16 : 0.34;
@@ -2250,6 +2254,7 @@ function updateGame(dt) {
       if (!z || b.hitIds.has(z.id)) continue;
       if (Math.hypot(z.x - b.x, z.y - b.y) <= z.r + 6) {
         b.hitIds.add(z.id);
+        if (b.pierce) spawnParticles(G, z.x, z.y, '#4dd0e1', 7);
         if (b.ice) z.slowT = 3;
         if (b.fire) { z.burnT = 3; z.burnBy = owner; }
         if (b.explode) explodeAt(G, b.x, b.y, 90, Math.round(b.dmg * 0.8), owner);
@@ -2275,6 +2280,7 @@ function updateGame(dt) {
           break;
         }
         b.hitIds.add(p.id);
+        if (b.pierce) spawnParticles(G, p.x, p.y, '#4dd0e1', 7);
         // อาวุธเริ่มต้นทำดาเมจต่อผู้เล่นทีมอื่นแค่ 25% ต้องใช้ไอเทมโจมตีเพื่อให้สู้ได้จริง
         const pvpDmg = b.hasAtkBuff ? b.dmg : Math.round(b.dmg * 0.25);
         if (b.ice) p.slowT = 2.5;
@@ -2316,7 +2322,7 @@ function updateGame(dt) {
         p: G.players.map(p => [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1, p.inv.map(i=>[i.id,i.rarity])]),
         z: G.zombies.map(z => [z.id, z.type, Math.round(z.x), Math.round(z.y), z.hp, z.maxHp, z.frame]),
         c: G.crates.map(c => [c.id, Math.round(c.x), Math.round(c.y), c.rarity, c.itemId, c.lockedBy ? 1 : 0]),
-        b: G.bullets.slice(0, 30).map(b => [Math.round(b.x), Math.round(b.y), b.team, b.laser?1:0]),
+        b: G.bullets.slice(0, 30).map(b => [Math.round(b.x), Math.round(b.y), b.team, bulletKind(b), Math.round(b.vx), Math.round(b.vy)]),
         d: G.destroyed
       });
     }
@@ -2576,9 +2582,35 @@ function drawGame(dt) {
   // 5. วาดกระสุน
   for (const b of G.bullets) {
     const bx = Math.round(ox + b.x), by = Math.round(oy + b.y);
-    ctx.fillStyle = b.laser ? '#ff5252' : COLORS[b.team].light;
-    ctx.beginPath(); ctx.arc(bx, by, b.laser ? 6 : 4, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    const k = b.kind !== undefined ? b.kind : bulletKind(b);
+    const ang = Math.atan2(b.vy || 0, b.vx || 1);
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff';
+    const tail = (len, col) => { ctx.fillStyle = col; ctx.globalAlpha = 0.45; ctx.fillRect(-len, -2, len, 4); ctx.globalAlpha = 1; };
+    if (k === 1) { // เลเซอร์
+      ctx.fillStyle = '#ff5252'; ctx.fillRect(-26, -3, 34, 6); ctx.fillStyle = '#fff'; ctx.fillRect(-22, -1, 28, 2);
+    } else if (k === 2) { // ทะลุ: ลูกศรยาวสีฟ้า
+      ctx.fillStyle = '#4dd0e1'; ctx.fillRect(-20, -2.5, 24, 5);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-18, -1, 20, 2);
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -6); ctx.lineTo(2, 6); ctx.closePath(); ctx.fillStyle = '#00e5ff'; ctx.fill(); ctx.stroke();
+    } else if (k === 3) { // ระเบิด: ลูกใหญ่สีส้มเข้ม
+      ctx.fillStyle = '#bf360c'; ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffab00'; ctx.beginPath(); ctx.arc(2, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (k === 4) { // ไฟ: หางไฟ
+      tail(18, '#ff6d00'); ctx.fillStyle = '#ff9100'; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffee58'; ctx.beginPath(); ctx.arc(1, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (k === 5) { // น้ำแข็ง: เพชรสีฟ้าอ่อน
+      ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(0, -6); ctx.lineTo(-8, 0); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (k === 6) { // ไฟฟ้า: สายฟ้าสีเหลือง
+      ctx.strokeStyle = '#fff176'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(-3, 3); ctx.lineTo(2, -3); ctx.lineTo(10, 2); ctx.stroke();
+    } else if (k === 7) { // ไล่ตาม: สีชมพู
+      tail(12, '#f48fb1'); ctx.fillStyle = '#ec407a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = COLORS[b.team].light; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // 6. วาดอนุภาคและข้อความลอย
@@ -3091,7 +3123,7 @@ function handleNetMsg(msg) {
       }
       G.zombies = msg.z.map(zd => ({ id: zd[0], type: zd[1], x: zd[2], y: zd[3], hp: zd[4], maxHp: zd[5], frame: zd[6], r: ZOMBIE_TYPES[zd[1]].r, atkCd: 0, hitFlash: 0 }));
       G.crates = msg.c.map(cd => ({ id: cd[0], x: cd[1], y: cd[2], rarity: cd[3], itemId: cd[4], lockedBy: cd[5] ? 'x' : null }));
-      G.bullets = msg.b.map(bd => ({ x: bd[0], y: bd[1], team: bd[2], laser: !!bd[3] }));
+      G.bullets = msg.b.map(bd => ({ x: bd[0], y: bd[1], team: bd[2], kind: bd[3], vx: bd[4] || 0, vy: bd[5] || 0 }));
     } else if (msg.type === 'end' && G && G.running) {
       endGame(G);
     }
