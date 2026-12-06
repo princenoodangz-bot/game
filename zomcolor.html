@@ -3043,9 +3043,19 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('mousedown', () => { mouseFire = true; });
 window.addEventListener('mouseup', () => { mouseFire = false; });
 
+function pressDash() {
+  if (!G) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me) return;
+  if (Net.mode === 'online' && !Net.isHost) {
+    if (hasBuff(me, 'dash')) { pendingDash = true; sendAct(true); }
+  } else doDash(G, me);
+}
+
 function initTouchControls() {
   const jz = document.getElementById('joy-zone');
   const jk = document.getElementById('joy-knob');
+  const tc = document.getElementById('touch-controls');
 
   const updateJoy = (t) => {
     const rect = jz.getBoundingClientRect();
@@ -3057,29 +3067,76 @@ function initTouchControls() {
     jk.style.transform = `translate(${dx}px, ${dy}px)`;
     joy.vx = dx / maxR; joy.vy = dy / maxR;
   };
-  jz.addEventListener('pointerdown', e => { e.preventDefault(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); updateJoy(e); });
-  jz.addEventListener('pointermove', e => { if (e.pointerId === joy.id) updateJoy(e); });
-  const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.vx = 0; joy.vy = 0; jk.style.transform = 'translate(0,0)'; } };
+  const resetJoy = () => { joy.id = null; joy.vx = 0; joy.vy = 0; jk.style.transform = 'translate(0,0)'; };
+
+  // ---- จอสัมผัส: ใช้ touch events ติดตามนิ้วแต่ละนิ้วแยกกัน (กดเดิน+ยิงพร้อมกันได้ ไม่ว่านิ้วไหนแตะก่อน) ----
+  const active = new Map(); // touch.identifier -> { kind: 'joy' | 'fire', el }
+  const refreshPressed = () => {
+    for (const id of ['btn-fire-left', 'btn-fire-right']) {
+      const el = document.getElementById(id);
+      let on = false;
+      for (const a of active.values()) if (a.kind === 'fire' && a.el === el) on = true;
+      el.classList.toggle('pressed', on);
+    }
+  };
+  const releaseAll = () => {
+    active.clear(); fireTouches.clear(); resetJoy(); refreshPressed();
+  };
+  document.addEventListener('touchstart', e => {
+    if (!tc.classList.contains('active')) return;
+    let used = false;
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (!el || !el.closest) continue;
+      const fire = el.closest('.fire-btn');
+      if (el.closest('#joy-zone') && !fire && ![...active.values()].some(a => a.kind === 'joy')) {
+        joy.id = 'touch'; active.set(t.identifier, { kind: 'joy' }); updateJoy(t); used = true;
+      } else if (fire) {
+        fireTouches.add('t' + t.identifier); active.set(t.identifier, { kind: 'fire', el: fire }); used = true;
+      } else if (el.closest('#btn-dash')) {
+        pressDash(); used = true;
+      }
+    }
+    if (used) { refreshPressed(); e.preventDefault(); }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    let used = false;
+    for (const t of e.changedTouches) {
+      const a = active.get(t.identifier);
+      if (!a) continue;
+      used = true;
+      if (a.kind === 'joy') updateJoy(t);
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      const a = active.get(t.identifier);
+      if (!a) continue;
+      active.delete(t.identifier);
+      if (a.kind === 'joy') resetJoy(); else fireTouches.delete('t' + t.identifier);
+    }
+    refreshPressed();
+  };
+  document.addEventListener('touchend', endTouch, { passive: false });
+  document.addEventListener('touchcancel', endTouch, { passive: false });
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  // ---- เมาส์/ปากกาบนคอมพิวเตอร์ (ไม่ใช้กับนิ้ว) ----
+  jz.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); updateJoy(e); });
+  jz.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) updateJoy(e); });
+  const endJoy = e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) resetJoy(); };
   jz.addEventListener('pointerup', endJoy);
   jz.addEventListener('pointercancel', endJoy);
-
   for (const id of ['btn-fire-left', 'btn-fire-right']) {
     const btn = document.getElementById(id);
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); fireTouches.add(e.pointerId); btn.classList.add('pressed'); btn.setPointerCapture(e.pointerId); });
-    const endF = e => { fireTouches.delete(e.pointerId); btn.classList.remove('pressed'); };
+    btn.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); fireTouches.add(e.pointerId); btn.classList.add('pressed'); btn.setPointerCapture(e.pointerId); });
+    const endF = e => { if (e.pointerType === 'touch') return; fireTouches.delete(e.pointerId); btn.classList.remove('pressed'); };
     btn.addEventListener('pointerup', endF);
     btn.addEventListener('pointercancel', endF);
   }
-
-  document.getElementById('btn-dash').addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (!G) return;
-    const me = G.players.find(p => p.id === Net.myId);
-    if (!me) return;
-    if (Net.mode === 'online' && !Net.isHost) {
-      if (hasBuff(me, 'dash')) { pendingDash = true; sendAct(true); }
-    } else doDash(G, me);
-  });
+  document.getElementById('btn-dash').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); pressDash(); });
 }
 
 // ส่งคำสั่งผู้เล่นไปหาเจ้าของห้อง เฉพาะเมื่อค่าเปลี่ยน (หรือทุก 0.4 วิ เป็นสัญญาณยังอยู่) ลดจำนวนข้อความ
