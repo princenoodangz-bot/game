@@ -3231,13 +3231,17 @@ window.addEventListener('pagehide', () => { try { Net.leaveChannel(); } catch (e
 // กัน iPad/Safari ซูมเมื่อจิ้มรัวหรือใช้หลายนิ้ว (Safari ไม่สนใจ user-scalable=no)
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 let lastTouchEndAt = 0;
+const CTRL_SEL = '.joy-zone,.fire-btn,#btn-dash,input,textarea,select,button';
 document.addEventListener('touchend', e => {
   const now = Date.now();
   const inGame = G && G.running;
-  if (inGame && now - lastTouchEndAt < 350 && !e.target.closest('input,textarea,select,button')) e.preventDefault();
+  // ไม่ยุ่งกับจอยสติ๊ก/ปุ่มยิง/ปุ่มพุ่ง เพื่อให้กดหลายนิ้วพร้อมกันได้
+  if (inGame && now - lastTouchEndAt < 350 && !(e.target.closest && e.target.closest(CTRL_SEL))) e.preventDefault();
   lastTouchEndAt = now;
 }, { passive: false });
-document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (e.scale && e.scale !== 1 && !(e.target.closest && e.target.closest(CTRL_SEL))) e.preventDefault(); // กัน Safari รุ่นเก่าซูมด้วยการถ่างนิ้ว
+}, { passive: false });
 document.addEventListener('dblclick', e => { if (G && G.running) e.preventDefault(); });
 
 window.onload = () => {
