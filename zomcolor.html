@@ -21,14 +21,14 @@
     --ok: #66bb6a;
     --text: #f5f7fa;
     --muted: #9eb0c9;
-    --btn-scale: 1;
+    --btn-scale: 1.15;
     --sat: env(safe-area-inset-top, 0px);
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
     --sar: env(safe-area-inset-right, 0px);
   }
   @media (min-width: 768px) {
-    :root { --btn-scale: 1.32; }
+    :root { --btn-scale: 1.5; }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body {
@@ -140,6 +140,20 @@
   .sh-fill { position: absolute; top: 0; left: 0; height: 100%; background: rgba(41,182,246,0.65); }
   .exp-track { width: 140px; max-width: 34vw; height: 5px; background: #1c2430; border-radius: 4px; overflow: hidden; margin-top: 3px; }
   .exp-fill { height: 100%; background: #ffca28; }
+  #hud-inv {
+    position: absolute; right: calc(6px + var(--sar)); top: 52%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; pointer-events: auto; touch-action: none;
+  }
+  .inv-slot {
+    position: relative; width: calc(50px * var(--btn-scale)); height: calc(50px * var(--btn-scale));
+    border-radius: 12px; background: rgba(0,0,0,0.55); border: 3px solid rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center; touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  .inv-slot.empty { opacity: 0.35; }
+  .inv-slot img { width: 70%; height: 70%; display: block; image-rendering: pixelated; pointer-events: none; }
+  .inv-slot .inv-key { position: absolute; left: 3px; top: 0; font-size: 11px; color: #fff; opacity: 0.8; pointer-events: none; }
+  .inv-slot:not(.empty):active { transform: scale(0.92); }
   .buff-row { display: flex; gap: 5px; margin-top: 2px; }
   .buff-slot {
     position: relative; width: 34px; height: 34px; border-radius: 8px;
@@ -454,6 +468,7 @@
     </div>
     <div id="hud-buffs" class="buff-row"></div>
   </div>
+  <div id="hud-inv"></div>
 
   <div class="hud-top-center">
     <div class="timer-pill">⏱️ <span id="hud-timer">05:00</span></div>
@@ -1636,6 +1651,7 @@ function createPlayerObj(id, name, charId, team, isBot, spawn, studentLv = 1, sh
     studentLv: sLv, lv: 1, exp: 0, lives: MAX_LIVES, alive: true, respawnT: 0, invulnT: 3,
     coins: 0, kills: 0, correct: 0, score: 0,
     buffs: [], // [{ id, rarity, timeLeft }]
+    inv: [],   // ไอเทมที่เก็บไว้รอกดใช้ [{ id, rarity }]
     firing: false, fireCd: 0, dashCd: 0,
     quizzing: false, shopping: false, quizCrateId: null, botQuizTimer: 0, crateCd: {},
     slowT: 0, burnT: 0, burnBy: null, hitFlash: 0,
@@ -1653,6 +1669,30 @@ function addBuff(p, itemId, rarity) {
     p.buffs.push({ id: itemId, rarity, timeLeft: BUFF_DURATION });
   }
   if (itemId === 'shield') p.shield = Math.max(p.shield, Math.round(250 * RARITIES[rarity].mult));
+}
+
+const INV_MAX = 4;
+// ได้ไอเทม: บอทใช้ทันที / คนเก็บเข้าช่อง (เต็มคืน false)
+function giveItem(p, itemId, rarity) {
+  if (p.isBot) { addBuff(p, itemId, rarity); return true; }
+  if (p.inv.length >= INV_MAX) return false;
+  p.inv.push({ id: itemId, rarity });
+  return true;
+}
+function doUse(G, p, slot) {
+  if (!p || !p.alive || p.quizzing || p.shopping) return;
+  const it = p.inv[slot];
+  if (!it) return;
+  p.inv.splice(slot, 1);
+  addBuff(p, it.id, it.rarity);
+  if (p.id === Net.myId) SFX.coin();
+}
+function useInvSlot(slot) {
+  if (!G || !G.running) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me || !me.inv[slot]) return;
+  if (Net.mode === 'online' && !Net.isHost) Net.send('use', { slot });
+  else doUse(G, me, slot);
 }
 
 function startNewGame(fromNet = null) {
@@ -1941,7 +1981,7 @@ function markLeft(G, p) {
   if (p.left) return;
   p.left = true;
   if (p.quizzing) finishQuiz(G, p, false);
-  p.alive = false; p.lives = 0; p.buffs = []; p.vx = 0; p.vy = 0; p.firing = false;
+  p.alive = false; p.lives = 0; p.buffs = []; p.inv = []; p.vx = 0; p.vy = 0; p.firing = false;
   showHudToast(`${p.name} ออกจากเกม`);
 }
 
@@ -1984,7 +2024,7 @@ function finishQuiz(G, p, isCorrect) {
 
   if (isCorrect && crate) {
     const rInfo = RARITIES[crate.rarity];
-    addBuff(p, crate.itemId, crate.rarity);
+    if (!giveItem(p, crate.itemId, crate.rarity) && p.id === Net.myId) showToast('ช่องเก็บไอเทมเต็ม!');
     p.correct++;
     const coins = hasBuff(p, 'coin2') ? rInfo.coin * 2 : rInfo.coin;
     p.coins += coins;
@@ -2268,7 +2308,7 @@ function updateGame(dt) {
       G.snapT = 0;
       Net.send('snap', {
         t: Math.round(G.timeLeft),
-        p: G.players.map(p => [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1]),
+        p: G.players.map(p => [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1, p.inv.map(i=>[i.id,i.rarity])]),
         z: G.zombies.map(z => [z.id, z.type, Math.round(z.x), Math.round(z.y), z.hp, z.maxHp, z.frame]),
         c: G.crates.map(c => [c.id, Math.round(c.x), Math.round(c.y), c.rarity, c.itemId, c.lockedBy ? 1 : 0]),
         b: G.bullets.slice(0, 30).map(b => [Math.round(b.x), Math.round(b.y), b.team, b.laser?1:0]),
@@ -2599,6 +2639,19 @@ function updateHUD() {
         <span class="buff-timer">${Math.ceil(b.timeLeft)}</span>
       </div>
     `).join('');
+    const invEl = document.getElementById('hud-inv');
+    const invKey = me.inv.map(i => i.id + i.rarity).join(',');
+    if (invEl._k !== invKey) {
+      invEl._k = invKey;
+      let h = '';
+      for (let i = 0; i < INV_MAX; i++) {
+        const it = me.inv[i];
+        h += it
+          ? `<div class="inv-slot" data-slot="${i}" style="border-color:${RARITIES[it.rarity].color};"><span class="inv-key">${i + 1}</span><img src="${ITEM_DATA_URLS[it.id]}" alt="${it.id}"></div>`
+          : `<div class="inv-slot empty" data-slot="${i}"><span class="inv-key">${i + 1}</span></div>`;
+      }
+      invEl.innerHTML = h;
+    }
     document.getElementById('btn-dash').style.display = hasBuff(me, 'dash') ? 'flex' : 'none';
   }
 
@@ -2631,9 +2684,26 @@ function ensureAudio() {
   if (audioCtx.state !== 'running') audioCtx.resume();
   return audioCtx;
 }
+let silentEl = null;
+function startSilentLoop() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (silentEl) { if (silentEl.paused) silentEl.play().catch(() => {}); return; }
+    const n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(buf, 44).fill(128);
+    silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+    silentEl.loop = true; silentEl.volume = 0.01; silentEl.setAttribute('playsinline', '');
+    silentEl.play().catch(() => {});
+  } catch (e) {}
+}
 let audioUnlocked = false;
 function unlockAudio() {
   try {
+    startSilentLoop();
     ensureAudio();
     if (!audioUnlocked) {
       const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();
@@ -2643,7 +2713,7 @@ function unlockAudio() {
   } catch (e) {}
 }
 ['touchend', 'pointerup', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && audioCtx && audioCtx.state !== 'running') audioCtx.resume(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (audioCtx && audioCtx.state !== 'running') audioCtx.resume(); if (silentEl) silentEl.play().catch(() => {}); } });
 let lastShootSfx = 0;
 function playTone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
   if (!soundOn) return;
@@ -2819,16 +2889,17 @@ function renderShopTable(me) {
     const btn = tr.querySelector('.shop-buy-btn');
     btn.onclick = () => {
       if (me.coins < it.price) { showToast('เหรียญไม่พอ!'); SFX.wrong(); return; }
+      if (me.inv.length >= INV_MAX) { showToast('ช่องเก็บไอเทมเต็ม!'); SFX.wrong(); return; }
       if (Net.mode === 'online' && !Net.isHost) {
         Net.send('buy', { itemId: it.id });
         me.coins -= it.price;
       } else {
         me.coins -= it.price;
-        addBuff(me, it.id, it.rarity);
+        giveItem(me, it.id, it.rarity);
         SFX.coin();
       }
       renderShopTable(me);
-      showToast(`ซื้อ ${it.name} แล้ว (10 วิ)!`);
+      showToast(`ซื้อ ${it.name} แล้ว แตะที่ขอบขวาเพื่อใช้`);
     };
     tbody.appendChild(tr);
   }
@@ -2941,7 +3012,10 @@ function handleNetMsg(msg) {
     } else if (msg.type === 'buy' && G && G.running) {
       const p = G.players.find(x => x.id === msg.from);
       const it = ITEM_MAP[msg.itemId];
-      if (p && it && it.price > 0 && p.coins >= it.price) { p.coins -= it.price; addBuff(p, it.id, it.rarity); }
+      if (p && it && it.price > 0 && p.coins >= it.price && p.inv.length < INV_MAX) { p.coins -= it.price; giveItem(p, it.id, it.rarity); }
+    } else if (msg.type === 'use' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p && !p.isBot) doUse(G, p, msg.slot | 0);
     }
   } else {
     if (msg.type === 'lobby_sync') {
@@ -2968,6 +3042,7 @@ function handleNetMsg(msg) {
         p.dir = pd[16]; p.frame = pd[17];
         p.buffs = pd[18].map(b => ({ id: b[0], rarity: b[1], timeLeft: b[2] }));
         p.studentLv = pd[19] || 1;
+        p.inv = (pd[20] || []).map(i => ({ id: i[0], rarity: i[1] }));
         if (p.id === Net.myId && wasQ && !p.quizzing && activeQuiz) closeMathModal();
         if (p.id === Net.myId && p.quizzing && !wasQ && !activeQuiz) {
           const c = G.crates.find(cr => Math.hypot(cr.x - p.x, cr.y - p.y) < 90) || G.crates[0];
@@ -3076,7 +3151,14 @@ function setFireLock(v) {
 }
 let mouseFire = false;
 
-window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+window.addEventListener('keydown', e => {
+  keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
+  if (/^Digit[1-4]$/.test(e.code) && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) useInvSlot(+e.code.slice(5) - 1);
+});
+document.getElementById('hud-inv').addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
+  const sl = e.target.closest('.inv-slot'); if (sl) { e.preventDefault(); useInvSlot(+sl.dataset.slot); }
+});
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('mousedown', () => { mouseFire = true; });
 window.addEventListener('mouseup', () => { mouseFire = false; });
@@ -3132,6 +3214,8 @@ function initTouchControls() {
       } else if (fire) {
         if (fireLock) setFireLock(false);
         fireTouches.add('t' + t.identifier); active.set(t.identifier, { kind: 'fire', el: fire, y0: t.clientY }); used = true;
+      } else if (el.closest('.inv-slot')) {
+        useInvSlot(+el.closest('.inv-slot').dataset.slot); used = true;
       } else if (el.closest('#btn-dash')) {
         pressDash(); used = true;
       }
@@ -3330,7 +3414,7 @@ window.addEventListener('pagehide', () => { try { Net.leaveChannel(); } catch (e
 // กัน iPad/Safari ซูมเมื่อจิ้มรัวหรือใช้หลายนิ้ว (Safari ไม่สนใจ user-scalable=no)
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 let lastTouchEndAt = 0;
-const CTRL_SEL = '.joy-zone,.fire-btn,#btn-dash,input,textarea,select,button';
+const CTRL_SEL = '.joy-zone,.fire-btn,#btn-dash,.inv-slot,input,textarea,select,button';
 document.addEventListener('touchend', e => {
   const now = Date.now();
   const inGame = G && G.running;
