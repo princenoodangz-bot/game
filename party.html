@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <script src="maintenance.js"></script>
+<script src="presence.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>ดันเจี้ยน & เล่นกับเพื่อน</title>
@@ -184,7 +185,8 @@
         <span class="muted" id="lobby-mode"></span>
       </div>
       <p class="muted" style="margin:8px 0 6px">บอกรหัสนี้ให้เพื่อน</p>
-      <div class="codebox" id="lobby-code">------</div>
+      <div class="codebox" id="lobby-code" onclick="sqCopyCode(roomCode,'เกมปาร์ตี้',document.getElementById('lobby-copy'))">------</div>
+      <button class="btn" id="lobby-copy" style="margin-top:8px" onclick="sqCopyCode(roomCode,'เกมปาร์ตี้',this)">📋 คัดลอกรหัสห้อง</button>
       <div class="players" id="lobby-players"></div>
       <p class="muted center" id="lobby-hint" style="margin-top:12px"></p>
       <div class="row" style="margin-top:12px">
@@ -878,6 +880,13 @@ function voiceRender() {
 function startSoloDungeon() { roomVs = false; solo = true; isHost = true; roomMode = 'dungeon'; hostStart(); }
 
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+
+function sqCopyCode(code, game, btn) {
+  const text = '🎮 มาเล่น' + game + 'ด้วยกัน! รหัสห้อง: ' + code + '\n' + location.origin + location.pathname;
+  const done = () => { if (btn) { const o = btn.dataset.o || btn.textContent; btn.dataset.o = o; btn.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => btn.textContent = o, 1500); } };
+  const fb = () => { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { } t.remove(); done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb();
+}
 </script>
 </body>
 </html>

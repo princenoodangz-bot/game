@@ -10,7 +10,9 @@ function sqParseEffect(raw) {
     const head = at >= 0 ? raw.slice(0, at) : raw;
     const games = at >= 0 ? raw.slice(at + 1).split(',').map(s => s.trim()).filter(Boolean) : [];
     const c = head.indexOf(':');
-    return { code: (c >= 0 ? head.slice(0, c) : head).trim(), value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games };
+    let code = (c >= 0 ? head.slice(0, c) : head).trim();
+    if (code === 'TIME') code = 'TIME_20'; else if (code === 'HP') code = 'HP_50'; // ชื่อย่อที่ครูอาจพิมพ์เอง
+    return { code, value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games };
 }
 // ไอเทมชิ้นนี้มีผลกับเกมหน้านี้ไหม (เทียบด้วยชื่อไฟล์เกม; รองรับของเก่าที่เลือกเกมเดียวด้วย uuid)
 function sqItemApplies(item, gameId) {

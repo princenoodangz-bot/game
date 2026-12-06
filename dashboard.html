@@ -1701,13 +1701,13 @@
                 
                 // เปลี่ยนจากเดิมเป็นแบบนี้ เพื่อส่ง item.item_name (เช่น "นักเวท") ไปด้วย
                 let actionBtn = item.item_type === 'avatar' 
-                ? `<button onclick="changeAvatar('${item.image_icon || ''}', '${item.item_name}')" class="mt-2 w-full bg-indigo-500 hover:bg-indigo-600 text-white text-[9px] py-1.5 rounded-lg font-bold">✨ ใช้ร่างนี้</button>`
-                : `<button onclick="openSlotSelector('${encodedItem}')" ...`; // (โค้ดบรรทัดล่างปล่อยไว้เหมือนเดิม)
+                ? `<button onclick="changeAvatar('${String(item.image_icon || '').replace(/'/g, "\\'")}', '${String(item.item_name).replace(/'/g, "\\'")}')" class="mt-2 w-full bg-indigo-500 hover:bg-indigo-600 text-white text-[9px] py-1.5 rounded-lg font-bold">✨ ใช้ร่างนี้</button>`
+                : `<button onclick="openSlotSelector('${encodedItem.replace(/'/g, '%27')}')" class="mt-2 w-full bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] py-1.5 rounded-lg font-bold">🎒 สวมใส่</button>`;
 
                 // 🟢 คำนวณราคาขาย (ลด 70% คือได้คืน 30%)
                 const sellPrice = Math.floor((item.price_coins || 0) * 0.3);
                 const invIdToSell = item.inv_ids[0]; // เลือกไอดีแรกมาเพื่อขาย
-                const sellBtn = `<button onclick="sellItem('${invIdToSell}', '${item.item_name}', ${sellPrice})" class="mt-1 w-full bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-500 border border-transparent hover:border-rose-200 text-[9px] py-1 rounded-lg font-bold transition">💰 ขาย (รับ ${sellPrice})</button>`;
+                const sellBtn = `<button onclick="sellItem('${invIdToSell}', '${String(item.item_name).replace(/'/g, "\\'")}', ${sellPrice})" class="mt-1 w-full bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-500 border border-transparent hover:border-rose-200 text-[9px] py-1 rounded-lg font-bold transition">💰 ขาย (รับ ${sellPrice})</button>`;
 
                 container.innerHTML += `
                 <div class="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm flex flex-col items-center text-center relative hover:scale-105 transition-transform">

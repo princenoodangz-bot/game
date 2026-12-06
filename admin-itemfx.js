@@ -21,7 +21,8 @@
 
   function parse(raw) {
     raw = String(raw || ''); const at = raw.indexOf('@'), head = at >= 0 ? raw.slice(0, at) : raw, c = head.indexOf(':');
-    return { code: (c >= 0 ? head.slice(0, c) : head).trim(), value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games: at >= 0 ? raw.slice(at + 1).split(',').map(x => x.trim()).filter(Boolean) : [] };
+    let code = (c >= 0 ? head.slice(0, c) : head).trim(); if (code === 'TIME') code = 'TIME_20'; else if (code === 'HP') code = 'HP_50';
+    return { code, value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games: at >= 0 ? raw.slice(at + 1).split(',').map(x => x.trim()).filter(Boolean) : [] };
   }
   function compose() {
     const code = $('ifx-code').value, val = Number($('ifx-val').value) || 0;
