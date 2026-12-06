@@ -38,6 +38,9 @@
     touch-action: none; overscroll-behavior: none;
   }
   input, textarea, select { -webkit-user-select: text; user-select: text; }
+  * { -webkit-touch-callout: none; }
+  button, .btn, .hud-icon-btn, .math-opt-btn, .shop-buy-btn, .char-item, .map-item, .modal-bg, #math-modal { touch-action: manipulation; }
+  .joy-zone, .fire-btn, #btn-dash, #game-canvas { touch-action: none; }
   canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
   #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 
@@ -3224,6 +3227,18 @@ function gameLoop(ts) {
 }
 
 window.addEventListener('pagehide', () => { try { Net.leaveChannel(); } catch (e) {} });
+
+// กัน iPad/Safari ซูมเมื่อจิ้มรัวหรือใช้หลายนิ้ว (Safari ไม่สนใจ user-scalable=no)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+let lastTouchEndAt = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  const inGame = G && G.running;
+  if (inGame && now - lastTouchEndAt < 350 && !e.target.closest('input,textarea,select,button')) e.preventDefault();
+  lastTouchEndAt = now;
+}, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', e => { if (G && G.running) e.preventDefault(); });
 
 window.onload = () => {
   initSchoolIntegration();
