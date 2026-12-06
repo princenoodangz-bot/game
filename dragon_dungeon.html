@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="items.js"></script>
+<script src="dragon_questions.js"></script>
 <style>
   :root {
     --bg: #0f131d;
@@ -1191,6 +1192,21 @@ const usedQuestions = new Set();
 const ri = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
+// รวมโจทย์เพิ่มเติมจาก dragon_questions.js เข้ากับธนาคารโจทย์ (ข้ามข้อที่ซ้ำกับของเดิม)
+(function mergeExtraQuestions() {
+  const X = window.DD_EXTRA;
+  if (!X) return;
+  const toItem = r => ({ q: r[0], a: r[1], w: r.slice(2, 5) });
+  const addTo = (arr, rows) => {
+    const have = new Set(arr.map(x => x.q + '|' + x.a));
+    (rows || []).forEach(r => { const it = toItem(r); if (!have.has(it.q + '|' + it.a)) { arr.push(it); have.add(it.q + '|' + it.a); } });
+  };
+  Object.keys(SCI_BANK).forEach(k => addTo(SCI_BANK[k], X[k]));
+  Object.keys(THAI_BANK).forEach(k => addTo(THAI_BANK[k], X[k]));
+  addTo(SPECIAL_SCI, X.special_sci);
+  addTo(SPECIAL_THAI, X.special_thai);
+})();
+
 function makeTextQ(item, baseTime) {
   const opts = [item.a, ...item.w].sort(() => Math.random() - 0.5);
   return { q: item.q, ans: item.a, opts, baseTime, isText: true };
@@ -1241,10 +1257,11 @@ function generateMathOnly(subMode, stage) {
 }
 
 function pickFromBank(pool, baseTime) {
-  let avail = pool.filter(x => !usedQuestions.has(x.q));
-  if (!avail.length) { pool.forEach(x => usedQuestions.delete(x.q)); avail = pool; }
+  const qk = x => x.q + '|' + x.a;
+  let avail = pool.filter(x => !usedQuestions.has(qk(x)));
+  if (!avail.length) { pool.forEach(x => usedQuestions.delete(qk(x))); avail = pool; }
   const item = pick(avail);
-  usedQuestions.add(item.q);
+  usedQuestions.add(qk(item));
   return makeTextQ(item, baseTime);
 }
 
