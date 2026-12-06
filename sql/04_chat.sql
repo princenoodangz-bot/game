@@ -19,3 +19,6 @@ create policy chat_read on chat_messages for select using (created_at > now() - 
 create policy chat_write on chat_messages for insert with check (char_length(body) <= 200);
 -- ลบได้เฉพาะข้อความที่เก่ากว่า 1 ชั่วโมง (หน้าเว็บช่วยล้างอัตโนมัติ)
 create policy chat_cleanup on chat_messages for delete using (created_at < now() - interval '1 hour');
+
+-- 05) สายฟ้า: จำเลเวลล่าสุดที่เติมสายฟ้าเต็มแล้ว (รันแล้ว 2026-12-06)
+alter table students add column if not exists energy_level integer;

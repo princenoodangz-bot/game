@@ -647,6 +647,101 @@
         }
     });
 
+    // ==========================================
+    // ⚡ ระบบสายฟ้า: เพิ่มเองทุก X นาที (แอดมินตั้งได้), เลเวลอัปแล้วเติมเต็ม
+    // ==========================================
+    const ENERGY_MAX = 100;
+    function energyRegen() { return (window.sqEnergyRegen && window.sqEnergyRegen()) || { amt: 2, min: 5 }; }
+    function xpToLevel(xp) { let x = Number(xp) || 0, lv = 1, need = 500, acc = 0; while (x >= acc + need) { acc += need; lv++; need = Math.floor(need * 1.2); } return lv; }
+    let energySaveBusy = false;
+    function energySave(extra) {
+        if (!currentStudent) return;
+        const row = Object.assign({ energy: currentStudent.energy, last_energy_update: currentStudent.last_energy_update }, extra || {});
+        supabaseClient.from('students').update(row).eq('id', currentStudent.id).then(({ error }) => {
+            // ถ้ายังไม่มีคอลัมน์ energy_level ให้บันทึกเฉพาะสายฟ้า
+            if (error && extra) supabaseClient.from('students').update({ energy: row.energy, last_energy_update: row.last_energy_update }).eq('id', currentStudent.id).then(() => {});
+        });
+        localStorage.setItem('schoolquest_student', JSON.stringify(currentStudent));
+    }
+    // คืนค่า true ถ้าเพิ่งเลเวลอัป (และเติมสายฟ้าเต็มแล้ว)
+    function energyLevelCheck() {
+        if (!currentStudent || !('energy_level' in currentStudent)) return false;
+        const lv = xpToLevel(currentStudent.xp);
+        const known = currentStudent.energy_level;
+        if (known == null) { currentStudent.energy_level = lv; energySave({ energy_level: lv }); return false; }
+        if (lv > known) {
+            currentStudent.energy_level = lv;
+            currentStudent.energy = ENERGY_MAX;
+            currentStudent.last_energy_update = new Date().toISOString();
+            energySave({ energy_level: lv });
+            return true;
+        }
+        return false;
+    }
+    // คำนวณสายฟ้าที่ฟื้นแล้วจากเวลาที่ผ่านไป (เก็บเศษเวลาไว้ ไม่หาย)
+    function energyRecalc(save) {
+        if (!currentStudent) return;
+        const R = energyRegen(), stepMs = Math.max(1, R.min) * 60000;
+        let e = currentStudent.energy == null ? ENERGY_MAX : Number(currentStudent.energy);
+        if (e >= ENERGY_MAX) { currentStudent.energy = e; return; }
+        let last = currentStudent.last_energy_update ? new Date(currentStudent.last_energy_update).getTime() : Date.now();
+        if (!currentStudent.last_energy_update) { currentStudent.last_energy_update = new Date(last).toISOString(); }
+        const steps = Math.floor((Date.now() - last) / stepMs);
+        if (steps > 0) {
+            e = Math.min(ENERGY_MAX, e + steps * R.amt);
+            last = e >= ENERGY_MAX ? Date.now() : last + steps * stepMs;
+            currentStudent.energy = e;
+            currentStudent.last_energy_update = new Date(last).toISOString();
+            if (save) energySave();
+        } else currentStudent.energy = e;
+    }
+    function energyPaint() {
+        const el = document.getElementById('player-energy');
+        if (!el || !currentStudent) return;
+        const e = currentStudent.energy == null ? ENERGY_MAX : currentStudent.energy;
+        let t = `${e}/${ENERGY_MAX}`;
+        if (e < ENERGY_MAX && currentStudent.last_energy_update) {
+            const R = energyRegen(), stepMs = Math.max(1, R.min) * 60000;
+            const left = Math.max(0, stepMs - ((Date.now() - new Date(currentStudent.last_energy_update).getTime()) % stepMs));
+            const m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+            t += ` (+${R.amt} ${m}:${String(sec).padStart(2, '0')})`;
+        }
+        el.innerText = t;
+    }
+    function energyToast(msg) {
+        const d = document.createElement('div');
+        d.textContent = msg;
+        d.style.cssText = 'position:fixed;left:50%;top:80px;transform:translateX(-50%);z-index:3000;background:#f59e0b;color:#fff;font-weight:800;padding:12px 18px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);border:3px solid #fff;max-width:90vw;text-align:center';
+        document.body.appendChild(d); setTimeout(() => d.remove(), 4500);
+    }
+    setInterval(() => { if (currentStudent) { energyRecalc(true); energyPaint(); } }, 1000);
+
+    // ==========================================
+    // 🎯 ภารกิจที่ผูกกับเกม: ต้องเข้าเกมจากศูนย์ภารกิจ เล่นจบแล้วกลับมา = ได้รางวัลอัตโนมัติ
+    // ==========================================
+    const QUEST_PENDING_KEY = 'sq_quest_pending';
+    function startQuestGame(questId, gameUrl) {
+        if (!currentStudent) return;
+        localStorage.setItem(QUEST_PENDING_KEY, JSON.stringify({ sid: currentStudent.id, qid: questId, t: Date.now(), xp: currentStudent.xp || 0, coins: currentStudent.coins || 0 }));
+        playGame(gameUrl + (gameUrl.includes('?') ? '&' : '?') + 'quest_id=' + encodeURIComponent(questId), true);
+    }
+    async function checkPendingQuest() {
+        let p = null; try { p = JSON.parse(localStorage.getItem(QUEST_PENDING_KEY) || 'null'); } catch (e) {}
+        if (!p || !currentStudent || String(p.sid) !== String(currentStudent.id)) return;
+        if (Date.now() - p.t > 3 * 3600e3) { localStorage.removeItem(QUEST_PENDING_KEY); return; }
+        // เล่นจบแล้วได้ EXP หรือเหรียญเพิ่ม = ผ่านภารกิจ
+        if ((currentStudent.xp || 0) <= p.xp && (currentStudent.coins || 0) <= p.coins) return;
+        localStorage.removeItem(QUEST_PENDING_KEY);
+        try {
+            const { data: q } = await supabaseClient.from('quests').select('id, quest_name, reward_coins, reward_xp').eq('id', p.qid).maybeSingle();
+            if (!q) return;
+            const { data: done } = await supabaseClient.from('quest_submissions').select('quest_id').eq('student_id', currentStudent.id).eq('quest_id', q.id);
+            if (done && done.length) return;
+            await claimQuest(q.id, q.quest_name, q.reward_coins || 0, q.reward_xp || 0, true);
+            if (typeof loadActiveQuest === 'function') loadActiveQuest();
+        } catch (e) { console.error('quest reward', e); }
+    }
+
     async function fetchTotalXP(studentId) {
         try {
             const { data, error } = await supabaseClient
@@ -656,39 +751,10 @@
                 .single();
 
             if (data && !error) {
-                // 🌟 ระบบคำนวณฟื้นฟูสายฟ้าอัตโนมัติ (5 หน่วย ต่อ 1 ชั่วโมง) 🌟
-                let currentEnergy = data.energy !== undefined ? data.energy : 100;
-                let lastUpdate = data.last_energy_update;
-                let needsUpdateToDB = false;
-
-                // ถ้าสายฟ้าน้อยกว่า 100 และมีบันทึกเวลาล่าสุดไว้
-                if (currentEnergy < 100 && lastUpdate) {
-                    const now = new Date();
-                    const past = new Date(lastUpdate);
-                    const diffMs = now - past;
-                    const diffHours = Math.floor(diffMs / (1000 * 60 * 60)); // คำนวณว่าผ่านไปกี่ชั่วโมงเต็ม
-
-                    if (diffHours > 0) {
-                        const energyGained = diffHours * 5; // ได้คืน 5 หน่วยต่อ 1 ชั่วโมง
-                        currentEnergy = Math.min(100, currentEnergy + energyGained); // รวมแล้วต้องไม่เกิน 100
-                        
-                        // ขยับเวลาเริ่มต้นใหม่ ตามจำนวนชั่วโมงที่ฟื้นฟูไปแล้ว (เพื่อเก็บเศษนาทีไว้คำนวณต่อ)
-                        past.setHours(past.getHours() + diffHours);
-                        lastUpdate = past.toISOString();
-                        needsUpdateToDB = true;
-                    }
-                }
-
                 currentStudent = data;
-                currentStudent.energy = currentEnergy; // อัปเดตค่าให้ตรงกับที่คำนวณ
-
-                // ถ้ามีการฟื้นฟูสายฟ้า ให้ส่งข้อมูลไปอัปเดตบน Supabase แบบเบื้องหลัง
-                if (needsUpdateToDB) {
-                    supabaseClient.from('students').update({
-                        energy: currentEnergy,
-                        last_energy_update: lastUpdate
-                    }).eq('id', studentId).then(); // ไม่ต้องใส่ await เพื่อให้หน้าเว็บโหลดต่อได้เลย ไม่ต้องรอ
-                }
+                const lvUp = energyLevelCheck();   // เลเวลอัป = เติมสายฟ้าเต็มหลอด
+                energyRecalc(true);
+                const currentEnergy = currentStudent.energy;
 
                 localStorage.setItem('schoolquest_student', JSON.stringify(currentStudent));
 
@@ -704,9 +770,9 @@
                 
                 
                 // โชว์ตัวเลขสายฟ้าที่คำนวณเสร็จแล้ว
-                if(document.getElementById('player-energy')) {
-                    document.getElementById('player-energy').innerText = `${currentEnergy}/100`;
-                }
+                energyPaint();
+                if (lvUp) setTimeout(() => energyToast(`⚡ เลเวลอัป! เติมสายฟ้าเต็ม 100 แล้ว`), 1200);
+                checkPendingQuest();
                 
                 if (typeof updateAvatarUI === 'function') {
                     updateAvatarUI();
@@ -1210,7 +1276,7 @@
         container.innerHTML = '<div class="text-center text-amber-500 text-xs py-4 font-bold animate-pulse">กำลังตรวจสอบภารกิจใหม่...</div>';
         
         try {
-            const { data: quests, error: qError } = await supabaseClient
+            let { data: quests, error: qError } = await supabaseClient
                 .from('quests')
                 .select('*, games(game_name, game_url)')
                 .eq('is_active', true)
@@ -1225,6 +1291,7 @@
                 
             if (sError) throw sError;
             
+            quests = quests.filter(q => !subs.some(s => s.quest_id === q.id)); // รับรางวัลแล้ว = ซ่อน
             if (quests.length === 0) {
                 container.innerHTML = '<div class="text-center text-slate-400 text-xs py-8 bg-white rounded-xl border border-slate-100 shadow-sm">ไม่มีภารกิจใหม่ พักผ่อนได้เลย! 🎉</div>';
                 return;
@@ -1242,7 +1309,7 @@
                     // ยังไม่เคยกดรับรางวัล: เช็คว่าผูกกับเกมไว้หรือไม่
                     if (quest.games && quest.games.game_url) {
                         // 🌟 1. แบบผูกกับเกม: บังคับให้เข้าเล่นเกม (หักสายฟ้าปกติ)
-                        btnHtml = `<button onclick="playGame('${quest.games.game_url}?quest_id=${quest.id}')" class="bg-blue-500 hover:bg-blue-600 text-white text-[10px] font-bold py-2 px-4 rounded-xl shadow-md transition active:scale-95 flex items-center gap-1 border-b-2 border-blue-700">🎮 เล่นเกมเพื่อรับรางวัล</button>`;
+                        btnHtml = `<button onclick="startQuestGame('${quest.id}', '${quest.games.game_url}')" class="bg-blue-500 hover:bg-blue-600 text-white text-[10px] font-bold py-2 px-4 rounded-xl shadow-md transition active:scale-95 flex items-center gap-1 border-b-2 border-blue-700">🎮 เล่นเกมเพื่อรับรางวัล</button>`;
                     } else {
                         // 🌟 2. แบบไม่ผูกกับเกม: ภารกิจทั่วไป กดรับรางวัลได้เลย
                         btnHtml = `<button onclick="claimQuest('${quest.id}', '${quest.quest_name}', ${quest.reward_coins}, ${quest.reward_xp})" class="bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white text-[10px] font-bold py-2 px-4 rounded-xl shadow-md transition active:scale-95 flex items-center gap-1 border-b-2 border-amber-600">🎯 รับรางวัล</button>`;
@@ -1286,13 +1353,18 @@
 
         try {
             // ดึงภารกิจล่าสุดที่เปิดใช้งาน พร้อมดึง URL ของเกมที่ถูกผูกไว้
-            const { data: questData, error } = await supabaseClient
+            const { data: qList, error } = await supabaseClient
                 .from('quests')
                 .select('*, games(game_url)') 
                 .eq('is_active', true)
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .single(); 
+                .order('created_at', { ascending: false });
+            // เลือกภารกิจล่าสุดที่ยังไม่ได้รับรางวัล
+            let doneIds = [];
+            if (currentStudent) {
+                const { data: subs } = await supabaseClient.from('quest_submissions').select('quest_id').eq('student_id', currentStudent.id);
+                doneIds = (subs || []).map(x => x.quest_id);
+            }
+            const questData = (qList || []).find(q => !doneIds.includes(q.id)) || null;
 
             if (questData && !error) {
                 // อัปเดตข้อความบนแบนเนอร์
@@ -1328,7 +1400,7 @@
                     bannerLink.href = `${gameUrl}?student_id=${currentStudent ? currentStudent.id : ''}&quest_id=${questData.id}`;
                     bannerLink.onclick = (e) => {
                         e.preventDefault();
-                        playGame(`${gameUrl}?quest_id=${questData.id}`);
+                        startQuestGame(questData.id, gameUrl);
                     };
                 } else {
                     bannerLink.href = "#"; 
@@ -1354,8 +1426,8 @@
         }
     }
 
-    async function claimQuest(questId, questName, baseCoins, baseXp) {
-        if(!confirm(`ยินยันว่าทำภารกิจ "${questName}" ผ่านแล้ว และต้องการรับรางวัล?`)) return;
+    async function claimQuest(questId, questName, baseCoins, baseXp, auto) {
+        if(!auto && !confirm(`ยินยันว่าทำภารกิจ "${questName}" ผ่านแล้ว และต้องการรับรางวัล?`)) return;
         
         try {
             // 1. บันทึกลงระบบว่ารับรางวัลเควสต์นี้ไปแล้ว
@@ -2059,13 +2131,17 @@
         return 5 + Math.min(4, Math.floor((lv - 1) / 5));
     }
 
-    async function playGame(gameUrl) {
+    async function playGame(gameUrl, fromQuest) {
         if (!currentStudent) return;
+        if (!fromQuest) localStorage.removeItem(QUEST_PENDING_KEY); // เข้าเกมเอง ไม่ผ่านศูนย์ภารกิจ = ไม่นับภารกิจ
+        energyRecalc(false);
         const cost = sqEnergyCost();
         
         // 1. เช็คว่าสายฟ้าพอไหม
         if (currentStudent.energy < cost) {
-            alert("⚡ สายฟ้าไม่พอจ้า! ต้องใช้ " + cost + " สายฟ้าในการเข้าเล่น\n(สายฟ้าจะฟื้นฟูอัตโนมัติชั่วโมงละ 10 หน่วยนะ)");
+            const R = energyRegen();
+            if (fromQuest) localStorage.removeItem(QUEST_PENDING_KEY);
+            alert("⚡ สายฟ้าไม่พอจ้า! ต้องใช้ " + cost + " สายฟ้าในการเข้าเล่น\n(สายฟ้าเพิ่มเองทุก " + R.min + " นาที ครั้งละ " + R.amt + " และเลเวลอัปจะเติมเต็มหลอด)");
             return;
         }
 
@@ -2073,18 +2149,21 @@
         const newEnergy = currentStudent.energy - cost;
         
         // อัปเดต UI ให้เด็กรู้สึกทันที
-        document.getElementById('player-energy').innerText = `${newEnergy}/100`;
+        const wasFull = currentStudent.energy >= ENERGY_MAX || !currentStudent.last_energy_update;
         currentStudent.energy = newEnergy;
+        if (wasFull) currentStudent.last_energy_update = new Date().toISOString(); // เริ่มนับเวลาฟื้นใหม่เฉพาะตอนหลอดเต็ม
+        energyPaint();
         
         // 3. บันทึกลงฐานข้อมูล 
         try {
             await supabaseClient.from('students').update({
                 energy: newEnergy,
-                last_energy_update: new Date().toISOString() // เริ่มนับเวลาฟื้นฟูใหม่จากตรงนี้
+                last_energy_update: currentStudent.last_energy_update
             }).eq('id', currentStudent.id);
+            localStorage.setItem('schoolquest_student', JSON.stringify(currentStudent));
             
             // 4. ส่งไปหน้าเกม
-            window.location.href = `${gameUrl}?student_id=${currentStudent.id}`;
+            window.location.href = `${gameUrl}${gameUrl.includes('?') ? '&' : '?'}student_id=${currentStudent.id}`;
         } catch (err) {
             console.error("ตัดสายฟ้าพลาด:", err);
             alert("เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่ครับ");

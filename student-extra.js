@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const LEVEL_DEFAULT = { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10 };
+  const LEVEL_DEFAULT = { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10, regenAmount: 2, regenMinutes: 5 };
   const RARITY = {
     common: { th: 'ธรรมดา', ring: 'ring-slate-300', bg: 'from-slate-100 to-white', text: 'text-slate-600' },
     rare: { th: 'หายาก', ring: 'ring-sky-400', bg: 'from-sky-100 to-white', text: 'text-sky-600' },
@@ -38,6 +38,9 @@
     } catch (e) { /* ยังไม่ได้รัน SQL — ใช้ค่าเริ่มต้น */ }
   }
   function levelCfg() { return Object.assign({}, LEVEL_DEFAULT, S.level || {}); }
+
+  // สายฟ้าฟื้นเอง: เพิ่มครั้งละกี่หน่วย ทุกกี่นาที
+  window.sqEnergyRegen = function () { const L = levelCfg(); return { amt: Math.max(1, Number(L.regenAmount) || 2), min: Math.max(1, Number(L.regenMinutes) || 5) }; };
 
   // สายฟ้าต่อเกมตามเลเวล (หน้า dashboard เรียกใช้)
   window.sqEnergyCostFromSettings = function (xp) {

@@ -7,7 +7,7 @@
   // ค่าเริ่มต้น (ใช้เมื่อยังไม่เคยบันทึก หรือยังไม่ได้รัน SQL)
   // ---------------------------------------------------------------
   const DEFAULTS = {
-    level: { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10 },
+    level: { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10, regenAmount: 2, regenMinutes: 5 },
     coop: { enabled: true, sharedXp: true, maxPlayers: 4, roomHours: 3, voice: false, turnUrl: '', turnUser: '', turnPass: '' },
     dungeon: { enabled: true, bossHp: 300, hpPerPlayer: 0.6, timeLimit: 180, xpReward: 300, coinReward: 150, perPlayerBonus: 0.25 },
     gacha: {
@@ -146,7 +146,7 @@
     ['coop', '🤝 เล่นกับเพื่อน & ดันเจี้ยน'],
     ['gacha', '🎁 กล่องสุ่ม'],
     ['weekly', '🏷️ ไอเทมประจำสัปดาห์'],
-    ['ai', '🎨 สร้างรูป AI']
+    ['ai', '🎨 สร้างรูป AI'],
       ['theme', '🌗 พื้นหลังกลางวัน/คืน'],
   ];
   async function setTab(t) {
@@ -218,6 +218,8 @@
       ${num('lv-energy-step', 'สายฟ้าเพิ่มต่อขั้น', L.energyStep, 1)}
       ${num('lv-xp', 'EXP เพิ่มต่อขั้น', L.xpStep, 0.05, '0.25 = เพิ่มขั้นละ 25%')}
       ${num('lv-diff', 'ความยากเพิ่มต่อขั้น', L.diffStep, 0.05, '0.1 = เกมเร็วขึ้นขั้นละ 10%')}
+      ${num('lv-regen-amt', '⚡ สายฟ้าฟื้นครั้งละ', L.regenAmount == null ? 2 : L.regenAmount, 1, 'หลอดเต็ม 100 • เลเวลอัปเติมเต็มหลอด')}
+      ${num('lv-regen-min', '⏱️ ฟื้นทุกกี่นาที', L.regenMinutes == null ? 5 : L.regenMinutes, 1)}
     </div>
     <div class="mt-4 bg-white rounded-2xl border overflow-hidden">
       <div class="px-3 py-2 bg-slate-50 text-sm font-bold">ตัวอย่างผลลัพธ์ (อัปเดตหลังกดบันทึก)</div>
@@ -420,7 +422,8 @@
     if (!$('sqx-body')) return;
     if (activeTab === 'level' && $('lv-every')) {
       S.level = { tierEvery: Math.max(1, n('lv-every', 5)), maxTier: Math.max(0, n('lv-max', 4)), baseEnergy: Math.max(0, n('lv-energy', 5)),
-        energyStep: n('lv-energy-step', 1), xpStep: n('lv-xp', 0.25), diffStep: n('lv-diff', 0.1) };
+        energyStep: n('lv-energy-step', 1), xpStep: n('lv-xp', 0.25), diffStep: n('lv-diff', 0.1),
+        regenAmount: Math.max(1, n('lv-regen-amt', 2)), regenMinutes: Math.max(1, n('lv-regen-min', 5)) };
     }
     if (activeTab === 'coop' && $('co-max')) {
       S.coop = { enabled: c('co-enabled', true), sharedXp: c('co-shared', true), voice: c('co-voice', false), maxPlayers: Math.min(4, Math.max(2, n('co-max', 4))), roomHours: Math.max(1, n('co-hours', 3)),
