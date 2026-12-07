@@ -518,9 +518,10 @@
     aiRows = rows;
   }
 
+  const rowCat = r => r.type === 'item' ? (['pet', 'theme', 'avatar'].includes(r.sub) ? r.sub : 'item') : r.type;
   function aiVisible() {
     const q = aiSearch.trim().toLowerCase();
-    return aiRows.filter(r => r.type === aiFilter && (!q || (r.name + ' ' + r.sub).toLowerCase().includes(q)));
+    return aiRows.filter(r => rowCat(r) === aiFilter && (!q || (r.name + ' ' + r.sub).toLowerCase().includes(q)));
   }
 
   const KNOWN_MODELS = [
@@ -543,10 +544,10 @@
     const A = S.ai;
     const vis = aiVisible();
     const sel = aiRows.filter(r => r.checked).length;
-    const counts = { item: 0, skin: 0, game: 0, scene: 0 }; aiRows.forEach(r => counts[r.type]++);
+    const counts = { item: 0, pet: 0, theme: 0, avatar: 0, skin: 0, game: 0, scene: 0 }; aiRows.forEach(r => { const k = rowCat(r); counts[k] = (counts[k] || 0) + 1; });
     const card = r => {
       const idx = aiRows.indexOf(r);
-      const wide = r.type === 'game' || r.type === 'scene';
+      const wide = r.type === 'game' || r.type === 'scene' || rowCat(r) === 'theme';
       const chk = 'background-image:linear-gradient(45deg,#e2e8f0 25%,transparent 25%,transparent 75%,#e2e8f0 75%),linear-gradient(45deg,#e2e8f0 25%,transparent 25%,transparent 75%,#e2e8f0 75%);background-size:12px 12px;background-position:0 0,6px 6px';
       const imgCls = `w-full ${wide ? 'aspect-[4/3] object-cover' : 'aspect-square object-contain'} rounded-lg bg-slate-50 border`;
       const img = isUrl(r.image) ? `<img src="${esc(r.image)}" class="${imgCls}" loading="lazy" style="${chk}">` : `<div class="${wide ? 'aspect-[4/3]' : 'aspect-square'} w-full rounded-lg bg-slate-50 border flex items-center justify-center text-3xl text-slate-300">${esc(r.image || '❔')}</div>`;
@@ -614,11 +615,11 @@
       <p id="ai-key-msg" class="text-[11px] mt-1 text-slate-400">ระบบไม่แสดงคีย์กลับ · เก็บในตารางลับของฐานข้อมูล (ต้องรัน sql/05_openai_key.sql หนึ่งครั้ง) · ถ้าใส่ใน Vercel ไว้แล้ว จะใช้ของ Vercel ก่อน · ช่องว่าง + บันทึก = ลบคีย์</p>
     </div>
     <div class="flex flex-wrap items-center gap-2 mt-4 sticky top-0 bg-slate-50 py-2 z-10">
-      ${[['item', '🎒 ไอเทม'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม'], ['scene', '🐉 ฉากดันเจี้ยน']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
+      ${[['item', '🎒 ไอเทม'], ['pet', '🐾 สัตว์เลี้ยง'], ['theme', '🌄 พื้นหลังร้าน'], ['avatar', '🧙 ตัวละครในร้าน'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม'], ['scene', '🐉 ฉากดันเจี้ยน']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
-      ${aiFilter === 'item' ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
+      ${(aiFilter === 'item' || aiFilter === 'pet') ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
       <button id="ai-seed" class="px-3 py-2 rounded-xl text-sm font-bold bg-amber-100 text-amber-800 border border-amber-300">📦 นำเข้าชุดเริ่มต้น</button>
       <button id="ai-run" class="px-4 py-2 rounded-xl text-sm font-bold text-white ${aiBusy ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-500 to-violet-500'}" ${aiBusy ? 'disabled' : ''}>✨ สร้างรูปที่เลือก (${sel})</button>
       ${aiBusy ? '<button id="ai-stop" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white">⏹ หยุด</button>' : ''}
@@ -730,8 +731,15 @@
   function buildPrompt(r) {
     const A = S.ai;
     if (r.themeKey) return r.prompt;
-    const kind = r.type === 'item'
-      ? 'A single game item icon, centered, whole object visible, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
+    const rc = rowCat(r), tr = A.transparent_items ? ', transparent background' : ', simple soft background';
+    const kind = rc === 'theme'
+      ? 'Wide full-frame landscape game background scene that fills the whole image edge to edge, opaque, no characters, no people, no floating island or isolated object, no text, no watermark'
+      : rc === 'pet'
+        ? 'A single cute pet, one animal only, full body, front 3/4 view, face and big expressive eyes clearly visible, centered, whole body visible, no scene, no ground, no text, no watermark' + tr
+        : rc === 'avatar'
+          ? 'A single full-body character, front 3/4 view, centered, no text, no watermark' + tr
+          : r.type === 'item'
+      ? 'A single game item icon: exactly ONE object, centered, whole object visible, no characters, no people, no hands, no scene, no pedestal, no base, no floating island or diorama, no text, no watermark' + tr
       : r.type === 'skin'
         ? 'A single full-body character, front 3/4 view, centered, no text, no watermark' + (A.transparent_items ? ', transparent background' : ', simple soft background')
         : r.type === 'scene'
@@ -1030,7 +1038,7 @@
   async function generateItemSheet() {
     if (aiBusy) return;
     readForm();
-    const list = aiRows.filter(r => r.type === 'item' && r.checked);
+    const list = aiRows.filter(r => r.type === 'item' && r.checked && ['item', 'pet'].includes(rowCat(r)));
     if (list.length < 2) { toast('ติ๊กเลือกไอเทมอย่างน้อย 2 ชิ้น', false); return; }
     if (list.length > 12) { toast('เลือกได้ครั้งละไม่เกิน 12 ชิ้น', false); return; }
     if (!confirm(`สร้างภาพเดียวรวม ${list.length} ชิ้น แล้วตัดใส่แต่ละชิ้น (คิดค่าใช้จ่าย 1 รูป) รูปเดิมจะอยู่ในเวอร์ชันเก่า ต้องการเริ่มไหม?`)) return;
