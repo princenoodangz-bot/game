@@ -2991,6 +2991,14 @@ window.onload = () => {
   initControls();
   bindUI();
   requestAnimationFrame(loop);
+  // รับรหัสห้องจากลิงก์ (?join=XXXXXX) เช่นส่งต่อมาจากหน้าปาร์ตี้ แล้วเข้าห้องให้เลย
+  try {
+    const j = (new URLSearchParams(location.search).get('join') || '').trim().toUpperCase();
+    if (/^[A-HJ-NP-Z2-9]{6}$/.test(j)) setTimeout(() => {
+      const inp = document.getElementById('inp-join-code'), btn = document.getElementById('btn-join-code');
+      if (inp && btn) { inp.value = j; btn.click(); }
+    }, 400);
+  } catch (e) {}
 };
 </script>
 </body>

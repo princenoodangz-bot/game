@@ -356,7 +356,11 @@ async function joinRoom() {
   try {
     const { data, error } = await sb.from('rooms').select('*').eq('code', code).maybeSingle();
     if (error) throw error;
-    if (!data) throw new Error('ไม่พบห้องนี้');
+    if (!data) {
+      // ไม่อยู่ในฐานข้อมูลปาร์ตี้ → อาจเป็นห้องของเกมดันเจี้ยนมังกร (ใช้รหัส 6 ตัวเหมือนกัน) ส่งไปลองเข้าห้องนั้น
+      if (/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { $('join-err').textContent = '🐉 ไม่พบในห้องปาร์ตี้ กำลังลองเข้าห้องดันเจี้ยน...'; location.href = 'dragon_dungeon.html?join=' + code; return; }
+      throw new Error('ไม่พบห้องนี้');
+    }
     if (new Date(data.expires_at) < new Date()) throw new Error('ห้องนี้หมดอายุแล้ว');
     if (data.status !== 'waiting') throw new Error('ห้องนี้เริ่มเล่นไปแล้ว');
     roomId = data.id; roomCode = data.code; roomMode = data.mode; isHost = data.host_id === ME.id; solo = false;
