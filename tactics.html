@@ -892,6 +892,8 @@
             <input id="on-code" type="text" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocomplete="off" style="flex:1; min-width:0; text-transform:uppercase; text-align:center; font:inherit; font-size:18px; letter-spacing:4px; padding:8px; border:2px solid #fff; background:#12182e; color:#ffe875;" />
             <button class="px-btn btn-map" id="btn-on-join" type="button" style="flex:1;">เข้าห้อง</button>
           </div>
+          <div class="menu-sub" style="margin-top:4px;">🔎 ห้องที่เปิดอยู่ (แตะเพื่อเข้า)</div>
+          <div id="on-rooms" style="max-height:140px; overflow-y:auto; margin-bottom:8px;"></div>
           <div class="menu-footer-info" id="on-err" style="margin:0 0 8px; color:#ff8a8a;"></div>
           <button class="px-btn btn-gray" id="btn-on-back" type="button" style="width:100%;">กลับ</button>
         </div>
@@ -3965,9 +3967,56 @@
       });
     }
 
+    // ---- รายการห้องที่เปิดอยู่: ช่องสัญญาณกลาง (presence) หัวห้องลงทะเบียนห้องตัวเอง คนอื่นดูรายการ ----
+    let lob = null; // { ch, tracking }
+    function lobbyRender() {
+      const box = $on('on-rooms'); if (!box) return;
+      const rooms = [];
+      if (lob) {
+        const st = lob.ch.presenceState();
+        Object.keys(st).forEach((k) => { const arr = st[k]; const m = arr && arr[arr.length - 1]; if (m && m.room && m.code) rooms.push(m); });
+      }
+      const mine = net ? net.code : '';
+      const open = rooms.filter((r) => !r.started && (r.n || 1) < 4 && r.code !== mine).sort((a, b) => (a.t || 0) - (b.t || 0));
+      box.innerHTML = '';
+      if (!open.length) { const e = document.createElement('div'); e.className = 'menu-footer-info'; e.style.margin = '4px 0'; e.textContent = 'ยังไม่มีห้องที่เปิดอยู่'; box.appendChild(e); return; }
+      open.forEach((r) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'px-btn btn-map'; b.style.cssText = 'width:100%; margin:3px 0; display:flex; justify-content:space-between; gap:8px;';
+        const a = document.createElement('span'); a.textContent = '👑 ' + String(r.name || 'ผู้เล่น').slice(0, 14);
+        const c = document.createElement('span'); c.textContent = `${r.code} · ${r.n || 1}/4`;
+        b.appendChild(a); b.appendChild(c);
+        b.addEventListener('click', () => { SFX.click(); $on('on-code').value = r.code; onJoinRoom(); });
+        box.appendChild(b);
+      });
+    }
+    function lobbyOpen() {
+      if (lob || !supabaseClient) { lobbyRender(); return; }
+      try {
+        const ch = supabaseClient.channel('sq-tac-lobby', { config: { presence: { key: CID } } });
+        lob = { ch, tracking: false };
+        ch.on('presence', { event: 'sync' }, lobbyRender);
+        ch.subscribe((st) => { if (st === 'SUBSCRIBED' && net && net.host) lobbyPublish(); });
+      } catch (_) { lob = null; }
+      lobbyRender();
+    }
+    function lobbyPublish() {
+      if (!lob || !net || !net.host) return;
+      try { lob.ch.track({ room: true, code: net.code, name: MY_NAME, n: Math.max(1, net.players.length), started: !!net.started, t: Date.now() }); lob.tracking = true; } catch (_) {}
+    }
+    function lobbyClose(force) {
+      if (!lob) return;
+      if (!force && net && net.host) return;
+      const l = lob; lob = null;
+      try { l.ch.untrack(); } catch (_) {}
+      try { l.ch.unsubscribe(); } catch (_) {}
+    }
+
     function leaveNet() {
       if (!net) return;
+      const wasHost = net.host;
       const n = net; net = null;
+      if (wasHost && lob) { try { lob.ch.untrack(); } catch (_) {} lob.tracking = false; if (!onlineModal.classList.contains('open')) lobbyClose(true); }
       try { if (n.host && n.started) n.channel.send({ type: 'broadcast', event: 'bye', payload: {} }); } catch (_) {}
       try { n.channel.untrack(); } catch (_) {}
       setTimeout(() => { try { n.channel.unsubscribe(); } catch (_) {} }, 300);
@@ -3976,6 +4025,7 @@
     function renderLobby() {
       if (!net) return;
       $on('on-code-show').textContent = net.code;
+      if (net.host) lobbyPublish();
       const list = $on('on-list');
       list.innerHTML = '';
       net.players.forEach((p, i) => {
@@ -4018,7 +4068,7 @@
       for (let i = 0; i < 6; i++) code += NET_CODE_CHARS[Math.floor(Math.random() * NET_CODE_CHARS.length)];
       const ok = await netOpen(code, true);
       if (!ok) { leaveNet(); onSetErr('สร้างห้องไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
-      onSetErr(''); onShow('lobby'); net.players = netPlayers(); renderLobby();
+      onSetErr(''); onShow('lobby'); net.players = netPlayers(); lobbyOpen(); renderLobby();
     }
 
     async function onJoinRoom() {
@@ -4033,7 +4083,7 @@
       if (!h) { leaveNet(); onSetErr('ไม่พบห้องนี้'); return; }
       if (h.started) { leaveNet(); onSetErr('ห้องนี้เริ่มเล่นไปแล้ว'); return; }
       if (all.length > 4) { leaveNet(); onSetErr('ห้องเต็มแล้ว (4 คน)'); return; }
-      onSetErr(''); onShow('lobby'); net.players = all; renderLobby();
+      onSetErr(''); onShow('lobby'); net.players = all; lobbyClose(); renderLobby();
     }
 
     function onHostStart() {
@@ -4045,6 +4095,7 @@
       net.started = true;
       net.seat = 0;
       try { net.channel.track({ cid: CID, name: MY_NAME, host: true, t: Date.now(), started: true }); } catch (_) {}
+      lobbyPublish();
       const seen = {};
       const players = list.map((p, i) => {
         let nm = String(p.name || HERO_COLORS[i].defaultName).slice(0, 12);
@@ -4148,12 +4199,12 @@
       SFX.click();
       menuModal.classList.remove('open');
       onlineModal.classList.add('open');
-      onSetErr(''); onShow('home');
+      onSetErr(''); onShow('home'); lobbyOpen();
     });
-    $on('btn-on-back').addEventListener('click', () => { SFX.click(); onlineModal.classList.remove('open'); menuModal.classList.add('open'); });
+    $on('btn-on-back').addEventListener('click', () => { SFX.click(); lobbyClose(true); onlineModal.classList.remove('open'); menuModal.classList.add('open'); });
     $on('btn-on-create').addEventListener('click', () => { SFX.click(); onCreateRoom(); });
     $on('btn-on-join').addEventListener('click', () => { SFX.click(); onJoinRoom(); });
-    $on('btn-on-leave').addEventListener('click', () => { SFX.click(); leaveNet(); onShow('home'); });
+    $on('btn-on-leave').addEventListener('click', () => { SFX.click(); leaveNet(); onShow('home'); lobbyOpen(); });
     $on('btn-on-start').addEventListener('click', () => { SFX.click(); onHostStart(); });
 
     // =========================================================================
