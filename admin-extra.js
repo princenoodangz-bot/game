@@ -878,6 +878,53 @@
     if (st >= 0 && last - st + 1 >= minLen) out.push([st, last]);
     return out;
   }
+  // ตัดตามชิ้นส่วนที่เชื่อมกัน (connected components): ตัวละคร = ก้อนใหญ่ N ก้อน, เศษปีก/เปลวไฟ/ประกายเล็กๆ ไปอยู่กับก้อนที่ใกล้สุด
+  // ทำให้เอฟเฟกต์ของตัวข้างเคียงไม่ติดเข้ามาในรูป ถ้าก้อนใหญ่ไม่ครบ N (ตัวชนกัน) คืน null เพื่อใช้วิธีตัดตามช่อง
+  function splitByComponents(px, W, H, rowCounts) {
+    const N = rowCounts.reduce((a, b) => a + b, 0), R = rowCounts.length;
+    const lab = new Int32Array(W * H), comps = []; // comps: {n, minX,maxX,minY,maxY, sx, sy}
+    const stack = new Int32Array(W * H);
+    for (let y0 = 0; y0 < H; y0++) for (let x0 = 0; x0 < W; x0++) {
+      const i0 = y0 * W + x0;
+      if (lab[i0] || px[i0 * 4 + 3] <= 24) continue;
+      const id = comps.length + 1, c = { id, n: 0, minX: x0, maxX: x0, minY: y0, maxY: y0, sx: 0, sy: 0 };
+      let sp = 0; stack[sp++] = i0; lab[i0] = id;
+      while (sp) {
+        const i = stack[--sp], x = i % W, y = (i - x) / W;
+        c.n++; c.sx += x; c.sy += y;
+        if (x < c.minX) c.minX = x; if (x > c.maxX) c.maxX = x; if (y < c.minY) c.minY = y; if (y > c.maxY) c.maxY = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const j = ny * W + nx; if (!lab[j] && px[j * 4 + 3] > 24) { lab[j] = id; stack[sp++] = j; }
+        }
+      }
+      comps.push(c);
+    }
+    if (comps.length < N) return null;
+    const sorted = comps.slice().sort((a, b) => b.n - a.n);
+    const bodies = sorted.slice(0, N), minBody = bodies[N - 1].n;
+    // ก้อนที่ N กับ N+1 ต้องต่างกันชัด (ตัวละครจริง ไม่ใช่เศษ) ไม่งั้นแยกไม่ออก
+    if (minBody < W * H * 0.004) return null;
+    if (sorted[N] && sorted[N].n > minBody * 0.35) return null;
+    const owner = new Int32Array(comps.length + 1);
+    bodies.forEach((b, k) => owner[b.id] = k + 1);
+    const cen = c => [c.sx / c.n, c.sy / c.n];
+    for (const c of comps) {
+      if (owner[c.id]) continue;
+      let best = 0, bd = Infinity;
+      bodies.forEach((b, k) => { // ระยะระหว่างกรอบสี่เหลี่ยมของเศษ กับของตัวละคร
+        const dx = Math.max(b.minX - c.maxX, c.minX - b.maxX, 0), dy = Math.max(b.minY - c.maxY, c.minY - b.maxY, 0);
+        const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k + 1; }
+      });
+      owner[c.id] = best;
+    }
+    // เรียงตัวละครเป็นแถวๆ ตามตำแหน่ง
+    const order = bodies.map((b, k) => ({ k: k + 1, cx: cen(b)[0], cy: cen(b)[1] })).sort((a, b) => a.cy - b.cy);
+    const seq = []; let p = 0;
+    for (let r = 0; r < R; r++) { seq.push(...order.slice(p, p + rowCounts[r]).sort((a, b) => a.cx - b.cx).map(o => o.k)); p += rowCounts[r]; }
+    return { lab, owner, seq };
+  }
+
   // ตัดภาพตามจำนวนแถว/จำนวนตัวในแต่ละแถว (rowCounts เช่น [5,5]) ตามตำแหน่งตัวละครจริง (ถ้าแยกไม่ได้ จะตัดเท่าๆ กัน)
   async function cropSheet(blob, rowCounts) {
     const R = rowCounts.length;
@@ -886,6 +933,25 @@
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
     const px = cx.getImageData(0, 0, W, H).data;
     const solid = (x, y) => px[(y * W + x) * 4 + 3] > 24;
+    const cc = splitByComponents(px, W, H, rowCounts);
+    if (cc) {
+      const S2 = 512, pad = 24, outs = [];
+      for (const k of cc.seq) {
+        let minX = W, maxX = 0, minY = H, maxY = 0;
+        for (let i = 0; i < W * H; i++) { const l = cc.lab[i]; if (l && cc.owner[l] === k) { const x = i % W, y = (i - x) / W; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; } }
+        const w = maxX - minX + 1, h = maxY - minY + 1;
+        const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+        const tx = tmp.getContext('2d'), id = tx.createImageData(w, h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (minY + y) * W + (minX + x), l = cc.lab[i]; if (l && cc.owner[l] === k) { const o = (y * w + x) * 4; id.data[o] = px[i * 4]; id.data[o + 1] = px[i * 4 + 1]; id.data[o + 2] = px[i * 4 + 2]; id.data[o + 3] = px[i * 4 + 3]; } }
+        tx.putImageData(id, 0, 0);
+        const sc = Math.min((S2 - pad * 2) / w, (S2 - pad * 2) / h);
+        const o = document.createElement('canvas'); o.width = S2; o.height = S2;
+        const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high';
+        ox.drawImage(tmp, 0, 0, w, h, (S2 - w * sc) / 2, S2 - pad - h * sc, w * sc, h * sc);
+        outs.push(await new Promise(ok => o.toBlob(ok, 'image/png')));
+      }
+      return outs;
+    }
     const rowHas = new Array(H).fill(false);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) if (solid(x, y)) { rowHas[y] = true; break; }
     let bands = runsOf(rowHas, 6, Math.round(H * 0.05));
@@ -957,7 +1023,7 @@
     if (!confirm(`สร้างภาพเดียว ${list.length} เลเวลของสาย "${cls}" แล้วตัดใส่ทุกเลเวล (คิดค่าใช้จ่าย 1 รูป) รูปเดิมจะอยู่ในเวอร์ชันเก่าให้ย้อนกลับได้ ต้องการเริ่มไหม?`)) return;
     const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
     const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
-    await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, clearly separated with empty space between them, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
+    await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, separated from the others by a very wide empty gap (at least one third of a figure's width); keep wings, auras, flames and magic effects close to the body so they never reach neighbouring figures, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
   }
 
   // สร้างรวมภาพเดียวสำหรับไอเทม/สัตว์เลี้ยงที่ติ๊กเลือก (2-12 ชิ้น)
