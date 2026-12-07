@@ -9,6 +9,12 @@
   if (path === 'admin.html') return;
   var isLogin = path === 'index.html' || path === '';
   var MIN = 60000;
+  // โหมดทดสอบ: เปิดลิงก์ที่ต่อท้าย ?preview=1 = เครื่องนี้ข้ามหน้าปิดปรับปรุง, ?preview=0 = กลับเป็นปกติ
+  try {
+    var pv = /[?&]preview=([01])/.exec(location.search);
+    if (pv) { if (pv[1] === '1') localStorage.setItem('sq_preview', '1'); else localStorage.removeItem('sq_preview'); }
+  } catch (e) { }
+  function isPreview() { try { return localStorage.getItem('sq_preview') === '1'; } catch (e) { return false; } }
 
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -275,6 +281,7 @@
     var inPatchMaint = ph.n === 'maint';
     // ตั้งเวลาเปิดไว้และครบเวลาแล้ว = เปิดระบบเองอัตโนมัติ
     var maintActive = maintOn && !(maintUntil && now >= maintUntil);
+    if ((maintActive || inPatchMaint) && isPreview()) { clearOverlay(); banner('🧪 โหมดทดสอบ: ระบบปิดอยู่ แต่เครื่องนี้ข้ามได้ (ปิดโหมด: ต่อท้ายลิงก์ด้วย ?preview=0)', '#7c3aed'); return; }
     if (maintActive || inPatchMaint) {
       try { localStorage.removeItem('schoolquest_student'); } catch (e) { }
       if (isLogin) {
