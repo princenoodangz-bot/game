@@ -29,9 +29,9 @@
   };
   const RARITY = {
     common: { th: 'ธรรมดา', color: 'bg-slate-100 text-slate-600' },
-    rare: { th: 'หายาก', color: 'bg-sky-100 text-sky-700' },
-    epic: { th: 'มหากาพย์', color: 'bg-purple-100 text-purple-700' },
-    legendary: { th: 'ตำนาน', color: 'bg-amber-100 text-amber-700' }
+    rare: { th: 'สำคัญ', color: 'bg-sky-100 text-sky-700' },
+    epic: { th: 'ชั้นสูง', color: 'bg-purple-100 text-purple-700' },
+    legendary: { th: 'แรไอเทม', color: 'bg-amber-100 text-amber-700' }
   };
 
   let S = clone(DEFAULTS);           // ค่าตั้งค่าปัจจุบัน
@@ -340,6 +340,7 @@
     const p = Number(it.price_coins) || 0;
     return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
+  window.sqRarityBadge = function (it) { const k = itemRarity(it || {}), R = RARITY[k]; return `<span class="inline-block text-[10px] font-bold px-1.5 rounded ${R.color}">${k === 'legendary' ? '⭐ ' : ''}${R.th}</span>`; };
   function viewGacha() {
     const G = S.gacha;
     const boxes = G.boxes.map((b, i) => {
@@ -555,7 +556,7 @@
       const has = r.versions.length || isUrl(r.image);
       const isRef = r.type === 'skin' && r.image && S.ai.skin_refs && S.ai.skin_refs[r.sub] === r.image;
       return `<div class="border rounded-xl p-2 bg-white flex flex-col gap-1.5 ${r.checked ? 'ring-2 ring-sky-400' : ''}">
-        <div class="flex items-start gap-1.5"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-4 h-4 rounded mt-0.5 shrink-0"><div class="min-w-0"><div class="text-xs font-bold leading-tight line-clamp-2">${esc(r.name)}</div>${r.type === 'skin' ? '' : `<div class="text-[10px] text-slate-400 truncate">${esc(r.sub)}</div>`}</div></div>
+        <div class="flex items-start gap-1.5"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-4 h-4 rounded mt-0.5 shrink-0"><div class="min-w-0"><div class="text-xs font-bold leading-tight line-clamp-2">${esc(r.name)}</div>${r.type === 'skin' ? '' : `<div class="text-[10px] text-slate-400 truncate">${esc(r.sub)}</div>`}${r.type === 'item' ? window.sqRarityBadge(r.raw) : ''}</div></div>
         ${img}
         <textarea data-prompt="${idx}" rows="2" class="w-full px-1.5 py-1 border rounded-lg text-[10px]">${esc(r.prompt)}</textarea>
         ${vers}

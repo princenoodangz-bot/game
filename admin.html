@@ -1715,6 +1715,7 @@
                 <div class="flex items-center gap-1 text-[10px] font-medium">
                     <span class="text-amber-500 bg-amber-50 px-1 rounded">🪙 ${item.price_coins}</span>
                     <span class="text-cyan-500 bg-cyan-50 px-1 rounded">💎 ${item.price_diamonds}</span>
+                    ${window.sqRarityBadge ? window.sqRarityBadge(item) : ''}
                 </div>
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">

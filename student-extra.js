@@ -6,9 +6,9 @@
   const LEVEL_DEFAULT = { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10, regenAmount: 2, regenMinutes: 5 };
   const RARITY = {
     common: { th: 'ธรรมดา', ring: 'ring-slate-300', bg: 'from-slate-100 to-white', text: 'text-slate-600' },
-    rare: { th: 'หายาก', ring: 'ring-sky-400', bg: 'from-sky-100 to-white', text: 'text-sky-600' },
-    epic: { th: 'มหากาพย์', ring: 'ring-purple-500', bg: 'from-purple-100 to-white', text: 'text-purple-600' },
-    legendary: { th: 'ตำนาน', ring: 'ring-amber-400', bg: 'from-amber-100 to-yellow-50', text: 'text-amber-600' }
+    rare: { th: 'สำคัญ', ring: 'ring-sky-400', bg: 'from-sky-100 to-white', text: 'text-sky-600' },
+    epic: { th: 'ชั้นสูง', ring: 'ring-purple-500', bg: 'from-purple-100 to-white', text: 'text-purple-600' },
+    legendary: { th: 'แรไอเทม', ring: 'ring-amber-400', bg: 'from-amber-100 to-yellow-50', text: 'text-amber-600' }
   };
   const DEFAULT_BOXES = [
     { id: 'bronze', name: 'กล่องทองแดง', price: 200, odds: { common: 70, rare: 25, epic: 4.5, legendary: 0.5 } },
@@ -134,7 +134,7 @@
     const deal = window.sqWeeklyDeal(shopItems);
     banner.innerHTML = `
       ${G.enabled ? `<button onclick="sqOpenGacha()" class="w-full rounded-2xl p-3 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 text-white shadow-lg flex items-center gap-3 active:scale-95 transition">
-        <span class="text-4xl">🎁</span><span class="text-left flex-1"><span class="block font-black text-base">กล่องสุ่มอาวุธ & ไอเทม</span><span class="block text-[11px] text-white/90">กล่องยิ่งแพง โอกาสได้ของตำนานยิ่งสูง!</span></span><span class="text-2xl">›</span></button>` : ''}
+        <span class="text-4xl">🎁</span><span class="text-left flex-1"><span class="block font-black text-base">กล่องสุ่มอาวุธ & ไอเทม</span><span class="block text-[11px] text-white/90">กล่องยิ่งแพง โอกาสได้แรไอเทมยิ่งสูง!</span></span><span class="text-2xl">›</span></button>` : ''}
       ${deal ? `<div class="rounded-2xl p-2.5 bg-rose-50 border-2 border-rose-200 flex items-center gap-2 text-rose-600">
         <span class="text-2xl">🏷️</span><span class="flex-1 text-xs font-bold">ไอเทมประจำสัปดาห์ ลด ${deal.discount}%</span><span class="text-[10px] font-bold bg-white px-2 py-1 rounded-full">⏰ ${timeLeft(deal.ends)}</span></div>` : ''}`;
   };

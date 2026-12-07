@@ -1164,7 +1164,7 @@
             // 🏅 แยกตามความหายาก: ปุ่มกรอง + เรียงธรรมดา → ตำนาน (ยิ่งหายากยิ่งแพง)
             const rOf = window.sqRarityOf || (() => 'common'), RI = window.sqRarityInfo || {};
             const RORDER = ['common', 'rare', 'epic', 'legendary'];
-            const RLABEL = { common: ['⚪', 'ธรรมดา', 'ราคาถูก หาง่าย'], rare: ['🔵', 'หายาก', 'ราคาปานกลาง'], epic: ['🟣', 'มหากาพย์', 'แพง หายากมาก'], legendary: ['🌟', 'ตำนาน', 'แพงที่สุด หายากที่สุด'] };
+            const RLABEL = { common: ['⚪', 'ธรรมดา', 'ราคาถูก หาง่าย'], rare: ['🔵', 'สำคัญ', 'ราคาปานกลาง'], epic: ['🟣', 'ชั้นสูง', 'แพง หายาก'], legendary: ['⭐', 'แรไอเทม', 'แพงที่สุด หายากที่สุด'] };
             const wantR = window._shopRarity || 'all';
             let chips = document.getElementById('shop-rarity-chips');
             if (!chips) { chips = document.createElement('div'); chips.id = 'shop-rarity-chips'; chips.className = 'flex gap-1.5 overflow-x-auto pb-2 mb-1'; container.parentNode.insertBefore(chips, container); }
