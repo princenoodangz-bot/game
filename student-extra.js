@@ -148,6 +148,7 @@
     const p = Number(it.price_coins) || 0;
     return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
+  window.sqRarityOf = rarityOf; window.sqRarityInfo = RARITY;
   function rollRarity(odds) {
     const keys = ['legendary', 'epic', 'rare', 'common'];
     const total = keys.reduce((a, k) => a + (Number(odds[k]) || 0), 0) || 100;

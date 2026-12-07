@@ -1119,6 +1119,7 @@
 
     // ฟังก์ชันโหลดข้อมูลร้านค้า
     async function loadShopItems(filterType = 'all') {
+        window._shopFilter = filterType;
         const container = document.getElementById('shop-items-container');
         container.innerHTML = '<div class="col-span-2 text-center text-xs text-slate-500 py-8 animate-pulse">กำลังจัดเรียงสินค้า...</div>';
 
@@ -1154,11 +1155,25 @@
             const weeklyDeal = window.sqWeeklyDeal ? window.sqWeeklyDeal(items) : null;
             if (window.sqRenderShopBanner) window.sqRenderShopBanner(items);
 
-            const filteredItems = items.filter(item => {
+            let filteredItems = items.filter(item => {
                 if (filterType === 'all') return true;
                 if (filterType === 'item') return item.item_type === 'item' || item.item_type === 'theme';
                 return item.item_type === filterType;
             });
+
+            // 🏅 แยกตามความหายาก: ปุ่มกรอง + เรียงธรรมดา → ตำนาน (ยิ่งหายากยิ่งแพง)
+            const rOf = window.sqRarityOf || (() => 'common'), RI = window.sqRarityInfo || {};
+            const RORDER = ['common', 'rare', 'epic', 'legendary'];
+            const RLABEL = { common: ['⚪', 'ธรรมดา', 'ราคาถูก หาง่าย'], rare: ['🔵', 'หายาก', 'ราคาปานกลาง'], epic: ['🟣', 'มหากาพย์', 'แพง หายากมาก'], legendary: ['🌟', 'ตำนาน', 'แพงที่สุด หายากที่สุด'] };
+            const wantR = window._shopRarity || 'all';
+            let chips = document.getElementById('shop-rarity-chips');
+            if (!chips) { chips = document.createElement('div'); chips.id = 'shop-rarity-chips'; chips.className = 'flex gap-1.5 overflow-x-auto pb-2 mb-1'; container.parentNode.insertBefore(chips, container); }
+            const cnt = {}; filteredItems.forEach(i => { const k = rOf(i); cnt[k] = (cnt[k] || 0) + 1; });
+            chips.innerHTML = [['all', 'ทุกระดับ']].concat(RORDER.map(k => [k, RLABEL[k][0] + ' ' + RLABEL[k][1]])).map(([k, l]) =>
+                `<button onclick="window._shopRarity='${k}';loadShopItems(window._shopFilter)" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border ${wantR === k ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-500 border-slate-200'}">${l}${k !== 'all' ? ' (' + (cnt[k] || 0) + ')' : ''}</button>`).join('');
+            if (wantR !== 'all') filteredItems = filteredItems.filter(i => rOf(i) === wantR);
+            filteredItems.sort((a, b) => RORDER.indexOf(rOf(a)) - RORDER.indexOf(rOf(b)) || (Number(a.price_coins) || 0) - (Number(b.price_coins) || 0));
+            let lastR = '';
 
             if (!filteredItems || filteredItems.length === 0) {
                 container.innerHTML = '<div class="col-span-2 text-center text-xs text-slate-400 py-8 bg-white rounded-xl border border-slate-100">หมดเกลี้ยง! ไม่มีสินค้าในหมวดหมู่นี้ครับ</div>';
@@ -1167,6 +1182,8 @@
 
             container.innerHTML = '';
             filteredItems.forEach(item => {
+                const rk = rOf(item), RR = RI[rk] || {};
+                if (wantR === 'all' && rk !== lastR) { lastR = rk; container.innerHTML += `<div class="col-span-2 flex items-center gap-2 mt-2"><span class="font-black text-sm ${RR.text || ''}">${RLABEL[rk][0]} ${RLABEL[rk][1]}</span><span class="text-[10px] text-slate-400">${RLABEL[rk][2]}</span><span class="flex-1 h-px bg-slate-200"></span></div>`; }
                 const typeName = item.item_type === 'avatar' ? 'สกินตัวละคร' : 
                                  item.item_type === 'pet' ? 'สัตว์เลี้ยง' : 
                                  item.item_type === 'theme' ? 'พื้นหลัง' : 'ไอเทมเสริม';
@@ -1188,12 +1205,13 @@
                        </button>`;
 
                 container.innerHTML += `
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
+                <div class="bg-gradient-to-b ${RR.bg || 'from-white to-white'} rounded-2xl shadow-sm border border-slate-100 ${rk !== 'common' ? 'ring-2 ' + (RR.ring || '') : ''} ${rk === 'legendary' ? 'shadow-lg shadow-amber-200' : ''} p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
                     <span class="absolute top-2 left-2 bg-blue-50 text-blue-500 text-[8px] font-bold px-2 py-0.5 rounded-md">${typeName}</span>
                     ${onSale ? `<span class="absolute top-2 right-2 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-md shadow">ลด ${weeklyDeal.discount}%</span>` : ''}
                     <div class="h-24 w-full flex items-center justify-center mt-5 mb-2">${iconHtml}</div>
                     <h4 class="text-[12px] font-bold text-slate-800 line-clamp-1 w-full leading-tight">${item.item_name}</h4>
-                    <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-2">${item.description || ''}</p>
+                    <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-1">${item.description || ''}</p>
+                    <span class="text-[9px] font-black ${RR.text || ''} mb-1">${RLABEL[rk][0]} ${RLABEL[rk][1]}</span>
                     ${buttonHtml}
                 </div>
                 `;
