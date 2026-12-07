@@ -36,4 +36,6 @@ const GAMES = [
     subject:'ทั่วไป', grade:'', players:1, url:'heart_defender_game.html', cover:'covers/heart.svg', score:true },
   { title:'ซอมสี', desc:'เกมยิงพิกเซลคณิต ป.5',
     subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'zomcolor.html', cover:'covers/default.svg', score:true },
+  { title:'ตลาดนัดจัดให้พอดี', desc:'ซื้อของให้ครบพอดีงบ สู้บอท / 2 คนออนไลน์',
+    subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'market_shopping.html', cover:'covers/default.svg', score:true },
 ];
