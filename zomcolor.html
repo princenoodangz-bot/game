@@ -380,7 +380,7 @@
     <button class="btn btn-purple" id="btn-browse-rooms">🌐 ดูห้องที่เปิดอยู่</button>
 
     <div class="row">
-      <input id="inp-join-code" class="input" maxlength="4" placeholder="รหัส 4 ตัว" style="flex:1;text-transform:uppercase;text-align:center;">
+      <input id="inp-join-code" class="input" maxlength="6" placeholder="รหัส 6 ตัว" style="flex:1;text-transform:uppercase;text-align:center;">
       <button class="btn" id="btn-join-code">เข้าห้อง</button>
     </div>
     <div style="font-size:12px;color:var(--muted);text-align:center;">
@@ -1425,7 +1425,7 @@ function filterProfanity(txt) {
 function genRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ไม่ใช้ O,0,I,1
   let c = '';
-  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
   return c;
 }
 
@@ -1447,7 +1447,7 @@ const Net = {
     this.stopLobbyBrowser();
     this.openRooms.clear();
     const handleRoomMsg = (data) => {
-      if (!data || !/^[A-Z0-9]{4}$/.test(String(data.code))) return;
+      if (!data || !/^[A-Z0-9]{6}$/.test(String(data.code))) return;
       if (data.bye) { this.openRooms.delete(data.code); }
       else { this.openRooms.set(data.code, { ...data, ts: Date.now() }); }
       onUpdate(this.getActiveRooms());
@@ -3373,7 +3373,7 @@ function bindUI() {
   document.getElementById('btn-create-room').onclick = () => { SFX.click(); enterLobby('online', true, genRoomCode()); };
   document.getElementById('btn-join-code').onclick = () => {
     const code = document.getElementById('inp-join-code').value.trim().toUpperCase();
-    if (code.length !== 4) { showToast('กรุณาใส่รหัสห้อง 4 ตัวอักษร'); return; }
+    if (code.length !== 6) { showToast('กรุณาใส่รหัสห้อง 6 ตัวอักษร'); return; }
     SFX.click(); enterLobby('online', false, code);
   };
   document.getElementById('btn-browse-rooms').onclick = () => {
