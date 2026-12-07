@@ -135,7 +135,7 @@
   }
   function pxScene(now) {
     var P = px; if (!P || !P.sc) return;
-    var c = P.sc.getContext('2d'), cell = P.cell, slot = Math.floor(now / 10000), n;
+    var c = P.sc.getContext('2d'), cell = P.scell, slot = Math.floor(now / 10000), n;
     if (P.slot !== slot) { P.slot = slot; do { n = Math.floor(Math.random() * SCENES.length); } while (n === P.scene); P.scene = n; P.pal = PALS[Math.floor(Math.random() * PALS.length)]; }
     var tl = (now - slot * 10000) / 1000, k = SCENES[P.scene];
     c.clearRect(0, 0, P.sc.width, P.sc.height);
@@ -154,11 +154,11 @@
     var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
     cv.style.cssText = 'width:' + cw + 'px;height:' + ch + 'px;image-rendering:pixelated;max-width:100%';
     host.appendChild(cv);
-    var sc = document.createElement('canvas'); sc.width = cw; sc.height = cell * 15;
-    sc.style.cssText = 'width:' + cw + 'px;height:' + (cell * 15) + 'px;image-rendering:pixelated;max-width:100%;display:block;margin:8px auto 0';
+    var scell = Math.max(2, Math.floor(cell / 2)); var sc = document.createElement('canvas'); sc.width = cols * scell; sc.height = scell * 15;
+    sc.style.cssText = 'width:' + (cols * scell) + 'px;height:' + (scell * 15) + 'px;image-rendering:pixelated;max-width:100%;display:block;margin:8px auto 0';
     host.appendChild(sc);
     var stars = []; for (var i = 0; i < 30; i++) stars.push({ x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * 12), ph: Math.random() * 6.28, sp: 1 + Math.random() * 2 });
-    px = { sc: sc, slot: -1, scene: -1, pal: PALS[0], cv: cv, ctx: cv.getContext('2d'), cell: cell, cols: cols, chars: [], lit: {}, parts: [], end: 0, start: 0, stars: stars, raf: 0, last: 0 };
+    px = { sc: sc, scell: scell, slot: -1, scene: -1, pal: PALS[0], cv: cv, ctx: cv.getContext('2d'), cell: cell, cols: cols, chars: [], lit: {}, parts: [], end: 0, start: 0, stars: stars, raf: 0, last: 0 };
     var loop = function (t) { if (!px) return; pxDraw(t); pxScene(Date.now()); px.raf = requestAnimationFrame(loop); };
     px.raf = requestAnimationFrame(loop);
   }
