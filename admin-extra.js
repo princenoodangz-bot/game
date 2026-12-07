@@ -690,10 +690,10 @@
 
   // รหัสครูสำหรับเรียก API สร้างรูป (เก็บเฉพาะในแท็บนี้ ปิดแท็บแล้วหาย)
   function getCred() {
-    try { const c = JSON.parse(sessionStorage.getItem('sq_admin_cred') || 'null'); if (c && c.u && c.p) return c; } catch (e) { }
+    try { const c = JSON.parse(localStorage.getItem('sq_admin_cred') || 'null'); if (c && c.u && c.p) return c; } catch (e) { }
     const u = prompt('ยืนยันตัวตนครูก่อนสร้างรูป\nUsername:'); if (!u) return null;
     const p = prompt('Password:'); if (!p) return null;
-    const c = { u: u.trim(), p: p.trim() }; sessionStorage.setItem('sq_admin_cred', JSON.stringify(c)); return c;
+    const c = { u: u.trim(), p: p.trim() }; localStorage.setItem('sq_admin_cred', JSON.stringify(c)); return c;
   }
 
   // ===== พรอมต์ปกเกมแนว "ศึกร้อยละ" (จับคู่ด้วยชื่อไฟล์เกมใน games.game_url) =====
@@ -797,7 +797,7 @@
       body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: (r.type === 'skin' ? skinRefFor(r) : S.ai.reference_url) || '', model: S.ai.model || 'gpt-image-2.5-flare', transparent, size: r.portrait ? '1024x1536' : (wide ? '1536x1024' : '1024x1024') })
     });
     const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
-    if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+    if (resp.status === 401) localStorage.removeItem('sq_admin_cred');
     if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
     const type = out.format === 'png' ? 'image/png' : 'image/webp';
     let blob = await b64ToBlob(out.b64, type);
@@ -824,7 +824,7 @@
     try {
       const { data, error } = await db().rpc('sq_set_openai_key', { p_user: cred.u, p_pass: cred.p, p_key: k });
       if (error) throw error;
-      if (data !== true) { sessionStorage.removeItem('sq_admin_cred'); throw new Error('รหัสครูไม่ถูกต้อง'); }
+      if (data !== true) { localStorage.removeItem('sq_admin_cred'); throw new Error('รหัสครูไม่ถูกต้อง'); }
       $('ai-key').value = '';
       keyMsg(k ? '✅ บันทึกคีย์แล้ว กด "ตรวจสถานะ" เพื่อยืนยัน' : '✅ ลบคีย์แล้ว');
     } catch (e) {
@@ -836,7 +836,7 @@
     try {
       const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, action: 'keystatus' }) });
       const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
-      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+      if (resp.status === 401) localStorage.removeItem('sq_admin_cred');
       if (!resp.ok) throw new Error(out.error || 'ตรวจไม่ได้');
       if (out.env) keyMsg('✅ มีคีย์ใน Vercel แล้ว พร้อมสร้างรูป');
       else if (out.db) keyMsg('✅ มีคีย์ในฐานข้อมูลแล้ว พร้อมสร้างรูป');
@@ -1003,7 +1003,7 @@
     try {
       const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-2.5-flare', transparent: !opts.grid, size: '1536x1024' }) });
       const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
-      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+      if (resp.status === 401) localStorage.removeItem('sq_admin_cred');
       if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
       let sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
       if (out.chroma && !opts.grid) sheet = await removeChroma(sheet);
