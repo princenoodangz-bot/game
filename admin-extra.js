@@ -526,7 +526,7 @@
   const KNOWN_MODELS = [
     ['gpt-image-2.5-flare', 'gpt-image-2.5-flare — เร็ว คุณภาพดี (แนะนำ)'],
     ['gpt-image-2.5-sunburst', 'gpt-image-2.5-sunburst — แม่นยำที่สุด แพงกว่า'],
-    ['gpt-image-2', 'gpt-image-2'],
+    ['gpt-image-2', 'gpt-image-2 — ตัดสีพื้นแทนโปร่งใส (ขอบอาจไม่เนียน)'],
     ['gpt-image-1', 'gpt-image-1 (รุ่นเก่า)'],
     ['dall-e-3', 'dall-e-3 — ไม่รองรับพื้นหลังโปร่งใส/รูปต้นฉบับ']
   ];
@@ -749,6 +749,21 @@
   }
 
   async function b64ToBlob(b64, type) { const res = await fetch(`data:${type};base64,${b64}`); return await res.blob(); }
+  // ตัดพื้นสีม่วงชมพู (#FF00FF) ให้โปร่งใส (ใช้กับโมเดลที่ไม่รองรับพื้นโปร่งใส)
+  async function removeChroma(blob) {
+    const im = await loadImg(blob); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      const dist = Math.sqrt((255 - r) ** 2 + g * g + (255 - b) ** 2); // ห่างจากม่วงชมพูล้วนแค่ไหน
+      if (dist < 90) px[i + 3] = 0;
+      else if (dist < 150) { px[i + 3] = Math.round(255 * (dist - 90) / 60); // ขอบนุ่ม + ลดสีม่วงที่ติดขอบ
+        const m = (r + b) / 2; if (g < m) { px[i] = Math.min(r, g + (m - g) * 0.2); px[i + 2] = Math.min(b, g + (m - g) * 0.2); } }
+    }
+    cx.putImageData(d, 0, 0);
+    return await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  }
 
   async function applyImage(r, url) {
     let q;
@@ -773,7 +788,8 @@
     if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
     if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
     const type = out.format === 'png' ? 'image/png' : 'image/webp';
-    const blob = await b64ToBlob(out.b64, type);
+    let blob = await b64ToBlob(out.b64, type);
+    if (out.chroma) blob = await removeChroma(blob);
     const path = `ai/${r.type}_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.${out.format}`;
     const up = await db().storage.from('items').upload(path, blob, { contentType: type });
     if (up.error) throw up.error;
@@ -910,7 +926,8 @@
       const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
       if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
       if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
-      const sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
+      let sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
+      if (out.chroma) sheet = await removeChroma(sheet);
       const pieces = await cropSheet(sheet, rowCounts);
       let okN = 0;
       for (let i = 0; i < list.length; i++) {

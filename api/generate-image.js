@@ -54,6 +54,9 @@ module.exports = async (req, res) => {
     if (!prompt || String(prompt).trim().length < 3) return res.status(400).json({ error: 'ไม่มีคำอธิบายรูป' });
 
     const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-flare').trim().slice(0, 80);
+    // gpt-image-2 (ตัวเก่า) ไม่รองรับพื้นหลังโปร่งใส → ให้ AI วาดบนพื้นสีม่วงชมพูล้วน แล้วหน้าเว็บตัดสีพื้นออกเป็นโปร่งใส
+    const noAlpha = /^gpt-image-2$/i.test(modelName);
+    const chroma = !!transparent && noAlpha;
     const isDalle = /^dall-e/i.test(modelName); // dall-e ไม่รองรับพื้นหลังโปร่งใส/รูปต้นแบบ
     const common = isDalle ? {
       model: modelName,
@@ -62,10 +65,10 @@ module.exports = async (req, res) => {
       response_format: 'b64_json'
     } : {
       model: modelName,
-      prompt: String(prompt).slice(0, 3800),
+      prompt: String(prompt).slice(0, 3600) + (chroma ? '\nBackground: one single flat solid pure magenta color (#FF00FF) filling the entire background, no gradient, no shadow, no texture, and no magenta anywhere on the subject.' : ''),
       size: ['1024x1024', '1536x1024', '1024x1536'].includes(size) ? size : '1024x1024',
       quality: process.env.OPENAI_IMAGE_QUALITY || 'medium',
-      background: transparent ? 'transparent' : 'auto',
+      background: (transparent && !noAlpha) ? 'transparent' : 'auto',
       output_format: transparent ? 'png' : 'webp'
     };
 
@@ -94,7 +97,7 @@ module.exports = async (req, res) => {
     if (!r.ok) return res.status(r.status).json({ error: ((data.error && data.error.message) || 'OpenAI ตอบกลับผิดพลาด') + ` (โมเดล: ${modelName})` });
     const b64 = data.data && data.data[0] && data.data[0].b64_json;
     if (!b64) return res.status(502).json({ error: 'ไม่ได้รับรูปจาก OpenAI' });
-    return res.status(200).json({ b64, format: isDalle ? 'png' : common.output_format });
+    return res.status(200).json({ b64, format: isDalle ? 'png' : common.output_format, chroma });
   } catch (e) {
     return res.status(500).json({ error: e.message || 'เกิดข้อผิดพลาด' });
   }
