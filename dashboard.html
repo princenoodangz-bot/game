@@ -2280,7 +2280,20 @@
         // 3. อัปเดตข้อความบนหน้าจอ (เลเวล, ฉายา, สายอาชีพ)
         if(document.getElementById('player-level')) document.getElementById('player-level').innerText = "Lv." + currentLevel;
         if(document.getElementById('player-title')) document.getElementById('player-title').innerText = currentSkin.title || 'นักผจญภัย';
-        if(document.getElementById('player-character-class')) document.getElementById('player-character-class').innerText = currentStudent.character_class || 'ทั่วไป';
+        if(document.getElementById('player-character-class')) {
+            let cbTxt = '';
+            try {
+                if (typeof sqClassBonus === 'function') {
+                    const cb = sqClassBonus(currentStudent), parts = [];
+                    if (cb.exp) parts.push('EXP +' + cb.exp + '%');
+                    if (cb.coin) parts.push('เหรียญ +' + cb.coin + '%');
+                    if (cb.shield) parts.push('🛡️');
+                    if (cb.time) parts.push('⏱️');
+                    if (parts.length) cbTxt = ' · ' + parts.join(' ');
+                }
+            } catch (e) { }
+            document.getElementById('player-character-class').innerText = (currentStudent.character_class || 'ทั่วไป') + cbTxt;
+        }
 
         // 4. เลือกรูปภาพแสดงผล
         const finalAvatar = currentSkin.skin_url || currentStudent.avatar_image || '👦🏻';
@@ -2365,6 +2378,7 @@
     }
 
 </script>
+<script src="items.js"></script>
 <script src="student-extra.js"></script>
 <script src="chat.js"></script>
 </body>

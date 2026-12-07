@@ -930,7 +930,7 @@
                 } catch (_) { /* ใช้ค่าเริ่มต้น */ }
 
                 const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
-                const earnedCoins = Math.floor(score / coinDivisor);
+                const earnedCoins = Math.floor(score / coinDivisor * (typeof sqCoinMul === 'function' ? sqCoinMul() : 1));
 
                 const { data: st, error: stErr } = await supabaseClient
                     .from('students')

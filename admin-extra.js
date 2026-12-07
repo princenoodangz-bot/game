@@ -338,7 +338,7 @@
   function itemRarity(it) {
     if (it.rarity && RARITY[it.rarity]) return it.rarity;
     const p = Number(it.price_coins) || 0;
-    return p < 300 ? 'common' : p < 800 ? 'rare' : p < 1500 ? 'epic' : 'legendary';
+    return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
   function viewGacha() {
     const G = S.gacha;
@@ -359,18 +359,27 @@
         <p class="text-[11px] mt-1 ${Math.abs(sum - 100) > 0.01 ? 'text-rose-500 font-bold' : 'text-slate-400'}">รวม ${sum}% ${Math.abs(sum - 100) > 0.01 ? '(ต้องเท่ากับ 100)' : '✓'}</p>
       </div>`;
     }).join('');
-    const pool = allItems.filter(i => i.is_active !== false).map(it => {
+    const W = G.weights || {};
+    const wOf = it => { const w = Number(W[it.id]); return (W[it.id] == null || W[it.id] === '' || isNaN(w)) ? 1 : Math.max(0, w); };
+    const prizes = allItems.filter(i => i.is_active !== false && i.item_type !== 'avatar');
+    const sumW = {}; prizes.forEach(it => { const r = itemRarity(it); sumW[r] = (sumW[r] || 0) + wOf(it); });
+    const pct = (it, b) => { const r = itemRarity(it), t = sumW[r] || 0; return t > 0 ? (Number(b.odds[r]) || 0) * wOf(it) / t : 0; };
+    const pool = prizes.map(it => {
       const r = itemRarity(it);
       return `<tr class="border-t"><td class="p-2 w-12 text-center text-xl">${isUrl(it.image_icon) ? `<img src="${esc(it.image_icon)}" class="w-9 h-9 object-contain inline">` : esc(it.image_icon || '🎁')}</td>
         <td class="p-2 text-sm font-bold">${esc(it.item_name)} <span class="text-[10px] text-slate-400">${esc(it.item_type || '')}</span></td>
-        <td class="p-2"><select data-rarity="${it.id}" class="px-2 py-1.5 border rounded-lg text-sm">${Object.keys(RARITY).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${RARITY[k].th}</option>`).join('')}</select></td></tr>`;
+        <td class="p-2"><select data-rarity="${it.id}" class="px-2 py-1.5 border rounded-lg text-sm">${Object.keys(RARITY).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${RARITY[k].th}</option>`).join('')}</select></td>
+        <td class="p-2"><input data-weight="${it.id}" type="number" min="0" step="0.1" value="${wOf(it)}" class="w-16 px-1 py-1.5 border rounded-lg text-center text-sm font-bold"></td>
+        ${G.boxes.map(b => { const v = pct(it, b); return `<td class="p-2 text-center text-xs ${v > 0 ? 'font-bold text-slate-700' : 'text-slate-300'}">${v > 0 ? v.toFixed(v < 1 ? 2 : 1) + '%' : '-'}</td>`; }).join('')}</tr>`;
     }).join('');
+    const poolHead = `<tr class="bg-slate-50 text-[11px] text-slate-500"><th class="p-2"></th><th class="p-2 text-left">ไอเทม</th><th class="p-2">ระดับ</th><th class="p-2" title="ยิ่งมากยิ่งออกง่าย เทียบกับชิ้นอื่นในระดับเดียวกัน">น้ำหนัก</th>${G.boxes.map(b => `<th class="p-2">${esc(b.name)}<br>(โอกาสจริง)</th>`).join('')}</tr>`;
     return `${chk('g-enabled', 'เปิดกล่องสุ่ม', G.enabled, 'ใช้เหรียญในเกมเท่านั้น เด็กจะเห็นเปอร์เซ็นต์ก่อนกดเปิด')}
       <div class="grid md:grid-cols-3 gap-3 mt-3">${boxes}</div>
       <button id="g-addbox" class="mt-3 px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold">+ เพิ่มกล่อง</button>
       <h3 class="font-bold text-slate-700 mt-6 mb-1">ระดับของไอเทม (ของที่สุ่มได้)</h3>
       <p class="text-xs text-slate-400 mb-2">เปลี่ยนแล้วบันทึกทันที — ถ้ายังไม่ได้ตั้ง ระบบเดาจากราคา</p>
-      <div class="bg-white rounded-2xl border overflow-hidden"><table class="w-full">${pool || '<tr><td class="p-4 text-center text-slate-400 text-sm">ยังไม่มีไอเทม</td></tr>'}</table></div>`;
+      <div class="bg-white rounded-2xl border overflow-x-auto"><table class="w-full">${pool ? poolHead + pool : '<tr><td class="p-4 text-center text-slate-400 text-sm">ยังไม่มีไอเทม</td></tr>'}</table></div>
+      <p class="text-[11px] text-slate-400 mt-1">น้ำหนัก: ใส่ตัวเลขยิ่งมากยิ่งออกง่าย (ค่าเริ่มต้น 1) เช่น มงกุฎ 2 ฟีนิกซ์ 0.5 จะออกมงกุฎมากกว่าฟีนิกซ์ 4 เท่า · ตัวละครไม่อยู่ในกล่องสุ่ม · กดปุ่มบันทึกด้านบนเพื่อใช้จริง</p>`;
   }
 
   // ---------------- แท็บ: ไอเทมประจำสัปดาห์ ----------------
@@ -456,10 +465,11 @@
     if (activeTab === 'gacha') {
       $('g-addbox').onclick = () => { readForm(); S.gacha.boxes.push({ id: 'box' + Date.now(), name: 'กล่องใหม่', price: 500, odds: { common: 60, rare: 30, epic: 8, legendary: 2 } }); render(); };
       document.querySelectorAll('[data-delbox]').forEach(b => b.onclick = () => { readForm(); S.gacha.boxes.splice(+b.dataset.delbox, 1); render(); });
+      document.querySelectorAll('[data-weight]').forEach(inp => inp.onchange = () => { readForm(); S.gacha.weights = S.gacha.weights || {}; S.gacha.weights[inp.dataset.weight] = Math.max(0, parseFloat(inp.value) || 0); render(); });
       document.querySelectorAll('[data-rarity]').forEach(sel => sel.onchange = async () => {
         const it = allItems.find(i => String(i.id) === sel.dataset.rarity); if (it) it.rarity = sel.value;
         const { error } = await db().from('items').update({ rarity: sel.value }).eq('id', sel.dataset.rarity);
-        toast(error ? 'บันทึกระดับไม่ได้ — รัน sql/01_upgrade.sql ก่อน' : 'บันทึกระดับแล้ว', !error);
+        toast(error ? 'บันทึกระดับไม่ได้ — รัน sql/01_upgrade.sql ก่อน' : 'บันทึกระดับแล้ว', !error); if (!error) { readForm(); render(); }
       });
       ['common', 'rare', 'epic', 'legendary'].forEach(k => document.querySelectorAll(`[id^="gb-${k}-"]`).forEach(inp => inp.onchange = () => { readForm(); render(); }));
     }
@@ -584,6 +594,8 @@
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
+      ${aiFilter === 'item' ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
+      <button id="ai-seed" class="px-3 py-2 rounded-xl text-sm font-bold bg-amber-100 text-amber-800 border border-amber-300">📦 นำเข้าชุดเริ่มต้น</button>
       <button id="ai-run" class="px-4 py-2 rounded-xl text-sm font-bold text-white ${aiBusy ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-500 to-violet-500'}" ${aiBusy ? 'disabled' : ''}>✨ สร้างรูปที่เลือก (${sel})</button>
       ${aiBusy ? '<button id="ai-stop" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white">⏹ หยุด</button>' : ''}
     </div>
@@ -617,6 +629,8 @@
     document.querySelectorAll('[data-gen]').forEach(b => b.onclick = () => runBatch([aiRows[+b.dataset.gen]]));
     document.querySelectorAll('[data-setref]').forEach(b => b.onclick = async () => { const r = aiRows[+b.dataset.setref]; readForm(); S.ai.skin_refs = S.ai.skin_refs || {}; S.ai.skin_refs[r.sub] = r.image; await saveSettings(); });
     document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => generateSheet(b.dataset.sheet));
+    if ($('ai-itemsheet')) $('ai-itemsheet').onclick = generateItemSheet;
+    if ($('ai-seed')) $('ai-seed').onclick = importStarterPack;
 
     document.querySelectorAll('[data-ver]').forEach(sel => sel.onchange = () => {
       const r = aiRows[+sel.dataset.ver]; const v = r.versions[+sel.value];
@@ -746,6 +760,41 @@
     r.status = '✅ เสร็จ';
   }
 
+  // ---- นำเข้าชุดตัวละคร/ไอเทม/สัตว์เลี้ยง/พื้นหลัง/กล่องสุ่มเริ่มต้น (เพิ่มอย่างเดียว ไม่แก้ของเดิม) ----
+  async function insertWithFallback(table, rows, dropOrder) {
+    let cur = rows.map(r => Object.assign({}, r));
+    for (let i = 0; i <= dropOrder.length; i++) {
+      const { error } = await db().from(table).insert(cur);
+      if (!error) return null;
+      if (i === dropOrder.length) return error;
+      cur = cur.map(r => { const c = Object.assign({}, r); dropOrder[i].forEach(k => delete c[k]); return c; });
+    }
+  }
+  async function importStarterPack() {
+    if (aiBusy) return;
+    const P = window.SQ_SEED; if (!P) { toast('ไม่พบไฟล์ seed-data.js', false); return; }
+    if (!confirm(`นำเข้าชุดเริ่มต้น:\n• ตัวละครสายใหม่ ${P.items.filter(i => i.item_type === 'avatar').length} สาย + สกิน/ฉายา ${P.skins.length} แถว\n• ไอเทม สัตว์เลี้ยง พื้นหลัง ${P.items.filter(i => i.item_type !== 'avatar').length} ชิ้น\n\nระบบจะ "เพิ่มอย่างเดียว" ข้ามรายการที่มีอยู่แล้ว ของใหม่จะ "ปิดอยู่" ก่อน ฐานข้อมูลนี้ใช้ร่วมกับเว็บจริง ต้องการทำต่อไหม?`)) return;
+    try {
+      const [ex, sk] = await Promise.all([db().from('items').select('item_name'), db().from('level_skins').select('character_class, level')]);
+      if (ex.error) throw ex.error; if (sk.error) throw sk.error;
+      const haveItems = new Set((ex.data || []).map(x => x.item_name));
+      const haveSkins = new Set((sk.data || []).map(x => x.character_class + '|' + x.level));
+      const newItems = P.items.filter(i => !haveItems.has(i.item_name)).map(i => Object.assign({ is_active: false, price_diamonds: 0 }, i));
+      const newSkins = P.skins.filter(k => !haveSkins.has(k.character_class + '|' + k.level)).map(k => Object.assign({ skin_url: '' }, k));
+      let e1 = null, e2 = null;
+      if (newItems.length) e1 = await insertWithFallback('items', newItems, [['rarity'], ['image_prompt']]);
+      if (e1) throw new Error('เพิ่มไอเทมไม่ได้: ' + e1.message);
+      if (newSkins.length) e2 = await insertWithFallback('level_skins', newSkins, [['image_prompt'], ['skin_url']]);
+      if (e2) throw new Error('เพิ่มสกินไม่ได้: ' + e2.message);
+      let boxMsg = '';
+      if (confirm('ให้ตั้งกล่องสุ่มเป็น 4 กล่องใหม่ด้วยไหม? (กล่องธรรมดา / หายาก / มหากาพย์ / ตำนาน)\nกด ยกเลิก = ไม่แตะกล่องสุ่มเดิม')) {
+        readForm(); S.gacha.boxes = clone(P.boxes); await saveSettings(); boxMsg = ' · ตั้งกล่องสุ่มใหม่แล้ว';
+      }
+      await loadAiRows(); render();
+      toast(`นำเข้าแล้ว: ไอเทมใหม่ ${newItems.length} · สกินใหม่ ${newSkins.length}${boxMsg} — ของใหม่ปิดอยู่ ไปกดสร้างรูป แล้วเปิดในร้านค้า`);
+    } catch (e) { toast('❌ ' + e.message, false); }
+  }
+
   // ---- สร้างทั้งสายเป็นภาพเดียว แล้วตัดแบ่งใส่แต่ละเลเวล ----
   function loadImg(blob) { return new Promise((ok, no) => { const u = URL.createObjectURL(blob); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = no; im.src = u; }); }
   function runsOf(arr, minGap, minLen) {
@@ -757,8 +806,9 @@
     if (st >= 0 && last - st + 1 >= minLen) out.push([st, last]);
     return out;
   }
-  // ตัดภาพ R แถว × C คอลัมน์ ตามตำแหน่งตัวละครจริง (ถ้าแยกไม่ได้ จะตัดเท่าๆ กัน)
-  async function cropSheet(blob, R, C) {
+  // ตัดภาพตามจำนวนแถว/จำนวนตัวในแต่ละแถว (rowCounts เช่น [5,5]) ตามตำแหน่งตัวละครจริง (ถ้าแยกไม่ได้ จะตัดเท่าๆ กัน)
+  async function cropSheet(blob, rowCounts) {
+    const R = rowCounts.length;
     const im = await loadImg(blob); const W = im.width, H = im.height;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
@@ -769,13 +819,14 @@
     let bands = runsOf(rowHas, 6, Math.round(H * 0.05));
     if (bands.length !== R) bands = Array.from({ length: R }, (_, i) => [Math.round(i * H / R), Math.round((i + 1) * H / R) - 1]);
     const cells = [];
-    for (const [y0, y1] of bands) {
+    bands.forEach(([y0, y1], bi) => {
+      const C = rowCounts[bi];
       const colHas = new Array(W).fill(false);
       for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y += 2) if (solid(x, y)) { colHas[x] = true; break; }
       let cols = runsOf(colHas, 6, Math.round(W * 0.03));
       if (cols.length !== C) cols = Array.from({ length: C }, (_, i) => [Math.round(i * W / C), Math.round((i + 1) * W / C) - 1]);
       for (const [x0, x1] of cols) cells.push([x0, y0, x1, y1]);
-    }
+    });
     const outs = [];
     for (const [x0, y0, x1, y1] of cells) {
       let minX = x1, maxX = x0, minY = y1, maxY = y0;
@@ -790,6 +841,39 @@
     return outs;
   }
 
+  function splitRows(n, R) { const out = []; let left = n; for (let i = 0; i < R; i++) { const c = Math.ceil(left / (R - i)); out.push(c); left -= c; } return out; }
+
+  // แกนกลาง: สร้างภาพเดียวที่มีหลายชิ้น → ตัดแบ่ง → ใส่ให้แต่ละรายการ
+  async function sheetCore(list, ref, makePrompt) {
+    const cred = getCred(); if (!cred) return;
+    const n = list.length, rowCounts = splitRows(n, n > 5 ? (n > 10 ? 3 : 2) : 1);
+    const prompt = makePrompt(rowCounts);
+    aiBusy = true; list.forEach(r => r.status = '⏳ รอภาพรวม...'); render();
+    try {
+      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-1', transparent: true, size: '1536x1024' }) });
+      const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
+      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+      if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
+      const sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
+      const pieces = await cropSheet(sheet, rowCounts);
+      let okN = 0;
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i], blob = pieces[i];
+        if (!blob) { r.status = '❌ ตัดไม่ได้ (ช่องนี้ว่าง)'; continue; }
+        const path = `ai/${r.type}_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.png`;
+        const up = await db().storage.from('items').upload(path, blob, { contentType: 'image/png' });
+        if (up.error) { r.status = '❌ ' + up.error.message; continue; }
+        const url = db().storage.from('items').getPublicUrl(path).data.publicUrl;
+        await applyImage(r, url);
+        try { const { data } = await db().from('image_versions').insert([{ target_type: r.type, target_id: r.id, image_url: url, prompt: r.prompt }]).select().single(); if (data) r.versions.unshift(data); } catch (e) { }
+        r.status = '✅ เสร็จ'; okN++;
+      }
+      toast(`ตัดใส่แล้ว ${okN}/${list.length} รูป`, okN === list.length);
+    } catch (e) { list.forEach(r => r.status = '❌ ' + e.message); toast('❌ ' + e.message, false); }
+    aiBusy = false; render();
+  }
+  const rowsText = rc => rc.length === 1 ? `one row of ${rc[0]}` : `${rc.length} rows with ${rc.join(', ')} figures (rows centered)`;
+
   async function generateSheet(cls) {
     if (aiBusy) return;
     readForm();
@@ -798,34 +882,23 @@
     const ref = skinRefFor(list[0]);
     if (!ref && !confirm('สายนี้ยังไม่มีรูปต้นฉบับ AI จะวาดตัวละครใหม่เอง และแต่ละเลเวลอาจไม่เหมือนกัน ต้องการทำต่อไหม?')) return;
     if (!confirm(`สร้างภาพเดียว ${list.length} เลเวลของสาย "${cls}" แล้วตัดใส่ทุกเลเวล (คิดค่าใช้จ่าย 1 รูป) รูปเดิมจะอยู่ในเวอร์ชันเก่าให้ย้อนกลับได้ ต้องการเริ่มไหม?`)) return;
-    const cred = getCred(); if (!cred) return;
-    const n = list.length, R = n > 5 ? 2 : 1, C = Math.ceil(n / R);
     const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
     const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
-    const prompt = `${S.ai.style}\n${refTxt}A character sprite sheet: ${n} full-body figures of the same character in a grid of ${R} row${R > 1 ? 's' : ''} and ${C} columns, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, clearly separated with empty space between them, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`;
-    aiBusy = true; list.forEach(r => r.status = '⏳ รอภาพรวม...'); render();
-    try {
-      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-1', transparent: true, size: '1536x1024' }) });
-      const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
-      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
-      if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
-      const sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
-      const pieces = await cropSheet(sheet, R, C);
-      let okN = 0;
-      for (let i = 0; i < list.length; i++) {
-        const r = list[i], blob = pieces[i];
-        if (!blob) { r.status = '❌ ตัดไม่ได้ (ช่องนี้ไม่มีตัวละคร)'; continue; }
-        const path = `ai/skin_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.png`;
-        const up = await db().storage.from('items').upload(path, blob, { contentType: 'image/png' });
-        if (up.error) { r.status = '❌ ' + up.error.message; continue; }
-        const url = db().storage.from('items').getPublicUrl(path).data.publicUrl;
-        await applyImage(r, url);
-        try { const { data } = await db().from('image_versions').insert([{ target_type: 'skin', target_id: r.id, image_url: url, prompt: r.prompt }]).select().single(); if (data) r.versions.unshift(data); } catch (e) { }
-        r.status = '✅ เสร็จ'; okN++;
-      }
-      toast(`ตัดใส่เลเวลแล้ว ${okN}/${list.length} รูป`, okN === list.length);
-    } catch (e) { list.forEach(r => r.status = '❌ ' + e.message); toast('❌ ' + e.message, false); }
-    aiBusy = false; render();
+    await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, clearly separated with empty space between them, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
+  }
+
+  // สร้างรวมภาพเดียวสำหรับไอเทม/สัตว์เลี้ยงที่ติ๊กเลือก (2-12 ชิ้น)
+  async function generateItemSheet() {
+    if (aiBusy) return;
+    readForm();
+    const list = aiRows.filter(r => r.type === 'item' && r.checked);
+    if (list.length < 2) { toast('ติ๊กเลือกไอเทมอย่างน้อย 2 ชิ้น', false); return; }
+    if (list.length > 12) { toast('เลือกได้ครั้งละไม่เกิน 12 ชิ้น', false); return; }
+    if (!confirm(`สร้างภาพเดียวรวม ${list.length} ชิ้น แล้วตัดใส่แต่ละชิ้น (คิดค่าใช้จ่าย 1 รูป) รูปเดิมจะอยู่ในเวอร์ชันเก่า ต้องการเริ่มไหม?`)) return;
+    const ref = S.ai.reference_url || '';
+    const order = list.map((r, i) => `#${i + 1} ${r.name}: ${r.prompt}`).join('; ');
+    const refTxt = ref ? 'Match the art style, proportions, colors and rendering of the reference image exactly, but draw NEW subjects. ' : '';
+    await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A game item sprite sheet: ${list.length} different game icons (items or pets), each a single centered object or creature, in ${rowsText(rc)}, ordered left to right then top to bottom. All icons the same size and same art style, fully visible, clearly separated with empty space between them, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Icons in order: ${order}.`);
   }
 
   async function runBatch(list) {

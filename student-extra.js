@@ -146,7 +146,7 @@
   function rarityOf(it) {
     if (it.rarity && RARITY[it.rarity]) return it.rarity;
     const p = Number(it.price_coins) || 0;
-    return p < 300 ? 'common' : p < 800 ? 'rare' : p < 1500 ? 'epic' : 'legendary';
+    return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
   function rollRarity(odds) {
     const keys = ['legendary', 'epic', 'rare', 'common'];
@@ -213,13 +213,21 @@
       if (window.sqPatchFilter) items = window.sqPatchFilter('items', items || []);
       if (!items || !items.length) throw new Error('ยังไม่มีไอเทมในระบบ');
       const owned = new Set((inv || []).map(x => String(x.item_id)));
+      // ตัวละคร (อวตาร) ไม่อยู่ในกล่องสุ่ม ซื้อในร้านเท่านั้น
+      const prizeItems = items.filter(it => it.item_type !== 'avatar');
+      if (!prizeItems.length) throw new Error('ยังไม่มีไอเทมที่สุ่มได้');
       let rarity = rollRarity(b.odds);
-      let pool = items.filter(it => rarityOf(it) === rarity);
+      let pool = prizeItems.filter(it => rarityOf(it) === rarity);
       // ถ้าระดับนั้นไม่มีของ ให้ลดระดับลงจนเจอ
       const order = ['legendary', 'epic', 'rare', 'common'];
-      for (let k = order.indexOf(rarity); !pool.length && k < order.length; k++) { rarity = order[k]; pool = items.filter(it => rarityOf(it) === rarity); }
-      if (!pool.length) { pool = items; rarity = rarityOf(pool[0]); }
-      const prize = pool[Math.floor(Math.random() * pool.length)];
+      for (let k = order.indexOf(rarity); !pool.length && k < order.length; k++) { rarity = order[k]; pool = prizeItems.filter(it => rarityOf(it) === rarity); }
+      if (!pool.length) { pool = prizeItems; rarity = rarityOf(pool[0]); }
+      // สุ่มถ่วงน้ำหนักรายชิ้น (ตั้งในแอดมิน ค่าเริ่มต้น 1)
+      const W = (S.gacha && S.gacha.weights) || {};
+      const wOf = it => { const w = Number(W[it.id]); return isNaN(w) || W[it.id] === '' || W[it.id] == null ? 1 : Math.max(0, w); };
+      let tw = pool.reduce((a, it) => a + wOf(it), 0), roll = Math.random() * tw, prize = pool[pool.length - 1];
+      if (tw <= 0) prize = pool[Math.floor(Math.random() * pool.length)];
+      else for (const it of pool) { roll -= wOf(it); if (roll < 0) { prize = it; break; } }
       const dup = owned.has(String(prize.id));
       const refund = dup ? Math.floor(price / 2) : 0;
       const newCoins = (st.coins || 0) - price + refund;
