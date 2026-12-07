@@ -307,7 +307,7 @@
             </div>
 
             <!-- Game Cards Stack -->
-            <div class="space-y-3" id="admin-games-container">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5" id="admin-games-container">
                 <div class="p-8 text-center text-xs text-slate-500 bg-white rounded-2xl border border-slate-100">
                     กำลังโหลดข้อมูลเกม...
                 </div>
@@ -471,7 +471,7 @@
                 </button>
                 <input type="text" id="search-game" placeholder="ค้นหาชื่อเกม..." onkeyup="filterManageGames()" class="w-full px-3 py-2 border rounded-lg text-xs">
                 <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
-                    <div class="max-h-[60vh] overflow-y-auto" id="manage-games-list">
+                    <div class="max-h-[60vh] overflow-y-auto p-2 grid grid-cols-2 md:grid-cols-3 gap-2" id="manage-games-list">
                         <div class="p-4 text-center text-xs text-slate-500">กำลังโหลด...</div>
                     </div>
                 </div>
@@ -769,9 +769,10 @@
                 <button onclick="closeModal('modal-manage-items'); setTimeout(() => openModal('modal-add-item'), 300);" class="...คลาสสีฟ้าเดิมของคุณครู...">
                     + เพิ่มของชิ้นใหม่
                 </button>
+                <div id="shop-tabs" class="flex gap-2 overflow-x-auto pb-1"></div>
                 <input type="text" id="search-item" placeholder="ค้นหาชื่อไอเทม..." onkeyup="filterManageItems()" class="w-full px-3 py-2 border rounded-lg text-xs">
                 <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
-                    <div class="max-h-[60vh] overflow-y-auto" id="manage-items-list">
+                    <div class="max-h-[60vh] overflow-y-auto p-2 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2" id="manage-items-list">
                         <div class="p-4 text-center text-xs text-slate-500">กำลังโหลด...</div>
                     </div>
                 </div>
@@ -1202,7 +1203,7 @@
     // ==========================================
     async function adminLoadGames() {
         const container = document.getElementById('admin-games-container');
-        container.innerHTML = '<div class="p-8 text-center text-xs text-slate-500 bg-white rounded-2xl border border-slate-100">กำลังโหลดข้อมูลเกม...</div>';
+        container.innerHTML = '<div class="col-span-full p-8 text-center text-xs text-slate-500 bg-white rounded-2xl border border-slate-100">กำลังโหลดข้อมูลเกม...</div>';
         try {
             const { data: games, error } = await supabaseClient.from('games').select('*').order('created_at', { ascending: false });
             if (error) throw error;
@@ -1222,22 +1223,22 @@
                 const cardOpacity = isActive ? '' : 'opacity-70 grayscale-[20%]';
                 const gameEncoded = encodeURIComponent(JSON.stringify(game));
 
+                const cover = game.cover_image
+                    ? `<img src="${game.cover_image}" class="w-full h-full object-cover" loading="lazy">`
+                    : `<div class="w-full h-full flex items-center justify-center text-3xl text-admin-blue bg-blue-50"><i class="fa-solid fa-gamepad"></i></div>`;
                 container.innerHTML += `
-                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 ${cardOpacity} transition-all">
-                    <div class="flex justify-between items-start mb-3">
-                        <div class="flex gap-3 w-3/4">
-                            <div class="w-12 h-12 rounded-xl bg-blue-50 text-admin-blue flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-gamepad"></i></div>
-                            <div>
-                                <h4 class="text-sm font-bold text-slate-800 leading-tight truncate">${game.game_name}</h4>
-                                <p class="text-[10px] text-slate-400 mt-1 line-clamp-1">${game.description || 'ไม่มีคำอธิบาย'}</p>
-                            </div>
-                        </div>
-                        ${statusBadge}
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 ${cardOpacity} overflow-hidden flex flex-col">
+                    <div class="relative aspect-[4/3] bg-slate-100">
+                        ${cover}
+                        <div class="absolute top-1 right-1">${statusBadge}</div>
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="alert('ระบบตั้งค่าด่านย่อยอยู่ในแผนพัฒนาเฟสต่อไปครับ')" class="flex-1 py-1.5 rounded-lg border text-xs font-bold text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-gear"></i> ตั้งค่าด่าน</button>
-                        <button onclick="editGame('${gameEncoded}')" class="flex-1 py-1.5 rounded-lg bg-admin-blue text-white text-xs font-bold hover:bg-admin-darkblue"><i class="fa-solid fa-pen"></i> แก้ไข</button>
-                        <button onclick="deleteGame('${game.id}', '${game.game_name}')" class="w-9 shrink-0 py-1.5 rounded-lg bg-red-50 text-red-500 text-xs hover:bg-red-100" title="ลบเกมนี้"><i class="fa-solid fa-trash"></i></button>
+                    <div class="p-2 flex-1 flex flex-col">
+                        <h4 class="text-xs font-bold text-slate-800 leading-tight line-clamp-2 min-h-[2rem]">${game.game_name}</h4>
+                        <div class="flex gap-1 mt-2">
+                            <button onclick="alert('ระบบตั้งค่าด่านย่อยอยู่ในแผนพัฒนาเฟสต่อไปครับ')" class="flex-1 py-1 rounded-lg border text-[10px] font-bold text-slate-600 hover:bg-slate-50" title="ตั้งค่าด่าน"><i class="fa-solid fa-gear"></i></button>
+                            <button onclick="editGame('${gameEncoded}')" class="flex-[2] py-1 rounded-lg bg-admin-blue text-white text-[10px] font-bold hover:bg-admin-darkblue"><i class="fa-solid fa-pen"></i> แก้ไข</button>
+                            <button onclick="deleteGame('${game.id}', '${game.game_name}')" class="w-7 shrink-0 py-1 rounded-lg bg-red-50 text-red-500 text-[10px] hover:bg-red-100" title="ลบเกมนี้"><i class="fa-solid fa-trash"></i></button>
+                        </div>
                     </div>
                 </div>`;
             });
@@ -1355,7 +1356,7 @@
 
     function renderManageGames(list) {
         const container = document.getElementById('manage-games-list');
-        container.innerHTML = list.length === 0 ? '<div class="p-4 text-center text-xs text-slate-500">ยังไม่มีเกม</div>' : '';
+        container.innerHTML = list.length === 0 ? '<div class="col-span-full p-4 text-center text-xs text-slate-500">ยังไม่มีเกม</div>' : '';
         list.forEach(game => {
             const encodedGame = encodeURIComponent(JSON.stringify(game));
             const isActive = game.is_active;
@@ -1363,15 +1364,19 @@
             const toggleDot = isActive ? 'translate-x-5' : 'translate-x-1';
             
             container.innerHTML += `
-            <div class="flex justify-between items-center p-3 border-b hover:bg-slate-50 ${isActive ? '' : 'opacity-70'}">
-                <div class="flex-1 pr-2">
-                    <h4 class="text-xs font-bold truncate">${game.game_name}</h4>
-                    <p class="text-[9px] text-slate-500 truncate">${game.game_url}</p>
+            <div class="border rounded-xl p-2 bg-white ${isActive ? '' : 'opacity-60'} flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-lg overflow-hidden bg-blue-50 shrink-0 flex items-center justify-center text-admin-blue">${game.cover_image ? `<img src="${game.cover_image}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-gamepad"></i>'}</div>
+                    <div class="min-w-0">
+                        <h4 class="text-xs font-bold leading-tight line-clamp-2">${game.game_name}</h4>
+                        <p class="text-[9px] text-slate-400 truncate">${game.game_url}</p>
+                    </div>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
-                    <button onclick="editGame('${encodedGame}')" class="text-admin-blue"><i class="fa-solid fa-pen"></i></button>
-                    <button onclick="deleteGame('${game.id}', '${game.game_name}')" class="text-red-400"><i class="fa-solid fa-trash"></i></button>
-                    <div class="w-px h-4 bg-slate-200 mx-1"></div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button onclick="editGame('${encodedGame}')" class="text-admin-blue"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deleteGame('${game.id}', '${game.game_name}')" class="text-red-400"><i class="fa-solid fa-trash"></i></button>
+                    </div>
                     <button onclick="toggleGameStatus('${game.id}', ${isActive})" class="w-10 h-5 rounded-full ${toggleBg} relative">
                         <span class="w-3.5 h-3.5 bg-white rounded-full absolute top-[3px] left-0 ${toggleDot} transition-transform"></span>
                     </button>
@@ -1671,90 +1676,51 @@
     // 8. ระบบร้านค้า (Items)
     // ==========================================
     let allManageItems = [];
-    // ฟังก์ชันโหลดข้อมูลในหน้าจัดการคลังไอเทม
+    let shopTab = 'all';
+    const SHOP_TABS = [['all','ทั้งหมด'],['item','🎒 ไอเทม'],['avatar','🧑 ตัวละคร'],['pet','🐾 สัตว์เลี้ยง'],['theme','🖼️ พื้นหลัง']];
     async function loadManageItems() {
         const container = document.getElementById('manage-items-list');
-        container.innerHTML = '<div class="text-center text-slate-500 text-sm py-4">กำลังโหลดข้อมูล...</div>';
-        
+        container.innerHTML = '<div class="col-span-full text-center text-slate-500 text-sm py-4">กำลังโหลดข้อมูล...</div>';
         try {
             const { data: items, error } = await supabaseClient.from('items').select('*').order('created_at', { ascending: false });
             if (error) throw error;
-            
-            if (items.length === 0) {
-                container.innerHTML = '<div class="text-center text-slate-500 text-sm py-4">ยังไม่มีไอเทมในระบบ</div>';
-                return;
-            }
-
-            container.innerHTML = '';
-            items.forEach(item => {
-                const encodedItem = encodeURIComponent(JSON.stringify(item));
-                
-                // 🟢 1. เพิ่มตัวเช็คตรงนี้ครับ: ถ้าเป็นลิงก์ให้แปลงเป็น <img> ถ้าไม่ใช่ก็ให้เป็นข้อความปกติ
-                let iconHtml = (item.image_icon || '').startsWith('http') 
-                    ? `<img src="${item.image_icon}" class="w-full h-full object-contain rounded-lg drop-shadow-sm">`
-                    : `<span class="text-2xl">${item.image_icon || '❓'}</span>`;
-
-                container.innerHTML += `
-                <div class="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md transition">
-                    <div class="flex items-center gap-3">
-                        
-                        <!-- 🟢 2. เปลี่ยนจุดที่แสดงรูป ให้เรียกใช้ ${iconHtml} แทน -->
-                        <div class="w-12 h-12 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-center overflow-hidden shrink-0">
-                            ${iconHtml}
-                        </div>
-                        
-                        <div>
-                            <div class="flex items-center gap-1.5 mb-0.5">
-                                <h4 class="font-bold text-slate-800 text-sm line-clamp-1">${item.item_name}</h4>
-                                <span class="bg-blue-100 text-blue-700 text-[9px] font-bold px-1.5 py-0.5 rounded">${item.item_type}</span>
-                            </div>
-                            <div class="flex items-center gap-3 text-[10px] font-medium">
-                                <span class="text-amber-500 bg-amber-50 px-1.5 py-0.5 rounded">🪙 ${item.price_coins}</span>
-                                <span class="text-cyan-500 bg-cyan-50 px-1.5 py-0.5 rounded">💎 ${item.price_diamonds}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="editItem('${encodedItem}')" class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center justify-center transition" title="แก้ไข">
-                            <i class="fa-solid fa-pen text-xs"></i>
-                        </button>
-                        <button onclick="deleteItem('${item.id}', '${item.item_name}')" class="w-8 h-8 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition" title="ลบ">
-                            <i class="fa-solid fa-trash text-xs"></i>
-                        </button>
-                        
-                        <!-- สวิตช์เปิดปิดสถานะ -->
-                        <label class="relative inline-flex items-center cursor-pointer ml-1">
-                            <input type="checkbox" class="sr-only peer" ${item.is_active ? 'checked' : ''} onchange="toggleItemStatus('${item.id}', ${item.is_active})">
-                            <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-                        </label>
-                    </div>
-                </div>
-                `;
-            });
+            allManageItems = items || [];
+            filterManageItems();
         } catch(err) {
-            container.innerHTML = '<div class="text-center text-rose-500 text-sm py-4">❌ โหลดข้อมูลไม่สำเร็จ</div>';
+            container.innerHTML = '<div class="col-span-full text-center text-rose-500 text-sm py-4">❌ โหลดข้อมูลไม่สำเร็จ</div>';
         }
     }
 
+    function setShopTab(t) { shopTab = t; filterManageItems(); }
+
     function renderManageItems(list) {
         const container = document.getElementById('manage-items-list');
-        container.innerHTML = list.length === 0 ? '<div class="p-4 text-center text-xs text-slate-500">ยังไม่มีไอเทม</div>' : '';
+        const tabs = document.getElementById('shop-tabs');
+        if (tabs) tabs.innerHTML = SHOP_TABS.map(([k, l]) => {
+            const n = k === 'all' ? allManageItems.length : allManageItems.filter(i => i.item_type === k).length;
+            return `<button onclick="setShopTab('${k}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${shopTab === k ? 'bg-admin-blue text-white' : 'bg-white border text-slate-600'}">${l} (${n})</button>`;
+        }).join('');
+        container.innerHTML = list.length === 0 ? '<div class="col-span-full p-4 text-center text-xs text-slate-500">ไม่มีรายการในหมวดนี้</div>' : '';
         list.forEach(item => {
             const isActive = item.is_active;
             const toggleBg = isActive ? 'bg-emerald-500' : 'bg-slate-300';
             const toggleDot = isActive ? 'translate-x-5' : 'translate-x-1';
-            
+            const icon = (item.image_icon || '').startsWith('http')
+                ? `<img src="${item.image_icon}" class="w-full h-full object-contain" loading="lazy">`
+                : `<span class="text-3xl">${item.image_icon || '❓'}</span>`;
             container.innerHTML += `
-            <div class="flex justify-between items-center p-3 border-b hover:bg-slate-50 ${isActive ? '' : 'opacity-70'}">
-                <div class="text-2xl w-8 text-center shrink-0 mr-2">${item.image_icon}</div>
-                <div class="flex-1 pr-2">
-                    <h4 class="text-xs font-bold">${item.item_name} <span class="text-[9px] bg-sky-50 text-sky-500 px-1 rounded">${item.item_type}</span></h4>
-                    <p class="text-[9px] text-slate-500">🪙 ${item.price_coins} | 💎 ${item.price_diamonds}</p>
+            <div class="border rounded-xl p-2 bg-white flex flex-col gap-1.5 ${isActive ? '' : 'opacity-60'}">
+                <div class="aspect-square rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden">${icon}</div>
+                <h4 class="text-xs font-bold leading-tight line-clamp-2 min-h-[2rem]">${item.item_name}</h4>
+                <div class="flex items-center gap-1 text-[10px] font-medium">
+                    <span class="text-amber-500 bg-amber-50 px-1 rounded">🪙 ${item.price_coins}</span>
+                    <span class="text-cyan-500 bg-cyan-50 px-1 rounded">💎 ${item.price_diamonds}</span>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
-                    <button onclick="editItem('${encodeURIComponent(JSON.stringify(item))}')" class="text-admin-blue"><i class="fa-solid fa-pen"></i></button>
-                    <button onclick="deleteItem('${item.id}', '${item.item_name}')" class="text-red-400"><i class="fa-solid fa-trash"></i></button>
-                    <div class="w-px h-4 bg-slate-200 mx-1"></div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button onclick="editItem('${encodeURIComponent(JSON.stringify(item))}')" class="text-admin-blue"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deleteItem('${item.id}', '${item.item_name}')" class="text-red-400"><i class="fa-solid fa-trash"></i></button>
+                    </div>
                     <button onclick="toggleItemStatus('${item.id}', ${isActive})" class="w-10 h-5 rounded-full ${toggleBg} relative">
                         <span class="w-3.5 h-3.5 bg-white rounded-full absolute top-[3px] left-0 ${toggleDot} transition-transform"></span>
                     </button>
@@ -1764,11 +1730,9 @@
     }
 
     function filterManageItems() {
-        const q = document.getElementById('search-item').value.toLowerCase();
-        renderManageItems(allManageItems.filter(item => item.item_name.toLowerCase().includes(q)));
+        const q = (document.getElementById('search-item').value || '').toLowerCase();
+        renderManageItems(allManageItems.filter(item => (shopTab === 'all' || item.item_type === shopTab) && item.item_name.toLowerCase().includes(q)));
     }
-
-        
 
     async function toggleItemStatus(id, currentStatus) {
         try {

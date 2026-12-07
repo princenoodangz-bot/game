@@ -22,6 +22,7 @@
     ai: {
       style: 'Cute chibi voxel / blocky 3D cartoon style like a kids educational game, bright saturated colors, soft lighting, thick clean outlines, friendly and playful, high detail, consistent art style.',
       reference_url: '',
+      skin_refs: {},
       model: 'gpt-image-1',
       transparent_items: true
     }
@@ -517,20 +518,41 @@
     const vis = aiVisible();
     const sel = aiRows.filter(r => r.checked).length;
     const counts = { item: 0, skin: 0, game: 0, scene: 0 }; aiRows.forEach(r => counts[r.type]++);
-    const rows = vis.map(r => {
+    const card = r => {
       const idx = aiRows.indexOf(r);
-      const img = isUrl(r.image) ? `<img src="${esc(r.image)}" class="w-14 h-14 object-contain rounded-lg bg-slate-50 border">` : `<div class="w-14 h-14 rounded-lg bg-slate-50 border flex items-center justify-center text-2xl">${esc(r.image || '❔')}</div>`;
-      const vers = r.versions.length ? `<select data-ver="${idx}" class="mt-1 w-full px-2 py-1 border rounded-lg text-[11px]"><option value="">↩ เวอร์ชันเก่า (${r.versions.length})</option>${r.versions.map((v, k) => `<option value="${k}">${new Date(v.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</option>`).join('')}</select>` : '';
-      return `<tr class="border-t align-top ${r.checked ? 'bg-sky-50' : ''}">
-        <td class="p-2"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-5 h-5 rounded mt-4"></td>
-        <td class="p-2">${img}</td>
-        <td class="p-2 min-w-[140px]"><div class="text-sm font-bold">${esc(r.name)}</div><div class="text-[11px] text-slate-400">${esc(r.sub)}</div>${vers}</td>
-        <td class="p-2 w-full"><textarea data-prompt="${idx}" rows="2" class="w-full px-2 py-1.5 border rounded-lg text-xs">${esc(r.prompt)}</textarea></td>
-        <td class="p-2 text-center whitespace-nowrap">
-          <button data-gen="${idx}" class="px-3 py-2 rounded-xl text-xs font-bold text-white ${r.versions.length || isUrl(r.image) ? 'bg-violet-500' : 'bg-sky-500'}">${r.versions.length || isUrl(r.image) ? '🔄 สร้างใหม่' : '✨ สร้าง'}</button>
-          <div class="text-[11px] mt-1 ${/❌/.test(r.status) ? 'text-rose-500' : 'text-slate-500'}">${esc(r.status)}</div>
-        </td></tr>`;
-    }).join('');
+      const wide = r.type === 'game' || r.type === 'scene';
+      const chk = 'background-image:linear-gradient(45deg,#e2e8f0 25%,transparent 25%,transparent 75%,#e2e8f0 75%),linear-gradient(45deg,#e2e8f0 25%,transparent 25%,transparent 75%,#e2e8f0 75%);background-size:12px 12px;background-position:0 0,6px 6px';
+      const imgCls = `w-full ${wide ? 'aspect-[4/3] object-cover' : 'aspect-square object-contain'} rounded-lg bg-slate-50 border`;
+      const img = isUrl(r.image) ? `<img src="${esc(r.image)}" class="${imgCls}" loading="lazy" style="${chk}">` : `<div class="${wide ? 'aspect-[4/3]' : 'aspect-square'} w-full rounded-lg bg-slate-50 border flex items-center justify-center text-3xl text-slate-300">${esc(r.image || '❔')}</div>`;
+      const vers = r.versions.length ? `<select data-ver="${idx}" class="w-full px-1 py-1 border rounded-lg text-[10px]"><option value="">↩ เวอร์ชันเก่า (${r.versions.length})</option>${r.versions.map((v, k) => `<option value="${k}">${new Date(v.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</option>`).join('')}</select>` : '';
+      const has = r.versions.length || isUrl(r.image);
+      const isRef = r.type === 'skin' && r.image && S.ai.skin_refs && S.ai.skin_refs[r.sub] === r.image;
+      return `<div class="border rounded-xl p-2 bg-white flex flex-col gap-1.5 ${r.checked ? 'ring-2 ring-sky-400' : ''}">
+        <div class="flex items-start gap-1.5"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-4 h-4 rounded mt-0.5 shrink-0"><div class="min-w-0"><div class="text-xs font-bold leading-tight line-clamp-2">${esc(r.name)}</div>${r.type === 'skin' ? '' : `<div class="text-[10px] text-slate-400 truncate">${esc(r.sub)}</div>`}</div></div>
+        ${img}
+        <textarea data-prompt="${idx}" rows="2" class="w-full px-1.5 py-1 border rounded-lg text-[10px]">${esc(r.prompt)}</textarea>
+        ${vers}
+        <button data-gen="${idx}" class="py-1.5 rounded-lg text-xs font-bold text-white ${has ? 'bg-violet-500' : 'bg-sky-500'}">${has ? '🔄 สร้างใหม่' : '✨ สร้างด้วย AI'}</button>
+        ${r.type === 'skin' && isUrl(r.image) ? `<button data-setref="${idx}" class="py-1 rounded-lg text-[10px] font-bold ${isRef ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${isRef ? '✅ เป็นต้นฉบับสายนี้' : '📌 ใช้เป็นต้นฉบับสาย'}</button>` : ''}
+        <div class="text-[10px] ${/❌/.test(r.status) ? 'text-rose-500' : 'text-slate-500'} empty:hidden">${esc(r.status)}</div>
+      </div>`;
+    };
+    const gridCls = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-2';
+    let rows;
+    if (aiFilter === 'skin') {
+      const groups = {}; vis.forEach(r => (groups[r.sub || '-'] = groups[r.sub || '-'] || []).push(r));
+      rows = Object.keys(groups).map(cls => {
+        groups[cls].sort((x, y) => (+x.raw.level || 0) - (+y.raw.level || 0));
+        const ref = skinRefFor(groups[cls][0]);
+        return `<div class="mb-3"><div class="flex flex-wrap items-center gap-2 px-2 py-1.5 bg-slate-100 rounded-xl">
+          <div class="text-sm font-bold">🧑 สาย ${esc(cls)} <span class="text-[11px] font-normal text-slate-500">(${groups[cls].length} เลเวล)</span></div>
+          ${ref ? `<img src="${esc(ref)}" class="w-9 h-9 object-contain rounded bg-white border" title="รูปต้นฉบับที่ AI ใช้"><span class="text-[10px] text-slate-500">ต้นฉบับ</span>` : '<span class="text-[10px] text-rose-500">ยังไม่มีรูปต้นฉบับ (ใช้รูปต้นแบบกลางแทน)</span>'}
+          <button data-sheet="${esc(cls)}" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-violet-500" ${aiBusy ? 'disabled' : ''}>🧩 สร้างทั้งสาย (ภาพเดียว แล้วตัดแบ่ง)</button>
+        </div><div class="${gridCls}">${groups[cls].map(card).join('')}</div></div>`;
+      }).join('');
+    } else {
+      rows = `<div class="${gridCls}">${vis.map(card).join('')}</div>`;
+    }
     return `<div class="grid md:grid-cols-3 gap-3">
       <div class="md:col-span-2 bg-white rounded-2xl border p-3">
         <label class="text-sm font-bold text-slate-700">สไตล์กลาง (ใช้กับทุกรูป)</label>
@@ -565,9 +587,7 @@
       <button id="ai-run" class="px-4 py-2 rounded-xl text-sm font-bold text-white ${aiBusy ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-500 to-violet-500'}" ${aiBusy ? 'disabled' : ''}>✨ สร้างรูปที่เลือก (${sel})</button>
       ${aiBusy ? '<button id="ai-stop" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white">⏹ หยุด</button>' : ''}
     </div>
-    <div class="bg-white rounded-2xl border overflow-x-auto mt-1">
-      <table class="w-full">${rows || '<tr><td class="p-6 text-center text-slate-400 text-sm">ไม่มีรายการ</td></tr>'}</table>
-    </div>`;
+    <div class="mt-1">${vis.length ? rows : '<div class="p-6 text-center text-slate-400 text-sm bg-white rounded-2xl border">ไม่มีรายการ</div>'}</div>`;
   }
 
   function bindAi() {
@@ -595,6 +615,9 @@
     document.querySelectorAll('[data-chk]').forEach(x => x.onchange = () => { aiRows[+x.dataset.chk].checked = x.checked; render(); });
     document.querySelectorAll('[data-prompt]').forEach(t => t.onchange = () => savePrompt(aiRows[+t.dataset.prompt], t.value));
     document.querySelectorAll('[data-gen]').forEach(b => b.onclick = () => runBatch([aiRows[+b.dataset.gen]]));
+    document.querySelectorAll('[data-setref]').forEach(b => b.onclick = async () => { const r = aiRows[+b.dataset.setref]; readForm(); S.ai.skin_refs = S.ai.skin_refs || {}; S.ai.skin_refs[r.sub] = r.image; await saveSettings(); });
+    document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => generateSheet(b.dataset.sheet));
+
     document.querySelectorAll('[data-ver]').forEach(sel => sel.onchange = () => {
       const r = aiRows[+sel.dataset.ver]; const v = r.versions[+sel.value];
       if (v && confirm('ใช้รูปเวอร์ชันนี้แทนรูปปัจจุบัน?')) applyImage(r, v.image_url).then(() => { toast('เปลี่ยนรูปแล้ว'); render(); });
@@ -655,6 +678,15 @@
     return COVER_PROMPTS[k2.toLowerCase()] || null;
   }
 
+  // รูปต้นฉบับของสกินสายหนึ่ง: ที่ครูกดเลือกไว้ → รูปเลเวลต่ำสุดของสาย → รูปต้นแบบกลาง
+  function skinRefFor(r) {
+    const cls = r.sub;
+    const pinned = S.ai.skin_refs && S.ai.skin_refs[cls];
+    if (pinned) return pinned;
+    const mine = aiRows.filter(x => x.type === 'skin' && x.sub === cls && isUrl(x.image)).sort((a, b) => (+a.raw.level || 0) - (+b.raw.level || 0));
+    return (mine[0] && mine[0].image) || S.ai.reference_url || '';
+  }
+
   function buildPrompt(r) {
     const A = S.ai;
     if (r.themeKey) return r.prompt;
@@ -668,6 +700,9 @@
     if (r.type === 'game' && r.cover) {
       const refc = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
       return `${A.style}${refc}\n${COVER_STYLE}\nTitle text (Thai, spell exactly): "${r.cover[0]}". Scene: ${r.cover[1]}.`;
+    }
+    if (r.type === 'skin' && skinRefFor(r)) {
+      return `${A.style}\nRedraw the SAME character shown in the reference image: identical face, hair, skin tone, body proportions, pose and art style. Only change the outfit, equipment and effects to match this level. ${kind}.\nLevel outfit: ${r.prompt}`;
     }
     const ref = A.reference_url ? ' Match the art style, proportions, colors and rendering of the reference image exactly, but draw a NEW subject.' : '';
     return `${A.style}${ref}\n${kind}.\nSubject: ${r.prompt}`;
@@ -692,7 +727,7 @@
     const transparent = !wide && S.ai.transparent_items;
     const resp = await fetch('/api/generate-image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: S.ai.reference_url || '', model: S.ai.model || 'gpt-image-1', transparent, size: r.portrait ? '1024x1536' : (wide ? '1536x1024' : '1024x1024') })
+      body: JSON.stringify({ username: cred.u, password: cred.p, prompt: buildPrompt(r), referenceUrl: (r.type === 'skin' ? skinRefFor(r) : S.ai.reference_url) || '', model: S.ai.model || 'gpt-image-1', transparent, size: r.portrait ? '1024x1536' : (wide ? '1536x1024' : '1024x1024') })
     });
     const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
     if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
@@ -709,6 +744,88 @@
       if (data) r.versions.unshift(data);
     } catch (e) { /* ยังไม่ได้รัน SQL: ไม่มีประวัติ แต่รูปใช้ได้แล้ว */ }
     r.status = '✅ เสร็จ';
+  }
+
+  // ---- สร้างทั้งสายเป็นภาพเดียว แล้วตัดแบ่งใส่แต่ละเลเวล ----
+  function loadImg(blob) { return new Promise((ok, no) => { const u = URL.createObjectURL(blob); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = no; im.src = u; }); }
+  function runsOf(arr, minGap, minLen) {
+    const out = []; let st = -1, last = -1;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i]) { if (st < 0) st = i; last = i; }
+      else if (st >= 0 && i - last > minGap) { if (last - st + 1 >= minLen) out.push([st, last]); st = -1; }
+    }
+    if (st >= 0 && last - st + 1 >= minLen) out.push([st, last]);
+    return out;
+  }
+  // ตัดภาพ R แถว × C คอลัมน์ ตามตำแหน่งตัวละครจริง (ถ้าแยกไม่ได้ จะตัดเท่าๆ กัน)
+  async function cropSheet(blob, R, C) {
+    const im = await loadImg(blob); const W = im.width, H = im.height;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+    const px = cx.getImageData(0, 0, W, H).data;
+    const solid = (x, y) => px[(y * W + x) * 4 + 3] > 24;
+    const rowHas = new Array(H).fill(false);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) if (solid(x, y)) { rowHas[y] = true; break; }
+    let bands = runsOf(rowHas, 6, Math.round(H * 0.05));
+    if (bands.length !== R) bands = Array.from({ length: R }, (_, i) => [Math.round(i * H / R), Math.round((i + 1) * H / R) - 1]);
+    const cells = [];
+    for (const [y0, y1] of bands) {
+      const colHas = new Array(W).fill(false);
+      for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y += 2) if (solid(x, y)) { colHas[x] = true; break; }
+      let cols = runsOf(colHas, 6, Math.round(W * 0.03));
+      if (cols.length !== C) cols = Array.from({ length: C }, (_, i) => [Math.round(i * W / C), Math.round((i + 1) * W / C) - 1]);
+      for (const [x0, x1] of cols) cells.push([x0, y0, x1, y1]);
+    }
+    const outs = [];
+    for (const [x0, y0, x1, y1] of cells) {
+      let minX = x1, maxX = x0, minY = y1, maxY = y0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (solid(x, y)) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+      if (maxX < minX) { outs.push(null); continue; }
+      const w = maxX - minX + 1, h = maxY - minY + 1, S2 = 512, pad = 24, sc = Math.min((S2 - pad * 2) / w, (S2 - pad * 2) / h);
+      const o = document.createElement('canvas'); o.width = S2; o.height = S2;
+      const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high';
+      ox.drawImage(cv, minX, minY, w, h, (S2 - w * sc) / 2, S2 - pad - h * sc, w * sc, h * sc);
+      outs.push(await new Promise(ok => o.toBlob(ok, 'image/png')));
+    }
+    return outs;
+  }
+
+  async function generateSheet(cls) {
+    if (aiBusy) return;
+    readForm();
+    const list = aiRows.filter(r => r.type === 'skin' && r.sub === cls).sort((a, b) => (+a.raw.level || 0) - (+b.raw.level || 0));
+    if (!list.length) return;
+    const ref = skinRefFor(list[0]);
+    if (!ref && !confirm('สายนี้ยังไม่มีรูปต้นฉบับ AI จะวาดตัวละครใหม่เอง และแต่ละเลเวลอาจไม่เหมือนกัน ต้องการทำต่อไหม?')) return;
+    if (!confirm(`สร้างภาพเดียว ${list.length} เลเวลของสาย "${cls}" แล้วตัดใส่ทุกเลเวล (คิดค่าใช้จ่าย 1 รูป) รูปเดิมจะอยู่ในเวอร์ชันเก่าให้ย้อนกลับได้ ต้องการเริ่มไหม?`)) return;
+    const cred = getCred(); if (!cred) return;
+    const n = list.length, R = n > 5 ? 2 : 1, C = Math.ceil(n / R);
+    const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
+    const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
+    const prompt = `${S.ai.style}\n${refTxt}A character sprite sheet: ${n} full-body figures of the same character in a grid of ${R} row${R > 1 ? 's' : ''} and ${C} columns, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, clearly separated with empty space between them, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`;
+    aiBusy = true; list.forEach(r => r.status = '⏳ รอภาพรวม...'); render();
+    try {
+      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-1', transparent: true, size: '1536x1024' }) });
+      const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
+      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+      if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
+      const sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
+      const pieces = await cropSheet(sheet, R, C);
+      let okN = 0;
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i], blob = pieces[i];
+        if (!blob) { r.status = '❌ ตัดไม่ได้ (ช่องนี้ไม่มีตัวละคร)'; continue; }
+        const path = `ai/skin_${r.id.replace(/[^\w-]/g, '_')}_${Date.now()}.png`;
+        const up = await db().storage.from('items').upload(path, blob, { contentType: 'image/png' });
+        if (up.error) { r.status = '❌ ' + up.error.message; continue; }
+        const url = db().storage.from('items').getPublicUrl(path).data.publicUrl;
+        await applyImage(r, url);
+        try { const { data } = await db().from('image_versions').insert([{ target_type: 'skin', target_id: r.id, image_url: url, prompt: r.prompt }]).select().single(); if (data) r.versions.unshift(data); } catch (e) { }
+        r.status = '✅ เสร็จ'; okN++;
+      }
+      toast(`ตัดใส่เลเวลแล้ว ${okN}/${list.length} รูป`, okN === list.length);
+    } catch (e) { list.forEach(r => r.status = '❌ ' + e.message); toast('❌ ' + e.message, false); }
+    aiBusy = false; render();
   }
 
   async function runBatch(list) {
