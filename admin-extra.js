@@ -619,6 +619,7 @@
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
+      ${aiFilter === 'game' ? '<button id="ai-coversheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ติ๊ก 2-4 เกม)</button>' : ''}
       ${(aiFilter === 'item' || aiFilter === 'pet') ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
       <button id="ai-seed" class="px-3 py-2 rounded-xl text-sm font-bold bg-amber-100 text-amber-800 border border-amber-300">📦 นำเข้าชุดเริ่มต้น</button>
       <button id="ai-run" class="px-4 py-2 rounded-xl text-sm font-bold text-white ${aiBusy ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-500 to-violet-500'}" ${aiBusy ? 'disabled' : ''}>✨ สร้างรูปที่เลือก (${sel})</button>
@@ -655,6 +656,7 @@
     document.querySelectorAll('[data-setref]').forEach(b => b.onclick = async () => { const r = aiRows[+b.dataset.setref]; readForm(); S.ai.skin_refs = S.ai.skin_refs || {}; S.ai.skin_refs[r.sub] = r.image; await saveSettings(); });
     document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => generateSheet(b.dataset.sheet));
     if ($('ai-itemsheet')) $('ai-itemsheet').onclick = generateItemSheet;
+    if ($('ai-coversheet')) $('ai-coversheet').onclick = generateCoverSheet;
     if ($('ai-key-save')) $('ai-key-save').onclick = saveOpenAiKey;
     if ($('ai-key-status')) $('ai-key-status').onclick = checkOpenAiKey;
     if ($('ai-seed')) $('ai-seed').onclick = importStarterPack;
@@ -990,19 +992,20 @@
   function splitRows(n, R) { const out = []; let left = n; for (let i = 0; i < R; i++) { const c = Math.ceil(left / (R - i)); out.push(c); left -= c; } return out; }
 
   // แกนกลาง: สร้างภาพเดียวที่มีหลายชิ้น → ตัดแบ่ง → ใส่ให้แต่ละรายการ
-  async function sheetCore(list, ref, makePrompt) {
+  async function sheetCore(list, ref, makePrompt, opts) {
+    opts = opts || {};
     const cred = getCred(); if (!cred) return;
     const n = list.length, rowCounts = splitRows(n, n > 5 ? (n > 10 ? 3 : 2) : 1);
     const prompt = makePrompt(rowCounts);
     aiBusy = true; list.forEach(r => r.status = '⏳ รอภาพรวม...'); render();
     try {
-      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-2.5-flare', transparent: true, size: '1536x1024' }) });
+      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, prompt, referenceUrl: ref || '', model: S.ai.model || 'gpt-image-2.5-flare', transparent: !opts.grid, size: '1536x1024' }) });
       const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
       if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
       if (!resp.ok) throw new Error(out.error || 'สร้างไม่สำเร็จ');
       let sheet = await b64ToBlob(out.b64, out.format === 'png' ? 'image/png' : 'image/webp');
-      if (out.chroma) sheet = await removeChroma(sheet);
-      const pieces = await cropSheet(sheet, rowCounts);
+      if (out.chroma && !opts.grid) sheet = await removeChroma(sheet);
+      const pieces = opts.grid ? await gridCrop(sheet, 2, 2) : await cropSheet(sheet, rowCounts);
       let okN = 0;
       for (let i = 0; i < list.length; i++) {
         const r = list[i], blob = pieces[i];
@@ -1019,6 +1022,16 @@
     } catch (e) { list.forEach(r => r.status = '❌ ' + e.message); toast('❌ ' + e.message, false); }
     aiBusy = false; render();
   }
+  // ตัดภาพตารางเท่าๆ กัน (ใช้กับปกเกมที่เป็นภาพเต็มช่อง ไม่โปร่งใส) ตัดขอบเข้า 2% กันเส้นกั้น
+  async function gridCrop(blob, cols, rows) {
+    const im = await loadImg(blob), cw = im.width / cols, ch = im.height / rows, mx = Math.round(cw * 0.02), my = Math.round(ch * 0.02), out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const cv = document.createElement('canvas'), w = Math.round(cw) - mx * 2, h = Math.round(ch) - my * 2; cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(im, Math.round(c * cw) + mx, Math.round(r * ch) + my, w, h, 0, 0, w, h);
+      out.push(await new Promise(ok => cv.toBlob(ok, 'image/png')));
+    }
+    return out;
+  }
   const rowsText = rc => rc.length === 1 ? `one row of ${rc[0]}` : `${rc.length} rows with ${rc.join(', ')} figures (rows centered)`;
 
   async function generateSheet(cls) {
@@ -1032,6 +1045,21 @@
     const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
     const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
     await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, separated from the others by a very wide empty gap (at least one third of a figure's width); keep wings, auras, flames and magic effects close to the body so they never reach neighbouring figures, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
+  }
+
+  // สร้างปกเกมรวมภาพเดียว (2-4 เกม ตาราง 2x2)
+  async function generateCoverSheet() {
+    if (aiBusy) return;
+    readForm();
+    const list = aiRows.filter(r => r.type === 'game' && r.checked && r.cover);
+    if (list.length < 2) { toast('ติ๊กเลือกปกเกมอย่างน้อย 2 เกม', false); return; }
+    if (list.length > 4) { toast('เลือกได้ครั้งละไม่เกิน 4 เกม', false); return; }
+    if (!confirm(`สร้างภาพเดียวรวมปก ${list.length} เกม แล้วตัดใส่แต่ละเกม (คิดค่าใช้จ่าย 1 รูป) ชื่อภาษาไทยอาจสะกดเพี้ยนกว่าสร้างทีละใบ รูปเดิมจะอยู่ในเวอร์ชันเก่า ต้องการเริ่มไหม?`)) return;
+    const ref = S.ai.reference_url || '';
+    const pos = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+    const order = list.map((r, i) => `Panel ${pos[i]}: title text (Thai, spell exactly) "${r.cover[0]}". Scene: ${r.cover[1]}.`).join(' ');
+    const refTxt = ref ? 'Match the art style, proportions, colors and rendering of the reference image exactly, but draw NEW subjects. ' : '';
+    await sheetCore(list, ref, () => `${S.ai.style}\n${refTxt}${COVER_STYLE}\nOne image divided into a 2x2 grid of 4 equal rectangular panels (2 columns, 2 rows), each panel is a separate complete full-bleed game cover with its own title, separated by a thin straight white line, nothing crossing between panels. ${order}${list.length < 4 ? ' Leave any unused panel plain solid white.' : ''}`, { grid: true });
   }
 
   // สร้างรวมภาพเดียวสำหรับไอเทม/สัตว์เลี้ยงที่ติ๊กเลือก (2-12 ชิ้น)
