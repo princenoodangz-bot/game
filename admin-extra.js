@@ -619,6 +619,7 @@
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
+      ${aiFilter === 'avatar' ? '<button id="ai-copyskin" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🔁 ใช้รูปสกินเลเวลต่ำสุดเป็นรูปในร้าน</button>' : ''}
       ${aiFilter === 'game' ? '<button id="ai-coversheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ติ๊ก 2-4 เกม)</button>' : ''}
       ${(aiFilter === 'item' || aiFilter === 'pet') ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
       <button id="ai-seed" class="px-3 py-2 rounded-xl text-sm font-bold bg-amber-100 text-amber-800 border border-amber-300">📦 นำเข้าชุดเริ่มต้น</button>
@@ -657,6 +658,7 @@
     document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => generateSheet(b.dataset.sheet));
     if ($('ai-itemsheet')) $('ai-itemsheet').onclick = generateItemSheet;
     if ($('ai-coversheet')) $('ai-coversheet').onclick = generateCoverSheet;
+    if ($('ai-copyskin')) $('ai-copyskin').onclick = copySkinToShop;
     if ($('ai-key-save')) $('ai-key-save').onclick = saveOpenAiKey;
     if ($('ai-key-status')) $('ai-key-status').onclick = checkOpenAiKey;
     if ($('ai-seed')) $('ai-seed').onclick = importStarterPack;
@@ -1045,6 +1047,23 @@
     const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
     const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
     await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, separated from the others by a very wide empty gap (at least one third of a figure's width); keep wings, auras, flames and magic effects close to the body so they never reach neighbouring figures, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
+  }
+
+  // คัดลอกรูปสกินเลเวลต่ำสุดของแต่ละคลาส มาเป็นรูปตัวละครในร้าน (ไม่เสียค่าสร้างรูป)
+  async function copySkinToShop() {
+    if (aiBusy) return;
+    const pairs = [];
+    aiRows.filter(r => r.type === 'item' && rowCat(r) === 'avatar').forEach(r => {
+      const sk = aiRows.filter(x => x.type === 'skin' && x.sub === r.name && isUrl(x.image)).sort((a, b) => (+a.raw.level || 0) - (+b.raw.level || 0))[0];
+      if (sk) pairs.push([r, sk]);
+    });
+    if (!pairs.length) { toast('ยังไม่มีรูปสกินของตัวละครในร้านเลย สร้างสกินก่อน', false); return; }
+    if (!confirm(`ใช้รูปสกินเลเวลต่ำสุดเป็นรูปในร้านให้ ${pairs.length} ตัวละคร (${pairs.map(p => p[0].name).join(', ')}) รูปเดิมในร้านจะถูกแทนที่ ต้องการทำต่อไหม?`)) return;
+    let ok = 0;
+    for (const [r, sk] of pairs) {
+      try { await applyImage(r, sk.image); r.status = '✅ ใช้รูปสกินแล้ว'; ok++; } catch (e) { r.status = '❌ ' + e.message; }
+    }
+    render(); toast(`ใช้รูปสกินเป็นรูปในร้านแล้ว ${ok}/${pairs.length} ตัว`, ok === pairs.length);
   }
 
   // สร้างปกเกมรวมภาพเดียว (2-4 เกม ตาราง 2x2)
