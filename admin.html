@@ -770,6 +770,7 @@
                     + เพิ่มของชิ้นใหม่
                 </button>
                 <div id="shop-tabs" class="flex gap-2 overflow-x-auto pb-1"></div>
+                <div class="flex gap-2 mt-2"><button onclick="bulkShopActive(true)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-white">🟢 เปิดขายทั้งหมวดนี้</button><button onclick="bulkShopActive(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border text-slate-600">⚪ ปิดขายทั้งหมวดนี้</button></div>
                 <input type="text" id="search-item" placeholder="ค้นหาชื่อไอเทม..." onkeyup="filterManageItems()" class="w-full px-3 py-2 border rounded-lg text-xs">
                 <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
                     <div class="max-h-[60vh] overflow-y-auto p-2 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2" id="manage-items-list">
@@ -1740,6 +1741,17 @@
             await supabaseClient.from('items').update({ is_active: !currentStatus }).eq('id', id);
             loadManageItems(); updateDashboardStats();
         } catch(err) {}
+    }
+
+    // เปิด/ปิดขายทั้งหมวดที่เลือกอยู่ (ตามแท็บและคำค้นหา)
+    async function bulkShopActive(on) {
+        const q = (document.getElementById('search-item').value || '').toLowerCase();
+        const list = allManageItems.filter(item => (shopTab === 'all' || item.item_type === shopTab) && item.item_name.toLowerCase().includes(q) && !!item.is_active !== on);
+        if (!list.length) { alert('ไม่มีรายการที่ต้องเปลี่ยนในหมวดนี้'); return; }
+        if (!confirm((on ? 'เปิดขาย' : 'ปิดขาย') + ' ' + list.length + ' รายการ (มีผลกับนักเรียนทันที)\n' + list.map(i => i.item_name).join(', ') + '\n\nต้องการทำต่อไหม?')) return;
+        const { error } = await supabaseClient.from('items').update({ is_active: on }).in('id', list.map(i => i.id));
+        if (error) { alert('ไม่สำเร็จ: ' + error.message); return; }
+        loadManageItems(); updateDashboardStats();
     }
 
     async function deleteItem(id, name) {

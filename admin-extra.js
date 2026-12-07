@@ -556,7 +556,7 @@
       const has = r.versions.length || isUrl(r.image);
       const isRef = r.type === 'skin' && r.image && S.ai.skin_refs && S.ai.skin_refs[r.sub] === r.image;
       return `<div class="border rounded-xl p-2 bg-white flex flex-col gap-1.5 ${r.checked ? 'ring-2 ring-sky-400' : ''}">
-        <div class="flex items-start gap-1.5"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-4 h-4 rounded mt-0.5 shrink-0"><div class="min-w-0"><div class="text-xs font-bold leading-tight line-clamp-2">${esc(r.name)}</div>${r.type === 'skin' ? '' : `<div class="text-[10px] text-slate-400 truncate">${esc(r.sub)}</div>`}${r.type === 'item' ? window.sqRarityBadge(r.raw) : ''}</div></div>
+        <div class="flex items-start gap-1.5"><input type="checkbox" data-chk="${idx}" ${r.checked ? 'checked' : ''} class="w-4 h-4 rounded mt-0.5 shrink-0"><div class="min-w-0"><div class="text-xs font-bold leading-tight line-clamp-2">${esc(r.name)}</div>${r.type === 'skin' ? '' : `<div class="text-[10px] text-slate-400 truncate">${esc(r.sub)}</div>`}${r.type === 'item' ? window.sqRarityBadge(r.raw) + ` <span class="inline-block text-[10px] font-bold px-1.5 rounded ${r.raw.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${r.raw.is_active ? '🟢 ขายอยู่' : '⚪ ปิดอยู่'}</span>` : ''}</div></div>
         ${img}
         <textarea data-prompt="${idx}" rows="2" class="w-full px-1.5 py-1 border rounded-lg text-[10px]">${esc(r.prompt)}</textarea>
         ${vers}
@@ -620,6 +620,7 @@
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
       <button id="ai-all" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☑ เลือกทั้งหมด</button>
       <button id="ai-none" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">☐ ไม่เลือก</button>
+      ${['item', 'pet', 'theme', 'avatar'].includes(aiFilter) ? '<button id="ai-on" class="px-3 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-white">🟢 เปิดขายที่ติ๊ก</button><button id="ai-off" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border text-slate-600">⚪ ปิดขายที่ติ๊ก</button>' : ''}
       ${aiFilter === 'avatar' ? '<button id="ai-copyskin" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🔁 ใช้รูปสกินเลเวลต่ำสุดเป็นรูปในร้าน</button>' : ''}
       ${aiFilter === 'game' ? '<button id="ai-coversheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ติ๊ก 2-4 เกม)</button>' : ''}
       ${(aiFilter === 'item' || aiFilter === 'pet') ? '<button id="ai-itemsheet" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-sky-500">🧩 สร้างรวมภาพเดียว (ที่ติ๊ก)</button>' : ''}
@@ -660,6 +661,8 @@
     if ($('ai-itemsheet')) $('ai-itemsheet').onclick = generateItemSheet;
     if ($('ai-coversheet')) $('ai-coversheet').onclick = generateCoverSheet;
     if ($('ai-copyskin')) $('ai-copyskin').onclick = copySkinToShop;
+    if ($('ai-on')) $('ai-on').onclick = () => bulkActive(true);
+    if ($('ai-off')) $('ai-off').onclick = () => bulkActive(false);
     if ($('ai-key-save')) $('ai-key-save').onclick = saveOpenAiKey;
     if ($('ai-key-status')) $('ai-key-status').onclick = checkOpenAiKey;
     if ($('ai-seed')) $('ai-seed').onclick = importStarterPack;
@@ -1048,6 +1051,19 @@
     const order = list.map((r, i) => `#${i + 1} Lv.${r.raw.level}: ${r.prompt}`).join('; ');
     const refTxt = ref ? 'Use the reference image as the base: every figure must be the SAME character (identical face, hair, skin tone, body proportions, art style); only the outfit, armor, weapons and magic effects change, getting more impressive with each level. ' : '';
     await sheetCore(list, ref, rc => `${S.ai.style}\n${refTxt}A character sprite sheet: ${list.length} full-body figures of the same character in ${rowsText(rc)}, ordered left to right then top to bottom. Every figure is the same size, front 3/4 view, fully visible, separated from the others by a very wide empty gap (at least one third of a figure's width); keep wings, auras, flames and magic effects close to the body so they never reach neighbouring figures, none touching or overlapping. Transparent background, no text, no numbers, no labels, no frames, no ground shadows. Figures in order: ${order}.`);
+  }
+
+  // เปิด/ปิดขายไอเทมที่ติ๊ก (ตัวละคร/สัตว์เลี้ยง/ไอเทม/พื้นหลังร้าน)
+  async function bulkActive(on) {
+    if (aiBusy) return;
+    const list = aiRows.filter(r => r.type === 'item' && r.checked && r.raw && !!r.raw.is_active !== on);
+    if (!list.length) { toast(aiRows.some(r => r.type === 'item' && r.checked) ? 'ที่ติ๊กไว้เป็นสถานะนี้อยู่แล้ว' : 'ยังไม่ได้ติ๊กรายการ', false); return; }
+    const noImg = list.filter(r => !isUrl(r.image));
+    if (!confirm(`${on ? 'เปิดขาย' : 'ปิดขาย'} ${list.length} รายการ (มีผลกับนักเรียนทันที)\n${list.map(r => r.name).join(', ')}${on && noImg.length ? `\n\n⚠️ ${noImg.length} รายการยังไม่มีรูป (จะโชว์เป็นอีโมจิ): ${noImg.map(r => r.name).join(', ')}` : ''}\n\nต้องการทำต่อไหม?`)) return;
+    const { error } = await db().from('items').update({ is_active: on }).in('id', list.map(r => r.id));
+    if (error) { toast('❌ ' + error.message, false); return; }
+    list.forEach(r => { r.raw.is_active = on; r.checked = false; });
+    render(); toast(`${on ? 'เปิดขาย' : 'ปิดขาย'}แล้ว ${list.length} รายการ`, true);
   }
 
   // คัดลอกรูปสกินเลเวลต่ำสุดของแต่ละคลาส มาเป็นรูปตัวละครในร้าน (ไม่เสียค่าสร้างรูป)
