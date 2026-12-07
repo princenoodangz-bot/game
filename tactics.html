@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <script src="maintenance.js"></script>
+<script src="presence.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pixel Tactics</title>
@@ -896,7 +897,8 @@
         </div>
         <div id="on-lobby" style="display:none;">
           <div class="menu-sub">รหัสห้อง (บอกเพื่อนให้พิมพ์)</div>
-          <div id="on-code-show" style="text-align:center; font-size:38px; letter-spacing:8px; color:#ffe875; margin:6px 0;">----</div>
+          <div id="on-code-show" onclick="sqCopyCode(this.textContent,'Pixel Tactics',document.getElementById('on-copy'))" style="text-align:center; font-size:38px; letter-spacing:8px; color:#ffe875; margin:6px 0; cursor:pointer;">----</div>
+          <button id="on-copy" class="menu-btn" style="width:100%; margin-bottom:8px;" onclick="sqCopyCode(document.getElementById('on-code-show').textContent,'Pixel Tactics',this)">📋 คัดลอกรหัสห้อง</button>
           <div class="player-setup-list" id="on-list"></div>
           <div class="menu-footer-info" id="on-hint" style="margin:0 0 10px;"></div>
           <div style="display:flex; gap:8px;">
@@ -4210,6 +4212,13 @@
       setCameraOverview(7, true);
       requestAnimationFrame(gameLoop);
     };
-  </script>
+  
+function sqCopyCode(code, game, btn) {
+  const text = '🎮 มาเล่น' + game + 'ด้วยกัน! รหัสห้อง: ' + code + '\n' + location.origin + location.pathname;
+  const done = () => { if (btn) { const o = btn.dataset.o || btn.textContent; btn.dataset.o = o; btn.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => btn.textContent = o, 1500); } };
+  const fb = () => { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { } t.remove(); done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb();
+}
+</script>
 </body>
 </html>

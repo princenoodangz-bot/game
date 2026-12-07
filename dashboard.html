@@ -806,6 +806,7 @@
             
             // ตัดเกมซ้ำ (ชื่อหรือไฟล์เดียวกัน) เก็บอันล่าสุดไว้อันเดียว
             const seen = new Set();
+            try { const gm = {}; (games || []).forEach(g => { gm[g.id] = g.game_url; }); localStorage.setItem('sq_games_map', JSON.stringify(gm)); } catch (e) { }
             allGamesList = (window.sqPatchFilter ? window.sqPatchFilter('games', games || []) : (games || [])).filter(g => {
                 const k = String(g.game_url || g.game_name || '').trim().toLowerCase().split('?')[0];
                 const n = 'n:' + String(g.game_name || '').trim().toLowerCase();
@@ -1118,6 +1119,7 @@
 
     // ฟังก์ชันโหลดข้อมูลร้านค้า
     async function loadShopItems(filterType = 'all') {
+        window._shopFilter = filterType;
         const container = document.getElementById('shop-items-container');
         container.innerHTML = '<div class="col-span-2 text-center text-xs text-slate-500 py-8 animate-pulse">กำลังจัดเรียงสินค้า...</div>';
 
@@ -1153,11 +1155,25 @@
             const weeklyDeal = window.sqWeeklyDeal ? window.sqWeeklyDeal(items) : null;
             if (window.sqRenderShopBanner) window.sqRenderShopBanner(items);
 
-            const filteredItems = items.filter(item => {
+            let filteredItems = items.filter(item => {
                 if (filterType === 'all') return true;
                 if (filterType === 'item') return item.item_type === 'item' || item.item_type === 'theme';
                 return item.item_type === filterType;
             });
+
+            // 🏅 แยกตามความหายาก: ปุ่มกรอง + เรียงธรรมดา → ตำนาน (ยิ่งหายากยิ่งแพง)
+            const rOf = window.sqRarityOf || (() => 'common'), RI = window.sqRarityInfo || {};
+            const RORDER = ['common', 'rare', 'epic', 'legendary'];
+            const RLABEL = { common: ['⚪', 'ธรรมดา', 'ราคาถูก หาง่าย'], rare: ['🔵', 'สำคัญ', 'ราคาปานกลาง'], epic: ['🟣', 'ชั้นสูง', 'แพง หายาก'], legendary: ['⭐', 'แรไอเทม', 'แพงที่สุด หายากที่สุด'] };
+            const wantR = window._shopRarity || 'all';
+            let chips = document.getElementById('shop-rarity-chips');
+            if (!chips) { chips = document.createElement('div'); chips.id = 'shop-rarity-chips'; chips.className = 'flex gap-1.5 overflow-x-auto pb-2 mb-1'; container.parentNode.insertBefore(chips, container); }
+            const cnt = {}; filteredItems.forEach(i => { const k = rOf(i); cnt[k] = (cnt[k] || 0) + 1; });
+            chips.innerHTML = [['all', 'ทุกระดับ']].concat(RORDER.map(k => [k, RLABEL[k][0] + ' ' + RLABEL[k][1]])).map(([k, l]) =>
+                `<button onclick="window._shopRarity='${k}';loadShopItems(window._shopFilter)" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border ${wantR === k ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-500 border-slate-200'}">${l}${k !== 'all' ? ' (' + (cnt[k] || 0) + ')' : ''}</button>`).join('');
+            if (wantR !== 'all') filteredItems = filteredItems.filter(i => rOf(i) === wantR);
+            filteredItems.sort((a, b) => RORDER.indexOf(rOf(a)) - RORDER.indexOf(rOf(b)) || (Number(a.price_coins) || 0) - (Number(b.price_coins) || 0));
+            let lastR = '';
 
             if (!filteredItems || filteredItems.length === 0) {
                 container.innerHTML = '<div class="col-span-2 text-center text-xs text-slate-400 py-8 bg-white rounded-xl border border-slate-100">หมดเกลี้ยง! ไม่มีสินค้าในหมวดหมู่นี้ครับ</div>';
@@ -1166,6 +1182,8 @@
 
             container.innerHTML = '';
             filteredItems.forEach(item => {
+                const rk = rOf(item), RR = RI[rk] || {};
+                if (wantR === 'all' && rk !== lastR) { lastR = rk; container.innerHTML += `<div class="col-span-2 flex items-center gap-2 mt-2"><span class="font-black text-sm ${RR.text || ''}">${RLABEL[rk][0]} ${RLABEL[rk][1]}</span><span class="text-[10px] text-slate-400">${RLABEL[rk][2]}</span><span class="flex-1 h-px bg-slate-200"></span></div>`; }
                 const typeName = item.item_type === 'avatar' ? 'สกินตัวละคร' : 
                                  item.item_type === 'pet' ? 'สัตว์เลี้ยง' : 
                                  item.item_type === 'theme' ? 'พื้นหลัง' : 'ไอเทมเสริม';
@@ -1187,12 +1205,13 @@
                        </button>`;
 
                 container.innerHTML += `
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
+                <div class="bg-gradient-to-b ${RR.bg || 'from-white to-white'} rounded-2xl shadow-sm border border-slate-100 ${rk !== 'common' ? 'ring-2 ' + (RR.ring || '') : ''} ${rk === 'legendary' ? 'shadow-lg shadow-amber-200' : ''} p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
                     <span class="absolute top-2 left-2 bg-blue-50 text-blue-500 text-[8px] font-bold px-2 py-0.5 rounded-md">${typeName}</span>
                     ${onSale ? `<span class="absolute top-2 right-2 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-md shadow">ลด ${weeklyDeal.discount}%</span>` : ''}
                     <div class="h-24 w-full flex items-center justify-center mt-5 mb-2">${iconHtml}</div>
                     <h4 class="text-[12px] font-bold text-slate-800 line-clamp-1 w-full leading-tight">${item.item_name}</h4>
-                    <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-2">${item.description || ''}</p>
+                    <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-1">${item.description || ''}</p>
+                    <span class="text-[9px] font-black ${RR.text || ''} mb-1">${RLABEL[rk][0]} ${RLABEL[rk][1]}</span>
                     ${buttonHtml}
                 </div>
                 `;
@@ -1700,13 +1719,13 @@
                 
                 // เปลี่ยนจากเดิมเป็นแบบนี้ เพื่อส่ง item.item_name (เช่น "นักเวท") ไปด้วย
                 let actionBtn = item.item_type === 'avatar' 
-                ? `<button onclick="changeAvatar('${item.image_icon || ''}', '${item.item_name}')" class="mt-2 w-full bg-indigo-500 hover:bg-indigo-600 text-white text-[9px] py-1.5 rounded-lg font-bold">✨ ใช้ร่างนี้</button>`
-                : `<button onclick="openSlotSelector('${encodedItem}')" ...`; // (โค้ดบรรทัดล่างปล่อยไว้เหมือนเดิม)
+                ? `<button onclick="changeAvatar('${String(item.image_icon || '').replace(/'/g, "\\'")}', '${String(item.item_name).replace(/'/g, "\\'")}')" class="mt-2 w-full bg-indigo-500 hover:bg-indigo-600 text-white text-[9px] py-1.5 rounded-lg font-bold">✨ ใช้ร่างนี้</button>`
+                : `<button onclick="openSlotSelector('${encodedItem.replace(/'/g, '%27')}')" class="mt-2 w-full bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] py-1.5 rounded-lg font-bold">🎒 สวมใส่</button>`;
 
                 // 🟢 คำนวณราคาขาย (ลด 70% คือได้คืน 30%)
                 const sellPrice = Math.floor((item.price_coins || 0) * 0.3);
                 const invIdToSell = item.inv_ids[0]; // เลือกไอดีแรกมาเพื่อขาย
-                const sellBtn = `<button onclick="sellItem('${invIdToSell}', '${item.item_name}', ${sellPrice})" class="mt-1 w-full bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-500 border border-transparent hover:border-rose-200 text-[9px] py-1 rounded-lg font-bold transition">💰 ขาย (รับ ${sellPrice})</button>`;
+                const sellBtn = `<button onclick="sellItem('${invIdToSell}', '${String(item.item_name).replace(/'/g, "\\'")}', ${sellPrice})" class="mt-1 w-full bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-500 border border-transparent hover:border-rose-200 text-[9px] py-1 rounded-lg font-bold transition">💰 ขาย (รับ ${sellPrice})</button>`;
 
                 container.innerHTML += `
                 <div class="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm flex flex-col items-center text-center relative hover:scale-105 transition-transform">
@@ -2279,7 +2298,20 @@
         // 3. อัปเดตข้อความบนหน้าจอ (เลเวล, ฉายา, สายอาชีพ)
         if(document.getElementById('player-level')) document.getElementById('player-level').innerText = "Lv." + currentLevel;
         if(document.getElementById('player-title')) document.getElementById('player-title').innerText = currentSkin.title || 'นักผจญภัย';
-        if(document.getElementById('player-character-class')) document.getElementById('player-character-class').innerText = currentStudent.character_class || 'ทั่วไป';
+        if(document.getElementById('player-character-class')) {
+            let cbTxt = '';
+            try {
+                if (typeof sqClassBonus === 'function') {
+                    const cb = sqClassBonus(currentStudent), parts = [];
+                    if (cb.exp) parts.push('EXP +' + cb.exp + '%');
+                    if (cb.coin) parts.push('เหรียญ +' + cb.coin + '%');
+                    if (cb.shield) parts.push('🛡️');
+                    if (cb.time) parts.push('⏱️');
+                    if (parts.length) cbTxt = ' · ' + parts.join(' ');
+                }
+            } catch (e) { }
+            document.getElementById('player-character-class').innerText = (currentStudent.character_class || 'ทั่วไป') + cbTxt;
+        }
 
         // 4. เลือกรูปภาพแสดงผล
         const finalAvatar = currentSkin.skin_url || currentStudent.avatar_image || '👦🏻';
@@ -2364,6 +2396,7 @@
     }
 
 </script>
+<script src="items.js"></script>
 <script src="student-extra.js"></script>
 <script src="chat.js"></script>
 </body>

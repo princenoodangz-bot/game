@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<script src="maintenance.js"></script>
+<script src="presence.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ดันเจี้ยนมังกร - เกมพิกเซลร่วมมือกัน 1-5 คน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="items.js"></script>
+<script src="dragon_questions.js"></script>
+<style>
+  :root {
+    --bg: #0f131d;
+    --panel: rgba(20, 27, 42, 0.94);
+    --accent: #ffca28;
+    --accent2: #26c6da;
+    --danger: #ef5350;
+    --ok: #66bb6a;
+    --text: #f5f7fa;
+    --muted: #9eb0c9;
+    --btn-scale: 1.15;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  @media (min-width: 768px) {
+    :root { --btn-scale: 1.5; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Mali', sans-serif;
+    touch-action: none; overscroll-behavior: none;
+  }
+  input, textarea, select { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+  button, .btn, .hud-icon-btn, .char-item { touch-action: manipulation; }
+  .joy-zone, #btn-dash, .inv-slot, .math-opt-btn, #game-canvas { touch-action: none; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  /* ปุ่มและ UI ทั่วไป */
+  .btn {
+    font-family: 'Mali', sans-serif; font-weight: 700; font-size: 16px;
+    min-height: 48px; padding: 10px 18px; border-radius: 14px;
+    border: 3px solid rgba(255,255,255,0.2);
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8); color: #fff;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.45); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 0.08s;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.7); }
+  .btn-green { background: linear-gradient(180deg, #43a047, #2e7d32); }
+  .btn-gold { background: linear-gradient(180deg, #ffb300, #f57c00); color: #1b1200; }
+  .btn-red { background: linear-gradient(180deg, #ef5350, #c62828); }
+  .btn-purple { background: linear-gradient(180deg, #ab47bc, #6a1b9a); }
+  .btn-dark { background: linear-gradient(180deg, #455a64, #263238); }
+  .btn-sm { min-height: 38px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+    background: radial-gradient(circle at top, #231d3a 0%, #0d1018 100%);
+    overflow-y: auto; touch-action: pan-y;
+  }
+  .screen.active { display: flex; }
+  .card {
+    background: var(--panel); border: 3px solid rgba(255,255,255,0.14);
+    border-radius: 20px; padding: 18px; width: 100%; max-width: 560px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  }
+  .title-logo {
+    font-size: clamp(28px, 7.5vw, 46px); font-weight: 700; text-align: center; margin: 0 0 4px;
+    background: linear-gradient(90deg, #ff7043, #ffca28, #66bb6a, #29b6f6, #ce93d8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 rgba(0,0,0,0.65));
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .input {
+    font-family: 'Mali', sans-serif; font-size: 15px; font-weight: 700;
+    padding: 8px 12px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.38); color: #fff; outline: none; min-height: 46px;
+  }
+  .input:focus { border-color: var(--accent); }
+  select.input option { background: #161d2e; color: #fff; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+    border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.12);
+  }
+
+  /* ล็อบบี้ */
+  #scr-lobby { justify-content: flex-start; }
+  .lobby-wrap { width: 100%; max-width: 880px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 760px) { .lobby-wrap { grid-template-columns: 1.15fr 0.85fr; } }
+  .char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (min-width: 520px) { .char-grid { grid-template-columns: repeat(6, 1fr); } }
+  .char-item {
+    background: rgba(255,255,255,0.06); border: 2px solid transparent; border-radius: 12px;
+    padding: 6px 4px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .char-item.selected { border-color: var(--accent); background: rgba(255,202,40,0.18); }
+  .char-item img { display: block; margin: 0 auto 4px; width: 48px; height: 48px; image-rendering: pixelated; }
+  .char-detail-box {
+    background: rgba(255,202,40,0.1); border: 1.5px solid rgba(255,202,40,0.35);
+    border-radius: 12px; padding: 8px 10px; font-size: 12px; line-height: 1.45;
+  }
+  .chat-box {
+    height: 125px; overflow-y: auto; background: rgba(0,0,0,0.35); border-radius: 10px;
+    padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 4px;
+    touch-action: pan-y;
+  }
+
+  /* HUD ในเกม (ชิดขอบจอ เล็ก ไม่บังกลางจอ) */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
+  #hud.active { display: block; }
+  .hud-top-left {
+    position: absolute; top: calc(8px + var(--sat)); left: calc(8px + var(--sal));
+    display: flex; flex-direction: column; gap: 5px; max-width: 40vw;
+  }
+  .hud-box {
+    background: rgba(0,0,0,0.58); border: 2px solid rgba(255,255,255,0.22);
+    border-radius: 10px; padding: 5px 8px; backdrop-filter: blur(2px);
+  }
+  .hp-track { width: 130px; max-width: 30vw; height: 11px; background: #263238; border-radius: 6px; overflow: hidden; position: relative; }
+  .hp-fill { height: 100%; background: #66bb6a; transition: width 0.12s; }
+  .sh-fill { position: absolute; top: 0; left: 0; height: 100%; background: rgba(41,182,246,0.68); }
+  .buff-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .buff-wrap { display: flex; flex-direction: column; align-items: center; }
+  .buff-slot {
+    position: relative; width: 34px; height: 34px; border-radius: 8px;
+    background: rgba(0,0,0,0.68); border: 2px solid #ffca28;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .buff-slot img { width: 24px; height: 24px; image-rendering: pixelated; }
+  .buff-timer { position: absolute; bottom: 0; right: 2px; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  .buff-name { font-size: 9px; font-weight: 700; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+
+  .hud-top-center {
+    position: absolute; top: calc(8px + var(--sat)); left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(44vw, 310px);
+  }
+  .stage-pill {
+    background: rgba(0,0,0,0.68); border: 2px solid rgba(255,202,40,0.45);
+    border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .boss-hp-wrap {
+    width: 100%; height: 14px; background: rgba(0,0,0,0.75);
+    border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; overflow: hidden; position: relative;
+  }
+  .boss-hp-fill { height: 100%; background: linear-gradient(90deg, #e53935, #ff7043); transition: width 0.12s; }
+  .boss-hp-txt {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000;
+  }
+  .combo-pill { font-size: 11px; font-weight: 700; color: #ffca28; text-shadow: 0 1px 3px #000; min-height: 15px; }
+
+  .hud-top-right {
+    position: absolute; top: calc(8px + var(--sat)); right: calc(8px + var(--sar));
+    display: flex; gap: 6px; pointer-events: auto;
+  }
+  .hud-icon-btn {
+    width: 40px; height: 40px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(20,28,42,0.78); color: #fff; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ช่องเก็บไอเทม 4 ช่อง แนวตั้งขอบขวาจอ */
+  #hud-inv {
+    position: absolute; right: calc(6px + var(--sar)); top: 48%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 7px; pointer-events: auto;
+  }
+  .inv-slot {
+    position: relative; width: calc(48px * var(--btn-scale)); height: calc(48px * var(--btn-scale));
+    border-radius: 12px; background: rgba(0,0,0,0.58); border: 2.5px solid rgba(255,255,255,0.3);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .inv-slot.empty { opacity: 0.32; }
+  .inv-slot img { width: 58%; height: 58%; margin-bottom: 9px; image-rendering: pixelated; pointer-events: none; }
+  .inv-slot .inv-name {
+    position: absolute; left: 0; right: 0; bottom: 0; text-align: center;
+    font-size: 9.5px; line-height: 11px; font-weight: 700; color: #fff;
+    text-shadow: 0 1px 2px #000; white-space: nowrap; pointer-events: none;
+  }
+  .inv-slot .inv-key { position: absolute; left: 3px; top: 1px; font-size: 10px; color: #ffca28; opacity: 0.85; pointer-events: none; }
+  .inv-slot:not(.empty):active { transform: scale(0.92); }
+
+  /* ปุ่มควบคุม Multi-touch (จอยสติ๊กซ้ายล่าง + พุ่งหลบขวาล่าง) */
+  #touch-controls { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none; }
+  #touch-controls.active { display: block; }
+  .joy-zone {
+    position: absolute;
+    left: calc(16px + var(--sal));
+    bottom: calc(16px + var(--sab));
+    width: calc(130px * var(--btn-scale));
+    height: calc(130px * var(--btn-scale));
+    border-radius: 50%;
+    background: rgba(255,255,255,0.14);
+    border: 3px solid rgba(255,255,255,0.34);
+    opacity: 0.62; pointer-events: auto;
+  }
+  .joy-zone::before { content: ''; position: absolute; inset: -34px; border-radius: 50%; }
+  .joy-knob {
+    position: absolute; left: 50%; top: 50%;
+    width: calc(46px * var(--btn-scale)); height: calc(46px * var(--btn-scale));
+    margin-left: calc(-23px * var(--btn-scale)); margin-top: calc(-23px * var(--btn-scale));
+    border-radius: 50%; background: rgba(255,255,255,0.88);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45); pointer-events: none;
+  }
+  #btn-dash {
+    position: absolute;
+    right: calc(18px + var(--sar));
+    bottom: calc(20px + var(--sab));
+    width: calc(64px * var(--btn-scale)); height: calc(64px * var(--btn-scale));
+    border-radius: 50%; border: 3px solid rgba(255,255,255,0.5);
+    background: rgba(38,198,218,0.62); color: #fff; font-weight: 700; font-size: 13px;
+    pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.38);
+  }
+  #btn-dash.cd { opacity: 0.4; background: rgba(69,90,100,0.6); }
+  #btn-dash.pressed { transform: scale(0.92); background: rgba(0,229,255,0.85); }
+
+  /* แถบโจทย์โปร่งแสงด้านล่างกลาง (ไม่บังตัวละคร ตอบระหว่างเดินหลบได้) */
+  #math-bar {
+    position: fixed; left: 50%; bottom: calc(10px + var(--sab)); transform: translateX(-50%);
+    z-index: 14; width: min(62vw, 480px); display: none; flex-direction: column; gap: 3px;
+    background: rgba(14, 20, 34, 0.42); border: 2px solid rgba(255,202,40,0.45);
+    border-radius: 14px; padding: 5px 8px;
+    pointer-events: auto;
+  }
+  #math-bar.active { display: flex; }
+  #math-bar.special {
+    background: rgba(46, 16, 74, 0.82); border-color: #ea80fc;
+    box-shadow: 0 0 18px rgba(234,128,252,0.55);
+  }
+  @media (max-width: 680px) {
+    #math-bar { width: min(94vw, 390px); bottom: calc(155px * var(--btn-scale) + var(--sab)); }
+  }
+  .math-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+  .math-q-txt {
+    text-align: center; font-size: clamp(17px, 4vw, 22px); font-weight: 700; color: #fff;
+    text-shadow: 0 2px 4px #000; line-height: 1.2;
+  }
+  .math-q-txt.text-q { font-size: clamp(13px, 3.3vw, 17px); line-height: 1.3; }
+  .math-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .math-opts:has(.text-opt) { grid-template-columns: repeat(2, 1fr); }
+  .math-opt-btn {
+    min-height: 48px; font-size: clamp(15px, 3.6vw, 19px); font-weight: 700;
+    font-family: 'Mali', sans-serif; border-radius: 11px; padding: 6px 8px;
+    border: 2px solid rgba(255,255,255,0.34); line-height: 1.2; text-align: center;
+    background: rgba(34, 52, 86, 0.75); color: #fff; cursor: pointer;
+    text-shadow: 0 1px 2px #000;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .math-opt-btn.text-opt { font-size: clamp(12px, 2.9vw, 14.5px); }
+  .math-opt-btn:active, .math-opt-btn.pressed { transform: scale(0.95); background: rgba(255,179,0,0.88); color: #111; }
+  .math-opt-btn .k-hint { position: absolute; top: 2px; left: 5px; font-size: 10px; opacity: 0.7; color: #ffca28; }
+  #math-bar.locked .math-opt-btn { opacity: 0.45; }
+
+  /* โมดัลและแบนเนอร์ */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.68);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.active { display: flex; }
+  .modal-card {
+    background: var(--panel); border: 3px solid rgba(255,255,255,0.18);
+    border-radius: 18px; padding: 16px; width: 100%; max-width: 440px;
+    max-height: 85vh; overflow-y: auto; touch-action: pan-y;
+  }
+  #scr-count {
+    position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,0.55);
+    display: none; align-items: center; justify-content: center;
+    font-size: 84px; font-weight: 700; color: var(--accent); text-shadow: 0 6px 0 #000;
+  }
+  #scr-count.active { display: flex; }
+  #stage-banner {
+    position: fixed; top: 28%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 22; background: rgba(15,20,34,0.92); border: 3px solid var(--accent);
+    border-radius: 18px; padding: 14px 26px; text-align: center;
+    display: none; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  #spec-banner {
+    position: fixed; top: calc(74px + var(--sat)); left: 50%; transform: translateX(-50%);
+    z-index: 16; background: rgba(0,0,0,0.82); border: 2px solid #ef5350;
+    padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; display: none;
+  }
+  .toast-msg {
+    position: fixed; top: calc(18px + var(--sat)); left: 50%; transform: translateX(-50%);
+    z-index: 50; background: #1e293b; border: 2px solid var(--accent); color: #fff;
+    padding: 8px 16px; border-radius: 12px; font-weight: 700; font-size: 13px;
+    display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5); text-align: center;
+  }
+  .room-row {
+    background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 10px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  table.res-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.res-table th, table.res-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="toast-msg" class="toast-msg"></div>
+<div id="scr-count">3</div>
+<div id="stage-banner">
+  <div id="sb-title" style="font-size:24px;font-weight:700;color:#ffca28;">ด่าน 1</div>
+  <div id="sb-sub" style="font-size:14px;color:#e2e8f0;margin-top:4px;">มังกรป่า · ถ้ำมอสเขียว</div>
+</div>
+<div id="spec-banner">👁️ ชีวิตหมดแล้ว — รอเพื่อนผ่านด่านเพื่อชุบชีวิต (ยังช่วยตอบคัมภีร์พิเศษได้!)</div>
+
+<!-- 1. หน้าเมนูหลัก -->
+<div id="scr-menu" class="screen active">
+  <div class="card col">
+    <h1 class="title-logo">🐉 ดันเจี้ยนมังกร</h1>
+    <div class="subtitle">เดินหลบมังกร • ตอบโจทย์ยิงเวท • ร่วมมือกัน 1–5 คน</div>
+    <div class="row" style="justify-content:space-between;background:rgba(0,0,0,0.28);padding:8px 12px;border-radius:12px;">
+      <div>
+        <div style="font-size:12px;color:var(--muted);">ชื่อผู้เล่น (ไม่เกิน 6 ตัวอักษร)</div>
+        <input id="inp-name" class="input" maxlength="12" style="min-height:40px;padding:4px 10px;width:150px;margin-top:4px;" value="ผู้เล่น">
+      </div>
+      <div style="text-align:right;">
+        <div id="student-badge" class="badge">โหมดทดลอง</div>
+        <div style="margin-top:6px;">
+          <button class="btn btn-dark btn-sm" id="btn-menu-sound">🔊 เสียง</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- เลือกวิชาและหัวข้อย่อย -->
+    <div class="col" style="background:rgba(0,0,0,0.28);padding:10px 12px;border-radius:12px;gap:8px;">
+      <div class="row" style="justify-content:space-between;">
+        <span style="font-size:13px;font-weight:700;color:var(--accent);">📚 เลือกวิชาและหัวข้อ</span>
+        <span id="menu-mult-badge" class="badge" style="background:rgba(102,187,106,0.25);color:#a5d6a7;">คะแนน/EXP ×1.0</span>
+      </div>
+      <div class="row">
+        <select id="sel-subject" class="input" style="flex:1;min-height:42px;font-size:14px;"></select>
+        <select id="sel-submode" class="input" style="flex:1.4;min-height:42px;font-size:14px;"></select>
+      </div>
+    </div>
+
+    <button class="btn btn-green" id="btn-play-solo">⚔️ เล่นคนเดียว</button>
+    <button class="btn btn-gold" id="btn-create-room">🏠 สร้างห้องออนไลน์ (1–5 คน)</button>
+    <button class="btn btn-purple" id="btn-browse-rooms">🌐 ดูห้องที่เปิดอยู่</button>
+
+    <div class="row">
+      <input id="inp-join-code" class="input" maxlength="4" placeholder="รหัส 4 ตัว" style="flex:1;text-transform:uppercase;text-align:center;">
+      <button class="btn" id="btn-join-code">เข้าห้อง</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted);text-align:center;">
+      💡 เก็บ <strong>🛡️ กล่องป้องกัน</strong> เพื่อรับไอเทมสายป้องกัน • เก็บ <strong>📜 คัมภีร์พิเศษ</strong> ให้เพื่อนช่วยกันตอบยิงมหาเวท!
+    </div>
+  </div>
+</div>
+
+<!-- 2. หน้าล็อบบี้ -->
+<div id="scr-lobby" class="screen">
+  <div class="lobby-wrap">
+    <div class="card col">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <span class="badge" id="lobby-net-badge">เล่นคนเดียว</span>
+          <strong style="font-size:20px;margin-left:6px;">ห้อง: <span id="lobby-code" style="color:var(--accent);">----</span></strong>
+        </div>
+        <div class="row">
+          <button class="btn btn-gold btn-sm" id="btn-copy-code">📋 คัดลอกรหัส</button>
+          <button class="btn btn-red btn-sm" id="btn-leave-lobby">ออก</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">เลือกตัวละคร (6 แบบ ค่าพลังต่างกัน)</div>
+        <div id="char-grid" class="char-grid"></div>
+      </div>
+      <div id="char-detail" class="char-detail-box"></div>
+
+      <div class="row" style="background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:12px;justify-content:space-between;">
+        <div style="font-size:12px;">
+          <span style="color:var(--muted);">📚 วิชาของห้อง:</span>
+          <strong id="lobby-subject-txt" style="color:var(--accent);">คณิตศาสตร์ · รวมทั้งหมด</strong>
+        </div>
+        <span id="lobby-mult-badge" class="badge" style="background:rgba(102,187,106,0.25);color:#a5d6a7;">×1.0</span>
+      </div>
+    </div>
+
+    <div class="card col">
+      <div style="font-weight:700;">ผู้กล้าในห้อง (<span id="lobby-pcount">1</span>/5)</div>
+      <div id="lobby-players" style="display:flex;flex-wrap:wrap;gap:6px;min-height:50px;align-content:flex-start;"></div>
+
+      <div style="font-weight:700;font-size:14px;">💬 แชทล็อบบี้</div>
+      <div id="chat-box" class="chat-box"></div>
+      <div class="row">
+        <input id="inp-chat" class="input" maxlength="60" placeholder="พิมพ์ข้อความสั้น..." style="flex:1;min-height:42px;">
+        <button class="btn btn-sm" id="btn-send-chat">ส่ง</button>
+      </div>
+
+      <button class="btn btn-green" id="btn-start-game" style="margin-top:auto;">🚀 เริ่มบุกดันเจี้ยน!</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. HUD ในเกม -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="hud-box">
+      <div class="row" style="justify-content:space-between;gap:6px;font-size:12px;font-weight:700;">
+        <span id="hud-name">ผู้เล่น</span>
+        <span id="hud-hearts">❤️❤️❤️</span>
+      </div>
+      <div class="hp-track"><div id="hud-hp-fill" class="hp-fill"></div><div id="hud-sh-fill" class="sh-fill"></div></div>
+      <div class="row" style="justify-content:space-between;font-size:11px;margin-top:2px;">
+        <span id="hud-hp-txt">2.0K</span>
+        <span id="hud-sh-txt" style="color:#4fc3f7;"></span>
+      </div>
+    </div>
+    <div id="hud-buffs" class="buff-row"></div>
+  </div>
+
+  <div class="hud-top-center">
+    <div id="hud-stage" class="stage-pill">ด่าน 1 · มังกรป่า</div>
+    <div class="boss-hp-wrap">
+      <div id="boss-hp-fill" class="boss-hp-fill" style="width:100%;"></div>
+      <div id="boss-hp-txt" class="boss-hp-txt">100%</div>
+    </div>
+    <div id="hud-combo" class="combo-pill"></div>
+  </div>
+
+  <div class="hud-top-right">
+    <button class="hud-icon-btn" id="btn-hud-sound" title="เสียง">🔊</button>
+    <button class="hud-icon-btn" id="btn-pause" title="พัก/ตั้งค่า">⏸️</button>
+  </div>
+
+  <!-- ช่องเก็บไอเทม 4 ช่อง ขอบขวาจอ -->
+  <div id="hud-inv"></div>
+</div>
+
+<!-- 4. ปุ่มควบคุม Multi-touch -->
+<div id="touch-controls">
+  <div id="joy-zone" class="joy-zone"><div id="joy-knob" class="joy-knob"></div></div>
+  <div id="btn-dash"><span>💨 พุ่ง</span><span id="dash-cd" style="font-size:11px;"></span></div>
+</div>
+
+<!-- 5. แถบตอบโจทย์โปร่งแสง -->
+<div id="math-bar">
+  <div class="math-head">
+    <span id="math-status" style="color:#80deea;">✨ ตอบถูกยิงเวท!</span>
+    <span style="color:#ffca28;">⏱️ <span id="math-timer">15</span> วิ</span>
+  </div>
+  <div id="math-q" class="math-q-txt">7 × 14 = ?</div>
+  <div id="math-opts" class="math-opts"></div>
+</div>
+
+<!-- 6. หน้าสรุปผล -->
+<div id="scr-result" class="screen">
+  <div class="card col">
+    <h2 style="text-align:center;margin:0;color:var(--accent);">🏆 จบการผจญภัย!</h2>
+    <div id="res-sub" style="text-align:center;font-size:13px;color:var(--muted);"></div>
+    <div class="row" style="justify-content:space-around;background:rgba(0,0,0,0.3);padding:10px;border-radius:12px;">
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">ด่านสูงสุด</div><strong id="res-stage" style="font-size:22px;color:#ffca28;">1</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">ตอบถูก</div><strong id="res-correct" style="font-size:22px;color:#80deea;">0</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">ดาเมจรวม</div><strong id="res-dmg" style="font-size:22px;color:#ff8a65;">0</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">คะแนน</div><strong id="res-score" style="font-size:22px;color:#66bb6a;">0</strong></div>
+    </div>
+    <div id="res-save" style="text-align:center;font-size:13px;font-weight:700;color:#ffca28;min-height:18px;"></div>
+    <div style="max-height:180px;overflow-y:auto;">
+      <table class="res-table">
+        <thead><tr><th>ชื่อ</th><th>ตอบถูก</th><th>ดาเมจ</th></tr></thead>
+        <tbody id="res-tbody"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="btn btn-green" id="btn-play-again" style="flex:1;">เล่นอีกครั้ง</button>
+      <button class="btn btn-dark" id="btn-back-menu" style="flex:1;">กลับเมนู</button>
+    </div>
+  </div>
+</div>
+
+<!-- โมดัลดูห้องที่เปิดอยู่ -->
+<div id="modal-rooms" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <strong>🌐 ห้องที่เปิดอยู่ (อัปเดตสด)</strong>
+      <button class="btn btn-red btn-sm" onclick="closeRooms()">ปิด</button>
+    </div>
+    <div id="rooms-list" style="min-height:90px;">กำลังค้นหาห้อง...</div>
+  </div>
+</div>
+
+<!-- โมดัลพักเกม / ตั้งค่า -->
+<div id="modal-pause" class="modal-bg">
+  <div class="modal-card col" style="max-width:320px;text-align:center;">
+    <strong style="font-size:20px;">⏸️ พัก / ตั้งค่า</strong>
+    <button class="btn btn-dark" id="btn-toggle-shake">📳 สั่นหน้าจอ: เปิด</button>
+    <button class="btn btn-dark" id="btn-pause-sound">🔊 เสียง: เปิด</button>
+    <button class="btn btn-green" onclick="closeModal('modal-pause')">เล่นต่อ</button>
+    <button class="btn btn-red" id="btn-quit-game">ออกจากห้อง</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   (1) ค่าคงที่ ตัวละคร 6 แบบ มังกร 6 แบบ และการเชื่อมระบบโรงเรียน
+   ============================================================================ */
+// ใส่ URL และ Anon Key ของ Supabase โรงเรียนตรงนี้ (หากเว้นว่างจะใช้ BroadcastChannel เล่นข้ามแท็บได้ทันที)
+const SCHOOL_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+const SCHOOL_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+
+const TILE = 48;          // กระเบื้อง 16x16 ขยาย x3
+const MAX_PLAYERS = 5;    // ร่วมมือกัน 1-5 คน
+const MAX_LIVES = 3;      // 3 ชีวิตต่อคน
+const INV_MAX = 4;        // ช่องเก็บไอเทม 4 ช่องขอบขวาจอ
+const BUFF_DURATION = 10; // ไอเทมมีผล 10 วินาที
+const INV_KEYS = ['Q', 'E', 'R', 'F'];
+
+const PLAYER_COLORS = ['#29b6f6', '#66bb6a', '#ffca28', '#ec407a', '#ab47bc'];
+
+// ตัวละคร 6 แบบ พร้อมค่าพลังเฉพาะที่แตกต่างกันจริง
+const CHAR_STATS = [
+  { name: 'อัศวิน',   role: 'สายถึก',     hpMult: 1.25, spdMult: 0.92, dmgMult: 1.00, timeBonus: 0, wrongCd: 1500, dashCd: 2.0, dashDist: 5, dashInv: 0.28, startShield: 300, magnetBonus: 0,  startItem: null,   desc: 'เลือด +25%, โล่เริ่ม +300 · เดินช้าลง -8%' },
+  { name: 'นักเวท',   role: 'สายเวทแรง',  hpMult: 0.85, spdMult: 1.00, dmgMult: 1.25, timeBonus: 0, wrongCd: 1500, dashCd: 2.0, dashDist: 5, dashInv: 0.28, startShield: 0,   magnetBonus: 0,  startItem: null,   desc: 'เวทโจมตีแรง +25% · เลือดน้อยลง -15%' },
+  { name: 'นักธนู',   role: 'สายคล่องตัว', hpMult: 0.90, spdMult: 1.12, dmgMult: 1.00, timeBonus: 0, wrongCd: 1500, dashCd: 1.4, dashDist: 5, dashInv: 0.30, startShield: 0,   magnetBonus: 0,  startItem: null,   desc: 'วิ่งไว +12%, พุ่งไวขึ้น (1.4 วิ) · เลือด -10%' },
+  { name: 'หมวกแก๊ป', role: 'สายสมดุล',   hpMult: 1.00, spdMult: 1.00, dmgMult: 1.00, timeBonus: 0, wrongCd: 1500, dashCd: 2.0, dashDist: 5, dashInv: 0.28, startShield: 0,   magnetBonus: 26, startItem: 'heal', desc: 'สมดุล เก็บกล่องไกลขึ้น พกยาฟื้นเลือด 1 ชิ้น' },
+  { name: 'นักวิทย์',  role: 'สายคิดไว',   hpMult: 0.80, spdMult: 1.00, dmgMult: 1.00, timeBonus: 6, wrongCd: 1000, dashCd: 2.0, dashDist: 5, dashInv: 0.28, startShield: 0,   magnetBonus: 0,  startItem: null,   desc: 'เพิ่มเวลาตอบ +6 วิ, ตอบผิดรอสั้น · เลือด -20%' },
+  { name: 'นินจา',    role: 'สายหลบหลีก', hpMult: 0.80, spdMult: 1.20, dmgMult: 0.92, timeBonus: 0, wrongCd: 1500, dashCd: 1.7, dashDist: 7, dashInv: 0.45, startShield: 0,   magnetBonus: 0,  startItem: null,   desc: 'วิ่งไวมาก +20%, พุ่งไกล+อมตะนาน · เลือด -20%, เวท -8%' }
+];
+const CHAR_NAMES = CHAR_STATS.map(c => c.name);
+
+// มังกร 6 แบบ และฉาก 6 ธีม
+const DRAGONS = [
+  { id: 0, name: 'มังกรป่า',     arena: 'ถ้ำมอสเขียว',     color: '#43a047', accent: '#a5d6a7', eye: '#ffeb3b', spd: 72,  baseHp: 1200, baseDmg: 220 },
+  { id: 1, name: 'มังกรไฟ',      arena: 'ถ้ำลาวา',          color: '#e53935', accent: '#ff9800', eye: '#fff176', spd: 82,  baseHp: 1400, baseDmg: 250 },
+  { id: 2, name: 'มังกรน้ำแข็ง',  arena: 'ถ้ำน้ำแข็ง',       color: '#29b6f6', accent: '#b3e5fc', eye: '#ffffff', spd: 86,  baseHp: 1550, baseDmg: 260 },
+  { id: 3, name: 'มังกรสายฟ้า',  arena: 'ซากปราสาท',        color: '#fdd835', accent: '#fff59d', eye: '#00e5ff', spd: 102, baseHp: 1650, baseDmg: 280 },
+  { id: 4, name: 'มังกรพิษ',     arena: 'หนองพิษ',          color: '#8e24aa', accent: '#ce93d8', eye: '#76ff03', spd: 84,  baseHp: 1800, baseDmg: 290 },
+  { id: 5, name: 'มังกรเงา',     arena: 'ห้องบัลลังก์มืด',  color: '#311b92', accent: '#b388ff', eye: '#ff1744', spd: 96,  baseHp: 2100, baseDmg: 320 }
+];
+
+// ไอเทมในด่าน 10 ชนิด (ชื่อสั้นไม่เกิน 6 ตัวอักษร)
+const ITEMS = [
+  { id: 'dmg2',   name: 'ดาเมจคู่',  rarity: '#ffb300', aura: '#ffca28', def: false },
+  { id: 'rapid',  name: 'ยิงรัว',     rarity: '#29b6f6', aura: '#4fc3f7', def: false },
+  { id: 'shield', name: 'โล่',       rarity: '#26c6da', aura: '#80deea', def: true  },
+  { id: 'armor',  name: 'เกราะ',     rarity: '#66bb6a', aura: '#a5d6a7', def: true  },
+  { id: 'heal',   name: 'ฟื้นเลือด',  rarity: '#43a047', aura: '#69f0ae', def: true  },
+  { id: 'boots',  name: 'รองเท้า',   rarity: '#42a5f5', aura: '#81d4fa', def: false },
+  { id: 'time',   name: 'เวลาเพิ่ม',  rarity: '#ab47bc', aura: '#ea80fc', def: false },
+  { id: 'freeze', name: 'หยุดมังกร',  rarity: '#00acc1', aura: '#84ffff', def: false },
+  { id: 'revive', name: 'ชุบชีวิต',   rarity: '#ff7043', aura: '#ffab91', def: true  },
+  { id: 'magnet', name: 'แม่เหล็ก',  rarity: '#ec407a', aura: '#f48fb1', def: false }
+];
+const ITEM_MAP = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+const DEF_ITEMS = ITEMS.filter(x => x.def);
+
+let answerTimeBonus = 0;
+let startShield = 0;
+let studentInfo = { id: null, name: 'ผู้เล่น', level: 1, avatar: null, isDemo: true };
+let resultSavedThisRound = false;
+let shakeEnabled = localStorage.getItem('dd_shake') !== '0';
+
+// สูตรเลือดพื้นฐาน: HP = 2000 * max(1, เลเวล ÷ 10)
+function calcMaxHp(level) {
+  const lv = Math.max(1, parseInt(level, 10) || 1);
+  return Math.round(2000 * Math.max(1, lv / 10));
+}
+function fmtShort(n) {
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return String(Math.ceil(Math.max(0, n)));
+}
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function trimThaiName(str, maxChars = 6) {
+  const s = String(str || '').trim();
+  if (!s) return 'ผู้เล่น';
+  let out = '', count = 0;
+  for (const ch of s) {
+    const isComb = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(ch);
+    if (!isComb) { if (count >= maxChars) break; count++; }
+    out += ch;
+  }
+  return out || 'ผู้เล่น';
+}
+
+function initSchoolIntegration() {
+  try {
+    const raw = localStorage.getItem('schoolquest_student');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.first_name) {
+        studentInfo.name = trimThaiName(parsed.first_name, 6);
+        studentInfo.avatar = parsed.avatar_image || null;
+        studentInfo.isDemo = false;
+      }
+      if (parsed && parsed.id) studentInfo.id = parsed.id;
+      let lv = parseInt(parsed?.level, 10);
+      if (isNaN(lv) && typeof sqLevelFromXp === 'function' && parsed?.xp != null) lv = sqLevelFromXp(parsed.xp);
+      if (!isNaN(lv) && lv >= 1) studentInfo.level = lv;
+    }
+  } catch (e) {}
+  document.getElementById('inp-name').value = studentInfo.name;
+  document.getElementById('student-badge').textContent = studentInfo.isDemo
+    ? `โหมดทดลอง (HP ${fmtShort(calcMaxHp(studentInfo.level))})`
+    : `${studentInfo.name} Lv.${studentInfo.level} (HP ${fmtShort(calcMaxHp(studentInfo.level))})`;
+}
+
+let schoolClient = null;
+function getSchoolClient() {
+  if (!schoolClient && SCHOOL_URL && SCHOOL_KEY && window.supabase) {
+    schoolClient = window.supabase.createClient(SCHOOL_URL, SCHOOL_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+  }
+  return schoolClient;
+}
+
+function applySchoolItems() {
+  answerTimeBonus = 0;
+  startShield = 0;
+  if (typeof applyItems === 'function') {
+    applyItems('dragon_dungeon', {
+      TIME_20: () => { answerTimeBonus += 5; },
+      HP_50:   () => { startShield += 400; }
+    });
+  }
+}
+
+const SUBJECT_XP_FIELD = { math: 'xp_math', sci: 'xp_science', thai: 'xp_thai', all: '' };
+async function saveResult({ score, stage, correct, damage, subject }) {
+  const el = document.getElementById('res-save');
+  const say = t => { if (el) el.textContent = t; };
+  if (!studentInfo.id || studentInfo.isDemo) { say('โหมดทดลองเล่น ไม่ได้บันทึกคะแนน'); return; }
+  say('⏳ กำลังบันทึกคะแนน...');
+  try {
+    const cl = getSchoolClient();
+    if (!cl || typeof resolveGameId !== 'function') throw new Error('ยังไม่ได้ตั้งค่า SCHOOL_URL/SCHOOL_KEY หรือไม่พบระบบโรงเรียน');
+    const rid = await resolveGameId(cl, 'dragon_dungeon');
+    if (!rid) throw new Error('ไม่พบเกม dragon_dungeon ในตาราง games');
+    const { error } = await cl.from('scores').insert([{ student_id: studentInfo.id, game_id: rid, score }]);
+    if (error) throw error;
+    const r = await sqAwardRewards(cl, studentInfo.id, rid, score, SUBJECT_XP_FIELD[subject] || '');
+    say(r ? `✅ บันทึกแล้ว +${r.xp} EXP · +${r.coins} เหรียญ` : '✅ บันทึกคะแนนแล้ว');
+  } catch (err) {
+    console.error(err);
+    say('❌ บันทึกไม่ได้: ' + (err.message || err));
+  }
+}
+
+/* ============================================================================
+   (2) ระบบเสียง WebAudio และเพลงพื้นหลัง (iOS Silent-Switch Bypass + BGM)
+   ============================================================================ */
+let soundOn = localStorage.getItem('dd_sound') !== '0';
+let audioCtx = null, masterGain = null, silentEl = null, audioUnlocked = false;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 2.5;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state !== 'running') audioCtx.resume();
+  return audioCtx;
+}
+function startSilentLoop() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (silentEl) { if (silentEl.paused) silentEl.play().catch(() => {}); return; }
+    const n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+    v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(buf, 44).fill(128);
+    silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+    silentEl.loop = true; silentEl.volume = 0.01; silentEl.setAttribute('playsinline', '');
+    silentEl.play().catch(() => {});
+  } catch (e) {}
+}
+function unlockAudio() {
+  try {
+    startSilentLoop();
+    ensureAudio();
+    if (!audioUnlocked) {
+      const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();
+      src.buffer = b; src.connect(audioCtx.destination); src.start(0);
+      audioUnlocked = true;
+    }
+  } catch (e) {}
+}
+['touchend', 'pointerup', 'click', 'keydown'].forEach(ev =>
+  document.addEventListener(ev, unlockAudio, { capture: true, passive: true })
+);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    if (audioCtx && audioCtx.state !== 'running') audioCtx.resume();
+    if (silentEl) silentEl.play().catch(() => {});
+  }
+});
+
+let lastSpellSfx = 0;
+function playTone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
+  if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+const SFX = {
+  click:  () => playTone(520, 0.06, 'sine', 0.08),
+  cast:   () => { const t = performance.now(); if (t - lastSpellSfx < 120) return; lastSpellSfx = t; playTone(620, 0.1, 'triangle', 0.09, 260); },
+  wrong:  () => playTone(180, 0.2, 'sawtooth', 0.08, -60),
+  hit:    () => playTone(150, 0.1, 'sawtooth', 0.09, -70),
+  dash:   () => playTone(320, 0.09, 'sine', 0.07, 220),
+  roar:   () => playTone(120, 0.35, 'sawtooth', 0.12, -55),
+  item:   () => { playTone(740, 0.07, 'sine', 0.09); setTimeout(() => playTone(980, 0.12, 'sine', 0.09), 65); },
+  clear:  () => { playTone(523, 0.1, 'triangle', 0.1); setTimeout(() => playTone(659, 0.1, 'triangle', 0.1), 95); setTimeout(() => playTone(784, 0.18, 'triangle', 0.11), 190); },
+  dead:   () => playTone(240, 0.32, 'sawtooth', 0.1, -160)
+};
+
+const BGM_NORMAL = [64,0,67,0,71,0,67,0, 69,0,72,0,76,0,72,0, 71,0,67,0,64,0,67,0, 66,0,69,0,71,0,0,0];
+const BGM_BOSS   = [64,64,67,0,70,0,71,0, 70,0,67,0,64,0,62,0, 64,64,67,0,74,0,71,0, 70,69,67,66,64,0,0,0];
+const BGM_BASS   = [40,40,40,40, 45,45,45,45, 43,43,43,43, 47,47,42,42];
+let musStep = 0, musNext = 0;
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+function musNote(freq, t, dur, type, vol) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.02);
+}
+setInterval(() => {
+  if (!soundOn || !G || !G.running || document.hidden || !audioCtx || audioCtx.state !== 'running') { musNext = 0; return; }
+  const isBoss = G.stage % 5 === 0;
+  const bpm = isBoss ? 148 : 124;
+  const sd = 60 / bpm / 2;
+  if (!musNext || musNext < audioCtx.currentTime - 0.4) musNext = audioCtx.currentTime + 0.05;
+  while (musNext < audioCtx.currentTime + 0.35) {
+    const i = musStep % 32;
+    const mel = isBoss ? BGM_BOSS[i] : BGM_NORMAL[i];
+    if (mel) musNote(midiHz(mel), musNext, sd * 1.6, isBoss ? 'sawtooth' : 'square', 0.018);
+    if (i % 2 === 0) musNote(midiHz(BGM_BASS[(i >> 1) % 16]), musNext, sd * 1.8, 'triangle', 0.055);
+    musStep++; musNext += sd;
+  }
+}, 120);
+
+function updateSoundButtons() {
+  const txt = soundOn ? '🔊 เสียง' : '🔇 ปิดเสียง';
+  document.getElementById('btn-menu-sound').textContent = txt;
+  document.getElementById('btn-hud-sound').textContent = soundOn ? '🔊' : '🔇';
+  document.getElementById('btn-pause-sound').textContent = soundOn ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  localStorage.setItem('dd_sound', soundOn ? '1' : '0');
+  updateSoundButtons();
+}
+
+/* ============================================================================
+   (3) พิกเซลอาร์ตสไปรต์จริง (Offscreen Pre-rendered Pixel Art Sprites)
+   ============================================================================ */
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function renderGrid(grid, pal, scale = 2) {
+  const h = grid.length, w = grid[0].length;
+  const c = makeCanvas(w * scale, h * scale);
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  for (let y = 0; y < h; y++) {
+    const row = grid[y];
+    for (let x = 0; x < w; x++) {
+      const ch = row[x];
+      if (ch === '.' || ch === ' ') continue;
+      const col = pal[ch];
+      if (!col) continue;
+      g.fillStyle = col;
+      g.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+  return c;
+}
+
+// --- 3.1 ตัวละครผู้เล่น 24x24 (6 แบบ x 4 ทิศ x เดิน/ร่ายเวท/ตาย) ---
+function buildCharGrid(charType, dir, frame, action) {
+  const g = Array.from({ length: 24 }, () => Array(24).fill('.'));
+  const set = (x, y, ch) => { if (x >= 0 && x < 24 && y >= 0 && y < 24) g[y][x] = ch; };
+  const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+
+  if (action === 'dead') {
+    rect(4, 15, 16, 6, 'k'); rect(5, 16, 6, 4, 's'); rect(11, 16, 8, 4, 'c');
+    set(7, 17, 'k'); set(9, 17, 'k');
+    return g.map(r => r.join(''));
+  }
+
+  const step = frame % 2;
+  const bob = action === 'cast' ? -1 : (step === 1 ? -1 : 0);
+
+  const legL = step === 0 ? 19 : 18, legR = step === 0 ? 18 : 19;
+  rect(8, legL, 3, 4, 'k'); rect(9, legL, 1, 3, 'p');
+  rect(13, legR, 3, 4, 'k'); rect(14, legR, 1, 3, 'p');
+
+  rect(7, 12 + bob, 10, 7, 'k');
+  rect(8, 13 + bob, 8, 5, 'c');
+  rect(8, 13 + bob, 8, 1, 'C');
+  rect(8, 17 + bob, 8, 1, 'd');
+
+  if (action === 'cast') {
+    rect(4, 10 + bob, 3, 5, 'k'); rect(5, 11 + bob, 1, 3, 's');
+    rect(17, 10 + bob, 3, 5, 'k'); rect(18, 11 + bob, 1, 3, 's');
+    rect(17, 6 + bob, 3, 3, 'm'); set(18, 7 + bob, 'w');
+  } else {
+    rect(5, 13 + bob + step, 2, 4, 'k'); set(6, 14 + bob + step, 'c'); set(6, 15 + bob + step, 's');
+    rect(17, 13 + bob + (1 - step), 2, 4, 'k'); set(17, 14 + bob + (1 - step), 'c'); set(17, 15 + bob + (1 - step), 's');
+  }
+
+  rect(7, 4 + bob, 10, 9, 'k');
+  rect(8, 5 + bob, 8, 7, 's');
+  rect(8, 11 + bob, 8, 1, 'S');
+  if (dir === 'down') { set(10, 9 + bob, 'k'); set(14, 9 + bob, 'k'); }
+  else if (dir === 'left') { set(9, 9 + bob, 'k'); set(12, 9 + bob, 'k'); }
+  else if (dir === 'right') { set(11, 9 + bob, 'k'); set(14, 9 + bob, 'k'); }
+  else if (dir === 'up') { rect(8, 5 + bob, 8, 6, 'h'); }
+
+  if (charType === 0) {
+    rect(6, 3 + bob, 12, 4, 'k'); rect(7, 4 + bob, 10, 2, 'w'); rect(10, 1 + bob, 4, 2, 'C');
+  } else if (charType === 1) {
+    rect(4, 5 + bob, 16, 2, 'k'); rect(5, 5 + bob, 14, 1, 'c');
+    rect(7, 3 + bob, 10, 2, 'c'); rect(9, 1 + bob, 6, 2, 'C'); set(11, 0 + bob, 'm');
+  } else if (charType === 2) {
+    rect(6, 3 + bob, 12, 4, 'k'); rect(7, 4 + bob, 10, 2, 'd'); rect(15, 1 + bob, 3, 3, 'm');
+  } else if (charType === 3) {
+    rect(7, 3 + bob, 10, 4, 'k'); rect(8, 4 + bob, 8, 2, 'c');
+    const bx = dir === 'left' ? 4 : 11; rect(bx, 6 + bob, 9, 1, 'k'); rect(bx + 1, 5 + bob, 7, 1, 'C');
+  } else if (charType === 4) {
+    rect(7, 3 + bob, 10, 3, 'h'); set(8, 2 + bob, 'H'); set(14, 2 + bob, 'H');
+    if (dir !== 'up') { rect(8, 8 + bob, 3, 3, 'k'); set(9, 9 + bob, 'm'); rect(13, 8 + bob, 3, 3, 'k'); set(14, 9 + bob, 'm'); }
+  } else {
+    rect(7, 3 + bob, 10, 4, 'k'); rect(8, 4 + bob, 8, 2, 'c'); rect(17, 5 + bob, 3, 2, 'C');
+    if (dir !== 'up') rect(8, 10 + bob, 8, 2, 'd');
+  }
+  return g.map(r => r.join(''));
+}
+
+const CHAR_CACHE = new Map(), CHAR_URL_CACHE = new Map();
+function getCharSprite(charType, colorHex, dir, frame, action = 'walk') {
+  const key = `${charType}_${colorHex}_${dir}_${frame}_${action}`;
+  if (CHAR_CACHE.has(key)) return CHAR_CACHE.get(key);
+  const pal = {
+    k: '#10141d', s: '#ffcc99', S: '#dfa070', h: '#4e342e', H: '#8d6e63',
+    c: colorHex, C: '#ffffff', d: '#263238', p: '#37474f', w: '#cfd8dc', m: '#ffca28'
+  };
+  const spr = renderGrid(buildCharGrid(charType, dir, frame, action), pal, 2);
+  CHAR_CACHE.set(key, spr);
+  return spr;
+}
+function getCharDataURL(charType, colorHex) {
+  const key = `${charType}_${colorHex}`;
+  if (CHAR_URL_CACHE.has(key)) return CHAR_URL_CACHE.get(key);
+  const url = getCharSprite(charType, colorHex, 'down', 0, 'walk').toDataURL();
+  CHAR_URL_CACHE.set(key, url);
+  return url;
+}
+
+// --- 3.2 มังกร 6 แบบ 48x48 แยกรูปทรงทุกตัว ---
+function buildDragonGrid(type, state, frame) {
+  const g = Array.from({ length: 48 }, () => Array(48).fill('.'));
+  const set = (x, y, ch) => { if (x >= 0 && x < 48 && y >= 0 && y < 48) g[y][x] = ch; };
+  const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+
+  if (state === 'dead') {
+    rect(8, 28, 32, 12, 'k'); rect(10, 30, 28, 8, 'd'); rect(14, 32, 16, 4, 'b');
+    rect(12, 31, 3, 1, 'k'); rect(18, 31, 3, 1, 'k');
+    return g.map(r => r.join(''));
+  }
+
+  const flap = (frame % 2 === 0) ? 0 : 4;
+  const bob = (frame % 2 === 0) ? 0 : -2;
+  const chargeGlow = state === 'charge';
+  const mouthOpen = state === 'attack' || state === 'charge';
+
+  if (type === 0) {
+    rect(10, 26 + bob, 6, 10, 'k'); rect(11, 27 + bob, 4, 8, 'd');
+    rect(32, 26 + bob, 6, 10, 'k'); rect(33, 27 + bob, 4, 8, 'd');
+    rect(14, 16 + bob, 4, 4, 'a'); rect(30, 16 + bob, 4, 4, 'a');
+  } else if (type === 1) {
+    rect(1, 10 + flap, 14, 14, 'k'); rect(2, 12 + flap, 12, 10, 'd'); rect(3, 14 + flap, 10, 6, 'a');
+    rect(33, 10 + flap, 14, 14, 'k'); rect(34, 12 + flap, 12, 10, 'd'); rect(35, 14 + flap, 10, 6, 'a');
+  } else if (type === 2) {
+    for (let i = 0; i < 12; i++) {
+      rect(2 + i, 12 + flap + Math.floor(i / 2), 3, 10 - Math.floor(i / 2), 'a');
+      rect(43 - i, 12 + flap + Math.floor(i / 2), 3, 10 - Math.floor(i / 2), 'a');
+    }
+    rect(22, 6 + bob, 4, 8, 'w'); rect(18, 9 + bob, 3, 6, 'a'); rect(27, 9 + bob, 3, 6, 'a');
+  } else if (type === 3) {
+    rect(2, 8 + flap, 14, 6, 'a'); rect(6, 14 + flap, 10, 6, 'c');
+    rect(32, 8 + flap, 14, 6, 'a'); rect(32, 14 + flap, 10, 6, 'c');
+    rect(21, 38, 6, 8, 'a');
+  } else if (type === 4) {
+    rect(4, 18 + bob, 10, 12, 'd'); rect(6, 20 + bob, 6, 8, 'e');
+    rect(34, 18 + bob, 10, 12, 'd'); rect(36, 20 + bob, 6, 8, 'e');
+  } else {
+    rect(1, 8 + flap, 14, 18, 'k'); rect(3, 10 + flap, 10, 12, 'c');
+    rect(4, 24 + flap, 3, 4, 'a'); rect(9, 25 + flap, 3, 4, 'a');
+    rect(33, 8 + flap, 14, 18, 'k'); rect(35, 10 + flap, 10, 12, 'c');
+    rect(36, 24 + flap, 3, 4, 'a'); rect(41, 25 + flap, 3, 4, 'a');
+    rect(18, 3 + bob, 12, 4, 'a'); set(19, 1 + bob, 'e'); set(24, 1 + bob, 'e'); set(28, 1 + bob, 'e');
+  }
+
+  const tailX = (frame % 2 === 0) ? 20 : 24;
+  rect(tailX, 36, 6, 10, 'k'); rect(tailX + 1, 37, 4, 8, 'd');
+
+  rect(14, 18 + bob, 20, 20, 'k');
+  rect(15, 19 + bob, 18, 18, 'c');
+  rect(18, 22 + bob, 12, 14, 'b');
+  for (let y = 24; y <= 34; y += 3) rect(19, y + bob, 10, 1, 'd');
+
+  rect(12, 32 + bob, 6, 6, 'k'); rect(13, 33 + bob, 4, 4, 'c'); set(13, 37 + bob, 'w'); set(16, 37 + bob, 'w');
+  rect(30, 32 + bob, 6, 6, 'k'); rect(31, 33 + bob, 4, 4, 'c'); set(31, 37 + bob, 'w'); set(34, 37 + bob, 'w');
+
+  rect(15, 8 + bob, 18, 14, 'k');
+  rect(16, 9 + bob, 16, 12, 'c');
+  rect(16, 9 + bob, 16, 3, 'a');
+  rect(13, 4 + bob, 4, 6, 'k'); rect(14, 5 + bob, 2, 4, 'w');
+  rect(31, 4 + bob, 4, 6, 'k'); rect(32, 5 + bob, 2, 4, 'w');
+
+  rect(18, 13 + bob, 4, 3, 'k'); rect(19, 14 + bob, 2, 2, 'e');
+  rect(26, 13 + bob, 4, 3, 'k'); rect(27, 14 + bob, 2, 2, 'e');
+
+  if (mouthOpen) {
+    rect(19, 18 + bob, 10, 5, 'k');
+    rect(20, 19 + bob, 8, 3, chargeGlow ? 'w' : 'e');
+    set(20, 18 + bob, 'w'); set(27, 18 + bob, 'w');
+  } else {
+    rect(20, 19 + bob, 8, 2, 'k');
+    set(20, 20 + bob, 'w'); set(27, 20 + bob, 'w');
+  }
+
+  return g.map(r => r.join(''));
+}
+
+const DRAGON_CACHE = new Map();
+function getDragonSprite(type, state, frame, loopTier = 0) {
+  const key = `${type}_${state}_${frame}_${loopTier}`;
+  if (DRAGON_CACHE.has(key)) return DRAGON_CACHE.get(key);
+  const d = DRAGONS[type % 6];
+  const darkMap = ['#1b5e20', '#8e0000', '#01579b', '#c6a700', '#4a148c', '#12005e'];
+  const bellyMap = ['#c8e6c9', '#ffe0b2', '#e1f5fe', '#fff9c4', '#e1bee7', '#7c4dff'];
+  const cMain = loopTier > 0 ? (loopTier % 2 === 1 ? d.accent : '#ff5252') : d.color;
+  const pal = { k: '#0d0f17', c: state === 'hurt' ? '#ffffff' : cMain, d: darkMap[type % 6], a: d.accent, b: bellyMap[type % 6], e: d.eye, w: '#ffffff' };
+  const spr = renderGrid(buildDragonGrid(type % 6, state, frame), pal, 2);
+  DRAGON_CACHE.set(key, spr);
+  return spr;
+}
+
+// --- 3.3 สไปรต์ไอเทม 16x16 หีบสมบัติ กล่องป้องกัน และคัมภีร์พิเศษ ---
+const ITEM_URLS = {};
+let CHEST_SPR = null, DEF_CRATE_SPR = null, SPECIAL_SCROLL_SPR = null;
+function initItemSprites() {
+  for (const it of ITEMS) {
+    const g = Array.from({ length: 16 }, () => Array(16).fill('.'));
+    const set = (x, y, ch) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = ch; };
+    const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+    rect(0, 0, 16, 16, 'b'); rect(1, 1, 14, 14, 'k'); rect(2, 2, 12, 12, 'x');
+    switch (it.id) {
+      case 'dmg2':   for (let i = 4; i <= 11; i++) { set(i, 15 - i, 'y'); set(i, 14 - i, 'w'); } rect(4, 10, 3, 2, 'r'); break;
+      case 'rapid':  rect(4, 5, 8, 2, 'y'); rect(5, 8, 7, 2, 'c'); set(12, 5, 'w'); set(12, 8, 'w'); break;
+      case 'shield': rect(4, 4, 8, 6, 'c'); rect(5, 10, 6, 2, 'c'); rect(6, 12, 4, 1, 'w'); break;
+      case 'armor':  rect(4, 4, 8, 8, 'w'); rect(5, 5, 6, 6, 'g'); break;
+      case 'heal':   rect(6, 4, 4, 8, 'g'); rect(4, 6, 8, 4, 'g'); break;
+      case 'boots':  rect(4, 4, 4, 8, 'c'); rect(4, 9, 8, 3, 'y'); break;
+      case 'time':   rect(4, 4, 8, 8, 'y'); rect(5, 5, 6, 6, 'x'); rect(7, 5, 2, 4, 'w'); rect(7, 8, 3, 1, 'w'); break;
+      case 'freeze': rect(7, 3, 2, 10, 'c'); rect(3, 7, 10, 2, 'c'); set(5, 5, 'w'); set(10, 10, 'w'); break;
+      case 'revive': rect(5, 5, 6, 5, 'r'); rect(6, 4, 4, 7, 'r'); set(7, 6, 'w'); break;
+      case 'magnet': rect(4, 4, 2, 8, 'r'); rect(10, 4, 2, 8, 'c'); rect(4, 10, 8, 2, 'w'); break;
+    }
+    const pal = { b: it.rarity, k: '#11161f', x: '#1e293b', w: '#fff', y: '#ffca28', r: '#ef5350', c: '#29b6f6', g: '#66bb6a' };
+    ITEM_URLS[it.id] = renderGrid(g.map(r => r.join('')), pal, 2).toDataURL();
+  }
+  const mkBox = (drawFn, pal) => {
+    const g = Array.from({ length: 16 }, () => Array(16).fill('.'));
+    const r = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
+    drawFn(r);
+    return renderGrid(g.map(x => x.join('')), pal, 2);
+  };
+  // หีบไอเทมทั่วไป (น้ำตาลทอง)
+  CHEST_SPR = mkBox(r => { r(1,3,14,11,'k'); r(2,4,12,9,'w'); r(2,7,12,2,'g'); r(6,6,4,4,'y'); r(7,7,2,2,'k'); },
+    { k: '#111', w: '#8d6e63', g: '#ffb300', y: '#fff176' });
+  // กล่องป้องกัน (สีฟ้ามีรูปโล่)
+  DEF_CRATE_SPR = mkBox(r => { r(1,2,14,12,'k'); r(2,3,12,10,'b'); r(3,4,10,8,'c'); r(5,5,6,4,'w'); r(6,9,4,2,'w'); r(7,11,2,1,'w'); },
+    { k: '#101828', b: '#0288d1', c: '#29b6f6', w: '#ffffff' });
+  // คัมภีร์คำถามพิเศษ (ม่วงทองมีเครื่องหมาย ?)
+  SPECIAL_SCROLL_SPR = mkBox(r => { r(2,1,12,14,'k'); r(3,2,10,12,'p'); r(2,2,12,2,'g'); r(2,12,12,2,'g'); r(6,5,4,2,'w'); r(8,7,2,2,'w'); r(7,9,2,1,'w'); r(7,11,2,1,'w'); },
+    { k: '#120824', p: '#ab47bc', g: '#ffca28', w: '#ffffff' });
+}
+
+// --- 3.4 กระเบื้องฉากดันเจี้ยน 6 ธีม (16x16 ขยาย x3 = 48x48) ---
+const THEME_TILES = [];
+function initDungeonTiles() {
+  const themes = [
+    { f1:'#2b3d2b', f2:'#243424', f3:'#3b593b', w1:'#3e4e3e', w2:'#253025', p1:'#4c634c', p2:'#688568' },
+    { f1:'#3b2323', f2:'#2e1a1a', f3:'#6e2c1b', w1:'#4a2c2a', w2:'#291514', p1:'#5d3a36', p2:'#ff7043' },
+    { f1:'#1e3a4c', f2:'#172f3e', f3:'#2b556e', w1:'#345c75', w2:'#1b3647', p1:'#64b5f6', p2:'#e1f5fe' },
+    { f1:'#3b3932', f2:'#302e28', f3:'#524e42', w1:'#595448', w2:'#2e2b24', p1:'#787160', p2:'#fdd835' },
+    { f1:'#2a2038', f2:'#21182e', f3:'#432859', w1:'#3f2b52', w2:'#1e1329', p1:'#5e3d7a', p2:'#76ff03' },
+    { f1:'#1a1626', f2:'#13101c', f3:'#2d2247', w1:'#2e2545', w2:'#120e1c', p1:'#45356b', p2:'#b388ff' }
+  ];
+  const mk = (fn, pal) => {
+    const g = Array.from({ length: 16 }, () => Array(16).fill('a'));
+    fn((x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = c; });
+    return renderGrid(g.map(r => r.join('')), pal, 3);
+  };
+  for (const th of themes) {
+    const floor = mk(s => { for (let i = 0; i < 16; i++) { s(i,0,'b'); s(0,i,'b'); } s(4,5,'c'); s(5,5,'c'); s(11,12,'b'); s(10,9,'c'); }, { a: th.f1, b: th.f2, c: th.f3 });
+    const wall = mk(s => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x,y,y<5?'c':'a'); for (let x = 0; x < 16; x++) { s(x,0,'b'); s(x,5,'b'); s(x,11,'b'); s(x,15,'b'); } for (let y = 5; y < 11; y++) s(8,y,'b'); }, { a: th.w1, b: th.w2, c: th.p1 });
+    const pillar = mk(s => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x,y,'.'); for (let y = 1; y < 15; y++) for (let x = 3; x < 13; x++) s(x,y,'a'); for (let x = 2; x < 14; x++) { s(x,1,'b'); s(x,2,'c'); s(x,14,'b'); } for (let y = 3; y < 14; y++) { s(3,y,'b'); s(12,y,'b'); s(6,y,'c'); } }, { a: th.p1, b: th.w2, c: th.p2 });
+    const rock = mk(s => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x,y,'.'); for (let y = 5; y < 14; y++) for (let x = 3; x < 13; x++) s(x,y,'a'); for (let y = 5; y < 9; y++) for (let x = 5; x < 11; x++) s(x,y,'c'); for (let x = 3; x < 13; x++) s(x,13,'b'); }, { a: th.p1, b: th.w2, c: th.p2 });
+    THEME_TILES.push({ floor, wall, pillar, rock });
+  }
+}
+
+/* ============================================================================
+   (4) ระบบวิชา โหมดย่อย และคลังโจทย์ ป.5-ป.6 (คณิต / วิทย์ / ไทย / รวมทุกวิชา)
+   ============================================================================ */
+const SUBJECTS = [
+  {
+    id: 'math', name: '🔢 คณิตศาสตร์',
+    modes: [
+      { id: 'math_basic',  name: 'บวก–ลบ–คูณ พื้นฐาน',    diff: 'ง่าย', mult: 0.60 },
+      { id: 'math_muldiv', name: 'สูตรคูณ & หารลงตัว',      diff: 'กลาง', mult: 0.80 },
+      { id: 'math_mixed',  name: 'โจทย์ระคน & วงเล็บ',      diff: 'ยาก',  mult: 1.00 },
+      { id: 'math_all',    name: 'รวมคณิตทั้งหมด (ตามด่าน)', diff: 'รวม',  mult: 1.00 }
+    ]
+  },
+  {
+    id: 'sci', name: '🔬 วิทยาศาสตร์',
+    modes: [
+      { id: 'sci_life',   name: 'สิ่งมีชีวิต & ห่วงโซ่อาหาร', diff: 'ง่าย', mult: 0.65 },
+      { id: 'sci_matter', name: 'การแยกสาร & เปลี่ยนสถานะ',   diff: 'กลาง', mult: 0.85 },
+      { id: 'sci_phys',   name: 'แรง เสียง ไฟฟ้า & อวกาศ',    diff: 'ยาก',  mult: 1.00 },
+      { id: 'sci_all',    name: 'รวมวิทย์ทั้งหมด',             diff: 'รวม',  mult: 1.00 }
+    ]
+  },
+  {
+    id: 'thai', name: '📖 ภาษาไทย',
+    modes: [
+      { id: 'thai_matra', name: 'มาตราตัวสะกด',              diff: 'ง่าย', mult: 0.60 },
+      { id: 'thai_live',  name: 'คำเป็น – คำตาย',            diff: 'กลาง', mult: 0.80 },
+      { id: 'thai_pos',   name: 'ชนิดของคำ',                  diff: 'กลาง', mult: 0.85 },
+      { id: 'thai_royal', name: 'คำราชาศัพท์ & สำนวนสุภาษิต', diff: 'ยาก',  mult: 1.00 },
+      { id: 'thai_all',   name: 'รวมภาษาไทยทั้งหมด',          diff: 'รวม',  mult: 1.00 }
+    ]
+  },
+  {
+    id: 'all', name: '🌟 รวมทุกวิชา',
+    modes: [
+      { id: 'all_mix', name: 'สุ่ม คณิต + วิทย์ + ไทย', diff: 'พิเศษ', mult: 1.15 }
+    ]
+  }
+];
+
+function getSubjectObj(subId) { return SUBJECTS.find(s => s.id === subId) || SUBJECTS[0]; }
+function getSubModeInfo(subId, modeId) {
+  const s = getSubjectObj(subId);
+  return s.modes.find(m => m.id === modeId) || s.modes[s.modes.length - 1];
+}
+
+const SCI_BANK = {
+  sci_life: [
+    { q: 'ในห่วงโซ่อาหาร พืชสีเขียวทำหน้าที่เป็นอะไร?', a: 'ผู้ผลิต', w: ['ผู้บริโภคพืช', 'ผู้บริโภคสัตว์', 'ผู้ย่อยสลาย'] },
+    { q: 'ผึ้งกับดอกไม้ เป็นความสัมพันธ์แบบใด?', a: 'ได้ประโยชน์ร่วมกัน', w: ['ภาวะปรสิต', 'ภาวะล่าเหยื่อ', 'ภาวะอิงอาศัย'] },
+    { q: 'เหาฉลามเกาะปลาฉลาม เป็นความสัมพันธ์แบบใด?', a: 'ภาวะอิงอาศัย', w: ['ภาวะปรสิต', 'ภาวะพึ่งพา', 'ภาวะแก่งแย่ง'] },
+    { q: 'กาฝากบนต้นไม้ใหญ่ เป็นความสัมพันธ์แบบใด?', a: 'ภาวะปรสิต', w: ['ภาวะอิงอาศัย', 'ได้ประโยชน์ร่วมกัน', 'ภาวะพึ่งพา'] },
+    { q: 'ราและแบคทีเรียในระบบนิเวศทำหน้าที่ใด?', a: 'ผู้ย่อยสลาย', w: ['ผู้ผลิต', 'ผู้บริโภคอันดับ 1', 'ผู้ล่า'] },
+    { q: 'ลักษณะใดถ่ายทอดทางพันธุกรรมจากพ่อแม่ได้?', a: 'ลักยิ้มและติ่งหู', w: ['รอยแผลเป็น', 'ความยาวผม', 'ลายสัก'] },
+    { q: 'สัตว์ชนิดใดจัดเป็นสัตว์เลี้ยงลูกด้วยนม?', a: 'โลมาและค้างคาว', w: ['ฉลามและปลากระเบน', 'จระเข้และเต่า', 'นกเพนกวิน'] },
+    { q: 'ส่วนใดของพืชทำหน้าที่สร้างอาหารด้วยแสง?', a: 'ใบสีเขียว', w: ['รากแก้ว', 'ลำต้นใต้ดิน', 'กลีบดอก'] },
+    { q: 'ต้นกระบองเพชรเปลี่ยนใบเป็นหนามเพื่ออะไร?', a: 'ลดการคายน้ำ', w: ['เพิ่มการสังเคราะห์แสง', 'ดูดน้ำจากดิน', 'ล่อแมลงผสมเกสร'] },
+    { q: 'ข้อใดเป็นสัตว์มีกระดูกสันหลังทั้งหมด?', a: 'กบ งู นก', w: ['ปู กุ้ง หมึก', 'หอย แมงกะพรุน', 'ไส้เดือน ผึ้ง มด'] }
+  ],
+  sci_matter: [
+    { q: 'แยก "ผงตะไบเหล็ก" ออกจาก "ทราย" ใช้วิธีใด?', a: 'ใช้แม่เหล็กดูด', w: ['การกรอง', 'การระเหยแห้ง', 'การฝัด'] },
+    { q: 'แยก "กรวดเม็ดใหญ่" ออกจาก "ทรายละเอียด" ใช้วิธีใด?', a: 'การร่อน', w: ['การตกตะกอน', 'ใช้แม่เหล็กดูด', 'การระเหยแห้ง'] },
+    { q: 'แยก "กากกาแฟ" ออกจาก "น้ำกาแฟ" ใช้วิธีใด?', a: 'การกรอง', w: ['การฝัด', 'การระเหิด', 'การหยิบออก'] },
+    { q: 'แยก "เกลือ" ออกจาก "น้ำทะเล" (นาเกลือ) ใช้วิธีใด?', a: 'การระเหยแห้ง', w: ['การกรอง', 'การร่อน', 'การรินออก'] },
+    { q: 'แยก "เปลือกข้าว" ออกจาก "ข้าวสาร" ใช้วิธีใด?', a: 'การฝัด', w: ['การกรอง', 'การตกตะกอน', 'การระเหยแห้ง'] },
+    { q: 'แยก "เมล็ดถั่วเขียว" ปน "เมล็ดถั่วแดง" ใช้วิธีใด?', a: 'การหยิบออก', w: ['การระเหยแห้ง', 'การกรอง', 'ใช้แม่เหล็กดูด'] },
+    { q: 'ต้องการให้น้ำโคลนขุ่นตกตะกอนเร็วขึ้น ควรแกว่งสารใด?', a: 'สารส้ม', w: ['เกลือแกง', 'น้ำตาลทราย', 'ผงฟู'] },
+    { q: 'แยก "น้ำซาวข้าว" ออกจาก "เม็ดข้าวสาร" ใช้วิธีใด?', a: 'การรินออก', w: ['การระเหิด', 'ใช้แม่เหล็กดูด', 'การร่อน'] },
+    { q: 'น้ำแข็งวางทิ้งไว้แล้วกลายเป็นน้ำ เรียกว่าอะไร?', a: 'การหลอมเหลว', w: ['การควบแน่น', 'การระเหิด', 'การแข็งตัว'] },
+    { q: 'ไอน้ำเย็นตัวกลายเป็นหยดน้ำเกาะข้างแก้ว เรียกว่าอะไร?', a: 'การควบแน่น', w: ['การหลอมเหลว', 'การระเหย', 'การระเหิด'] },
+    { q: 'ลูกเหม็นวางไว้แล้วเล็กลงกลายเป็นแก๊ส เรียกว่าอะไร?', a: 'การระเหิด', w: ['การหลอมเหลว', 'การควบแน่น', 'การละลาย'] },
+    { q: 'ข้อใดเป็นการเปลี่ยนแปลงทางเคมี (เกิดสารใหม่)?', a: 'เหล็กเป็นสนิม', w: ['น้ำแข็งละลาย', 'น้ำตาลละลายน้ำ', 'การฉีกกระดาษ'] }
+  ],
+  sci_phys: [
+    { q: 'แรงที่ต้านการเคลื่อนที่ของวัตถุบนพื้นผิว เรียกว่าอะไร?', a: 'แรงเสียดทาน', w: ['แรงโน้มถ่วง', 'แรงแม่เหล็ก', 'แรงพยุง'] },
+    { q: 'ดอกยางรถยนต์ถูกออกแบบมาเพื่อจุดประสงค์ใด?', a: 'เพิ่มแรงเสียดทาน', w: ['ลดแรงเสียดทาน', 'ลดน้ำหนักรถ', 'เพิ่มความลื่น'] },
+    { q: 'เสียงไม่สามารถเดินทางผ่านสิ่งใดได้?', a: 'สุญญากาศ (อวกาศ)', w: ['น้ำทะเล', 'แท่งเหล็ก', 'อากาศ'] },
+    { q: 'เสียงเดินทางผ่านตัวกลางชนิดใดได้เร็วที่สุด?', a: 'ของแข็ง', w: ['ของเหลว', 'แก๊ส', 'สุญญากาศ'] },
+    { q: 'วัสดุใดจัดเป็น "ตัวนำไฟฟ้า"?', a: 'ทองแดง', w: ['ยางรถยนต์', 'พลาสติก', 'ไม้แห้ง'] },
+    { q: 'วัสดุใดจัดเป็น "ฉนวนไฟฟ้า"?', a: 'พลาสติกและยาง', w: ['อะลูมิเนียม', 'ทองแดง', 'ไส้ดินสอ'] },
+    { q: 'หยดน้ำควบแน่นลอยอยู่ใกล้พื้นดิน เรียกว่าอะไร?', a: 'หมอก', w: ['น้ำค้าง', 'ลูกเห็บ', 'น้ำค้างแข็ง'] },
+    { q: 'ก้อนน้ำแข็งที่ตกลงมาจากเมฆฝนฟ้าคะนอง เรียกว่าอะไร?', a: 'ลูกเห็บ', w: ['หิมะ', 'น้ำค้าง', 'เมฆ'] },
+    { q: 'ดาวที่มีแสงสว่างในตัวเอง เช่น ดวงอาทิตย์ เรียกว่าอะไร?', a: 'ดาวฤกษ์', w: ['ดาวเคราะห์', 'ดาวหาง', 'ดาวเทียม'] },
+    { q: 'ฤดูกาลบนโลกเกิดจากสาเหตุสำคัญข้อใด?', a: 'แกนโลกเอียงโคจรรอบดวงอาทิตย์', w: ['โลกหมุนรอบตัวเอง', 'ดวงจันทร์บังดวงอาทิตย์', 'ลมมรสุมพัดผ่าน'] },
+    { q: 'หน่วยที่ใช้วัดขนาดของแรงคือข้อใด?', a: 'นิวตัน (N)', w: ['กิโลกรัม (kg)', 'เมตร (m)', 'ลิตร (L)'] }
+  ]
+};
+
+const THAI_BANK = {
+  thai_matra: [
+    { q: 'คำว่า "ภาพ" สะกดด้วยมาตราตัวสะกดใด?', a: 'แม่กบ', w: ['แม่กด', 'แม่กก', 'แม่กน'] },
+    { q: 'คำว่า "เมฆ" สะกดด้วยมาตราตัวสะกดใด?', a: 'แม่กก', w: ['แม่กด', 'แม่กบ', 'แม่กง'] },
+    { q: 'คำว่า "บุญ" และ "วาฬ" อยู่ในมาตราใด?', a: 'แม่กน', w: ['แม่กม', 'แม่กด', 'แม่เกย'] },
+    { q: 'คำใดอยู่ในมาตรา "แม่ ก กา" (ไม่มีตัวสะกด)?', a: 'ทะเล', w: ['มังกร', 'สายลม', 'ก้อนหิน'] },
+    { q: 'คำว่า "ตำรวจ" (พยางค์ "รวจ") อยู่ในมาตราใด?', a: 'แม่กด', w: ['แม่กน', 'แม่กบ', 'แม่กก'] },
+    { q: 'คำว่า "อารมณ์" (พยางค์ "รมณ์") อยู่ในมาตราใด?', a: 'แม่กม', w: ['แม่กน', 'แม่กง', 'แม่เกอว'] },
+    { q: 'คำใดอยู่ในมาตรา "แม่เกอว" (ว สะกด)?', a: 'มะนาว', w: ['วัว', 'สวย', 'ตัว'] },
+    { q: 'คำใดอยู่ในมาตรา "แม่เกย" (ย สะกด)?', a: 'พลอย', w: ['เสีย', 'เปีย', 'เมีย'] },
+    { q: 'คำว่า "ความสุข" (พยางค์ "สุข") อยู่ในมาตราใด?', a: 'แม่กก', w: ['แม่กด', 'แม่กบ', 'แม่กน'] },
+    { q: 'คำใดมีตัวสะกดอยู่ใน "แม่กง" ทั้งสองพยางค์?', a: 'กางเกง', w: ['โรงเรียน', 'มังกร', 'ทองคำ'] }
+  ],
+  thai_live: [
+    { q: 'คำว่า "นก" เป็นคำเป็นหรือคำตาย?', a: 'คำตาย', w: ['คำเป็น', 'คำประสม', 'คำซ้อน'] },
+    { q: 'คำว่า "ฟ้า" เป็นคำเป็นหรือคำตาย?', a: 'คำเป็น', w: ['คำตาย', 'คำสมาส', 'คำซ้ำ'] },
+    { q: 'ข้อใดเป็น "คำเป็น" ทั้งหมด?', a: 'มังกร / ทะเล', w: ['เมฆ / นก', 'กบ / มด', 'เป็ด / ผัก'] },
+    { q: 'ข้อใดเป็น "คำตาย" ทั้งหมด?', a: 'กบ / นัด', w: ['ลม / ฝน', 'ดาว / เดือน', 'ช้าง / ม้า'] },
+    { q: 'คำที่สะกดด้วยแม่ กก กด กบ จัดเป็นคำชนิดใด?', a: 'คำตาย', w: ['คำเป็น', 'คำคล้องจอง', 'คำพ้องรูป'] },
+    { q: 'คำที่สะกดด้วยแม่ กง กน กม เกย เกอว จัดเป็นคำใด?', a: 'คำเป็น', w: ['คำตาย', 'คำอุทาน', 'คำวิเศษณ์'] },
+    { q: 'คำว่า "กะทิ" เป็นคำเป็นหรือคำตาย?', a: 'คำตาย (สระเสียงสั้น)', w: ['คำเป็น (แม่ ก กา)', 'คำเป็น (มีตัวสะกด)', 'คำควบกล้ำ'] },
+    { q: 'คำว่า "จำ" และ "น้ำ" (สระ อำ ใอ ไอ เอา) จัดเป็นคำใด?', a: 'คำเป็น', w: ['คำตาย', 'คำควบไม่แท้', 'คำตายสระสั้น'] },
+    { q: 'ข้อใดมีทั้งคำเป็นและคำตาย?', a: 'ดอกไม้', w: ['สายน้ำ', 'ลมแรง', 'ก้อนดิน'] },
+    { q: 'คำว่า "รถไฟ" พยางค์ "รถ" เป็นคำชนิดใด?', a: 'คำตาย', w: ['คำเป็น', 'แม่ ก กา', 'คำซ้ำ'] }
+  ],
+  thai_pos: [
+    { q: 'คำว่า "กระโดด" และ "วิ่ง" เป็นคำชนิดใด?', a: 'คำกริยา', w: ['คำนาม', 'คำสรรพนาม', 'คำบุพบท'] },
+    { q: 'คำว่า "อย่างรวดเร็ว" ใน "มังกรบินอย่างรวดเร็ว" คือคำใด?', a: 'คำวิเศษณ์', w: ['คำนาม', 'คำสันธาน', 'คำอุทาน'] },
+    { q: 'คำว่า "เพราะ / แต่ / และ" เป็นคำชนิดใด?', a: 'คำสันธาน', w: ['คำบุพบท', 'คำสรรพนาม', 'คำกริยา'] },
+    { q: 'คำว่า "ฉัน / เธอ / พวกเรา" เป็นคำชนิดใด?', a: 'คำสรรพนาม', w: ['คำนาม', 'คำวิเศษณ์', 'คำอุทาน'] },
+    { q: 'คำว่า "บน / ใน / ใต้ / ของ" เป็นคำชนิดใด?', a: 'คำบุพบท', w: ['คำสันธาน', 'คำกริยา', 'คำวิเศษณ์'] },
+    { q: 'คำว่า "ไชโย! / โอ๊ย!" เป็นคำชนิดใด?', a: 'คำอุทาน', w: ['คำสันธาน', 'คำบุพบท', 'คำสรรพนาม'] },
+    { q: 'คำว่า "ฝูงนก" คำว่า "ฝูง" เป็นคำนามชนิดใด?', a: 'สมุหนาม', w: ['อาการนาม', 'วิสามานยนาม', 'ลักษณะนาม'] },
+    { q: 'คำว่า "ความสุข" และ "การเรียน" เป็นคำนามชนิดใด?', a: 'อาการนาม', w: ['สมุหนาม', 'สามานยนาม', 'ลักษณะนาม'] },
+    { q: 'คำว่า "เล่ม" ใน "หนังสือ 3 เล่ม" คือคำนามชนิดใด?', a: 'ลักษณะนาม', w: ['อาการนาม', 'สมุหนาม', 'วิสามานยนาม'] },
+    { q: 'คำว่า "โรงเรียน" และ "มังกร" เป็นคำนามชนิดใด?', a: 'สามานยนาม (นามทั่วไป)', w: ['วิสามานยนาม', 'อาการนาม', 'คำกริยา'] }
+  ],
+  thai_royal: [
+    { q: 'คำราชาศัพท์ "พระเนตร" หมายถึงอวัยวะใด?', a: 'ตา', w: ['หู', 'จมูก', 'มือ'] },
+    { q: 'คำราชาศัพท์ "เสวย" หมายถึงกริยาใด?', a: 'กิน', w: ['นอน', 'เดิน', 'พูด'] },
+    { q: 'คำราชาศัพท์ "บรรทม" หมายถึงกริยาใด?', a: 'นอน', w: ['นั่ง', 'ยืน', 'อาบน้ำ'] },
+    { q: 'คำราชาศัพท์ "พระกรรณ" หมายถึงอวัยวะใด?', a: 'หู', w: ['ปาก', 'เท้า', 'ศีรษะ'] },
+    { q: 'คำราชาศัพท์ "พระหัตถ์" หมายถึงอวัยวะใด?', a: 'มือ', w: ['เท้า', 'แขน', 'หลัง'] },
+    { q: 'สำนวน "ขี่ช้างจับตั๊กแตน" หมายถึงข้อใด?', a: 'ลงทุนมากแต่ได้ผลน้อย', w: ['ทำเรื่องเล็กให้ใหญ่', 'ช่วยกันทำงานใหญ่', 'รีบทำก่อนสาย'] },
+    { q: 'สำนวน "น้ำขึ้นให้รีบตัก" หมายถึงข้อใด?', a: 'มีโอกาสดีควรรีบทำ', w: ['อย่าประมาท', 'ประหยัดอดออม', 'รู้รักสามัคคี'] },
+    { q: 'สำนวน "กบในกะลาครอบ" หมายถึงข้อใด?', a: 'ผู้มีความรู้น้อยแต่นึกว่ารู้มาก', w: ['คนขี้เกียจ', 'คนใจร้อน', 'คนพูดไม่คิด'] },
+    { q: 'สำนวน "เข็นครกขึ้นภูเขา" หมายถึงข้อใด?', a: 'ทำงานที่ยากลำบากมาก', w: ['ทำงานร่วมกัน', 'เดินทางไกล', 'ออกกำลังกายหนัก'] },
+    { q: 'สำนวน "ตำน้ำพริกละลายแม่น้ำ" หมายถึงข้อใด?', a: 'เสียทรัพย์ไปโดยเปล่าประโยชน์', w: ['ทำอาหารอร่อย', 'แบ่งปันผู้อื่น', 'ทำงานละเอียด'] }
+  ]
+};
+
+const SPECIAL_SCI = [
+  { q: 'มีของผสม "ผงเหล็ก + ทราย + เกลือ" อยากแยกผงเหล็กก่อน แล้วแยกทรายออกจากน้ำเกลือ ต้องทำลำดับใด?', a: 'แม่เหล็กดูด → ละลายน้ำแล้วกรอง', w: ['กรอง → ระเหยแห้ง', 'ร่อน → ฝัด', 'ตกตะกอน → แม่เหล็กดูด'] },
+  { q: 'ออกแรงดึงกล่องไปทางขวา 18 นิวตัน เพื่อนดึงไปทางซ้าย 7 นิวตัน แรงลัพธ์เป็นเท่าไร?', a: '11 นิวตัน ไปทางขวา', w: ['25 นิวตัน ไปทางขวา', '11 นิวตัน ไปทางซ้าย', '25 นิวตัน ไปทางซ้าย'] },
+  { q: 'ห่วงโซ่อาหาร: ข้าว → ตั๊กแตน → กบ → งู หาก "กบตายหมด" สิ่งใดจะเพิ่มขึ้นเร็วที่สุด?', a: 'ตั๊กแตน', w: ['ต้นข้าว', 'งู', 'ผู้ย่อยสลาย'] },
+  { q: 'การทำน้ำทะเลให้เป็น "น้ำจืดดื่มได้" โดยต้มให้เป็นไอแล้วทำให้เย็นตัวกลับเป็นหยดน้ำ เรียกว่าอะไร?', a: 'การกลั่น', w: ['การกรอง', 'การตกตะกอน', 'การร่อน'] },
+  { q: 'ต่อถ่านไฟฉาย 2 ก้อนแบบ "อนุกรม" หลอดไฟจะสว่างอย่างไรเมื่อเทียบกับถ่าน 1 ก้อน?', a: 'สว่างมากขึ้น', w: ['สว่างเท่าเดิม', 'สว่างน้อยลง', 'หลอดไฟไม่ติด'] },
+  { q: 'ถ้าต้องการให้น้ำแข็งละลายช้าที่สุด ควรห่อแก้วด้วยวัสดุชนิดใด?', a: 'โฟมหรือผ้าหนา (ฉนวนความร้อน)', w: ['แผ่นอะลูมิเนียม', 'แผ่นทองแดง', 'แผ่นเหล็กบาง'] }
+];
+const SPECIAL_THAI = [
+  { q: 'ข้อใดมีทั้ง "คำเป็น" และ "คำตาย" อย่างละ 1 พยางค์?', a: 'มดดำ', w: ['สายลม', 'กบน้อย', 'เป็ดเทศ'] },
+  { q: 'ประโยคใดใช้คำราชาศัพท์ได้ถูกต้องที่สุด?', a: 'พระองค์ทรงพระประชวร', w: ['พระองค์ทรงเสวยอาหาร', 'พระองค์ทรงบรรทม', 'พระองค์ทรงตรัส'] },
+  { q: 'ข้อใดทุกคำสะกดอยู่ในมาตรา "แม่กด" ทั้งหมด?', a: 'ก๊าซ / โอกาส / ตำรวจ', w: ['ภาพ / กราฟ / ลาภ', 'เมฆ / สุข / โชค', 'บุญ / วาฬ / กาล'] },
+  { q: 'ประโยค "นักเรียนทุกคนตั้งใจเรียนมาก" มีคำวิเศษณ์กี่คำ?', a: '1 คำ (มาก)', w: ['2 คำ (ทุกคน, มาก)', '0 คำ', '3 คำ'] },
+  { q: 'สำนวนใดมีความหมายตรงข้ามกับ "ร่วมมือร่วมใจกันทำงาน"?', a: 'มือไม่พายเอาเท้าราน้ำ', w: ['สามัคคีคือพลัง', 'ช่วยกันคนละไม้คนละมือ', 'ลงเรือลำเดียวกัน'] },
+  { q: 'คำว่า "สวรรค์" และ "จันทร์" ตัวสะกดที่ออกเสียงจริงอยู่ในมาตราใด?', a: 'แม่กน', w: ['แม่กง', 'แม่กด', 'แม่กม'] }
+];
+
+const usedQuestions = new Set();
+const ri = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+// รวมโจทย์เพิ่มเติมจาก dragon_questions.js เข้ากับธนาคารโจทย์ (ข้ามข้อที่ซ้ำกับของเดิม)
+(function mergeExtraQuestions() {
+  const X = window.DD_EXTRA;
+  if (!X) return;
+  const toItem = r => ({ q: r[0], a: r[1], w: r.slice(2, 5) });
+  const addTo = (arr, rows) => {
+    const have = new Set(arr.map(x => x.q + '|' + x.a));
+    (rows || []).forEach(r => { const it = toItem(r); if (!have.has(it.q + '|' + it.a)) { arr.push(it); have.add(it.q + '|' + it.a); } });
+  };
+  Object.keys(SCI_BANK).forEach(k => addTo(SCI_BANK[k], X[k]));
+  Object.keys(THAI_BANK).forEach(k => addTo(THAI_BANK[k], X[k]));
+  addTo(SPECIAL_SCI, X.special_sci);
+  addTo(SPECIAL_THAI, X.special_thai);
+})();
+
+function makeTextQ(item, baseTime) {
+  const opts = [item.a, ...item.w].sort(() => Math.random() - 0.5);
+  return { q: item.q, ans: item.a, opts, baseTime, isText: true };
+}
+
+function generateMathOnly(subMode, stage) {
+  let q = '', ans = 0, tries = 0;
+  let baseTime = subMode === 'math_basic' ? 12 : subMode === 'math_muldiv' ? 15 : subMode === 'math_mixed' ? 22 : (stage <= 2 ? 12 : stage <= 4 ? 16 : stage <= 7 ? 20 : 25);
+
+  while (tries++ < 40) {
+    const r = Math.random();
+    if (subMode === 'math_basic' || (subMode === 'math_all' && stage <= 2)) {
+      if (r < 0.6) { const a = ri(3, 9), b = ri(11, 29); q = `${a} × ${b} = ?`; ans = a * b; }
+      else if (r < 0.8) { const a = ri(110, 450), b = ri(105, 380); q = `${a} + ${b} = ?`; ans = a + b; }
+      else { const a = ri(300, 850), b = ri(105, a - 40); q = `${a} − ${b} = ?`; ans = a - b; }
+    } else if (subMode === 'math_muldiv' || (subMode === 'math_all' && stage <= 4)) {
+      if (r < 0.6) { const a = pick([12, 14, 15, 16, 18, 20, 22, 24, 25, 30]), b = ri(11, 24); q = `${a} × ${b} = ?`; ans = a * b; }
+      else { const d = ri(4, 12), k = ri(12, 35); q = `${d * k} ÷ ${d} = ?`; ans = k; }
+    } else {
+      if (r < 0.45) {
+        const a = pick([6, 8, 9, 12, 15, 20, 25]), b = ri(4, 12), c = pick([15, 20, 25, 30, 40, 50, 60]);
+        if (Math.random() < 0.5 && a * b > c + 10) { q = `${a} × ${b} − ${c} = ?`; ans = a * b - c; }
+        else { q = `${a} × ${b} + ${c} = ?`; ans = a * b + c; }
+      } else if (r < 0.75) {
+        const a = ri(15, 40) * 2, b = ri(10, 25) * 2, m = ri(3, 8), c = pick([20, 30, 40, 50]);
+        q = `(${a} + ${b}) × ${m} − ${c} = ?`; ans = (a + b) * m - c;
+      } else {
+        const a = pick([120, 125, 140, 150, 160, 180, 240, 250]), b = pick([12, 14, 15, 16, 18, 20, 25]);
+        q = `${a} × ${b} = ?`; ans = a * b;
+      }
+    }
+    if (ans > 0 && Number.isInteger(ans) && !usedQuestions.has(q)) { usedQuestions.add(q); break; }
+  }
+
+  const opts = new Set([ans]);
+  const deltas = ans >= 500
+    ? [-100, -50, -40, -30, -20, -10, 10, 20, 30, 40, 50, 100]
+    : ans >= 100
+      ? [-20, -15, -12, -10, -8, -5, 5, 8, 10, 12, 15, 20]
+      : [-12, -10, -6, -4, -2, -1, 1, 2, 4, 6, 10, 12];
+  let guard = 0;
+  while (opts.size < 4 && guard++ < 60) {
+    const cand = ans + pick(deltas);
+    if (cand > 0) opts.add(cand);
+  }
+  while (opts.size < 4) opts.add(ans + opts.size * 10);
+  return { q, ans: String(ans), opts: Array.from(opts).map(String).sort(() => Math.random() - 0.5), baseTime, isText: false };
+}
+
+function pickFromBank(pool, baseTime) {
+  const qk = x => x.q + '|' + x.a;
+  let avail = pool.filter(x => !usedQuestions.has(qk(x)));
+  if (!avail.length) { pool.forEach(x => usedQuestions.delete(qk(x))); avail = pool; }
+  const item = pick(avail);
+  usedQuestions.add(qk(item));
+  return makeTextQ(item, baseTime);
+}
+
+function generateQuestion(subject, subMode, stage) {
+  let sub = subject, mode = subMode;
+  if (sub === 'all') {
+    sub = pick(['math', 'sci', 'thai']);
+    mode = sub === 'math' ? 'math_all' : sub === 'sci' ? 'sci_all' : 'thai_all';
+  }
+  if (sub === 'math') return generateMathOnly(mode, stage);
+  if (sub === 'sci') {
+    const pool = mode === 'sci_all' ? [...SCI_BANK.sci_life, ...SCI_BANK.sci_matter, ...SCI_BANK.sci_phys] : (SCI_BANK[mode] || SCI_BANK.sci_matter);
+    return pickFromBank(pool, 16);
+  }
+  const pool = mode === 'thai_all' ? [...THAI_BANK.thai_matra, ...THAI_BANK.thai_live, ...THAI_BANK.thai_pos, ...THAI_BANK.thai_royal] : (THAI_BANK[mode] || THAI_BANK.thai_live);
+  return pickFromBank(pool, 16);
+}
+
+function generateSpecialQuestion(subject, stage) {
+  const sub = subject === 'all' ? pick(['math', 'sci', 'thai']) : subject;
+  if (sub === 'sci') return makeTextQ(pick(SPECIAL_SCI), 35);
+  if (sub === 'thai') return makeTextQ(pick(SPECIAL_THAI), 35);
+
+  let q = '', ans = 0, tries = 0;
+  while (tries++ < 40) {
+    const r = Math.random();
+    if (r < 0.35) {
+      const a = ri(12, 28) + stage * 2, b = ri(12, 24), c = pick([25, 40, 50, 60, 75, 80, 100]);
+      q = `${a} × ${b} + ${c} = ?`; ans = a * b + c;
+    } else if (r < 0.7) {
+      const a = ri(15, 40) * 2, b = ri(12, 32) * 2, m = ri(4, 9), c = pick([30, 40, 50, 60, 80, 100]);
+      q = `(${a} + ${b}) × ${m} − ${c} = ?`; ans = (a + b) * m - c;
+    } else {
+      const d = pick([4, 5, 6, 8, 9, 12]), k = ri(12, 30), a = ri(8, 16), b = ri(6, 14);
+      q = `${a} × ${b} + ${d * k} ÷ ${d} = ?`; ans = a * b + k;
+    }
+    if (ans > 0 && Number.isInteger(ans)) break;
+  }
+  const opts = new Set([ans]);
+  const deltas = [-60, -50, -40, -30, -20, -15, -10, 10, 15, 20, 30, 40, 50, 60];
+  let guard = 0;
+  while (opts.size < 4 && guard++ < 60) {
+    const cand = ans + pick(deltas);
+    if (cand > 0) opts.add(cand);
+  }
+  while (opts.size < 4) opts.add(ans + opts.size * 15);
+  return { q, ans: String(ans), opts: Array.from(opts).map(String).sort(() => Math.random() - 0.5), baseTime: 35, isText: false };
+}
+
+/* ============================================================================
+   (5) ระบบเครือข่ายออนไลน์ (Supabase Realtime Broadcast + BroadcastChannel)
+   ============================================================================ */
+const BAD_WORDS = ['ควย', 'เหี้ย', 'สัส', 'มึง', 'เย็ด', 'fuck', 'shit', 'bitch'];
+function filterChat(txt) {
+  let s = String(txt || '').slice(0, 60);
+  for (const w of BAD_WORDS) s = s.replace(new RegExp(w, 'gi'), '***');
+  return s;
+}
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+
+const Net = {
+  myId: 'p_' + Math.random().toString(36).slice(2, 8),
+  mode: 'solo',
+  isHost: true,
+  roomCode: '',
+  channel: null, bc: null,
+  lobbyCh: null, lobbyBc: null,
+  pubCh: null, pubBc: null,
+  openRooms: new Map(),
+  announceTimer: null, joinTimer: null,
+  lastSnapAt: 0, lastChatAt: 0,
+
+  getSb() { return getSchoolClient(); },
+
+  startLobbyBrowser(onUpdate) {
+    this.stopLobbyBrowser();
+    this.openRooms.clear();
+    const handle = data => {
+      if (!data || !/^[A-HJ-NP-Z2-9]{4}$/.test(String(data.code))) return;
+      if (data.bye) this.openRooms.delete(data.code);
+      else this.openRooms.set(data.code, { ...data, ts: Date.now() });
+      onUpdate(this.getActiveRooms());
+    };
+    const sb = this.getSb();
+    if (sb) {
+      this.lobbyCh = sb.channel('dd-lobby')
+        .on('broadcast', { event: 'room' }, ({ payload }) => handle(payload))
+        .subscribe();
+    } else if ('BroadcastChannel' in window) {
+      this.lobbyBc = new BroadcastChannel('dd-lobby');
+      this.lobbyBc.onmessage = e => handle(e.data);
+      this.lobbyBc.postMessage({ ping: true });
+    }
+    this._cleanInt = setInterval(() => {
+      const now = Date.now();
+      for (const [k, v] of this.openRooms) if (now - v.ts > 9000) this.openRooms.delete(k);
+      onUpdate(this.getActiveRooms());
+    }, 2500);
+  },
+  stopLobbyBrowser() {
+    const sb = this.getSb();
+    if (this.lobbyCh && sb) { sb.removeChannel(this.lobbyCh); this.lobbyCh = null; }
+    if (this.lobbyBc) { this.lobbyBc.close(); this.lobbyBc = null; }
+    clearInterval(this._cleanInt);
+  },
+  getActiveRooms() {
+    const now = Date.now();
+    return Array.from(this.openRooms.values()).filter(r => now - r.ts <= 9000);
+  },
+  announceRoom(info) {
+    if (this.mode !== 'online' || !this.isHost || !this.roomCode) return;
+    const sb = this.getSb();
+    if (sb) {
+      if (!this.pubCh) this.pubCh = sb.channel('dd-lobby').subscribe();
+      this.pubCh.send({ type: 'broadcast', event: 'room', payload: info });
+    } else if ('BroadcastChannel' in window) {
+      if (!this.pubBc) {
+        this.pubBc = new BroadcastChannel('dd-lobby');
+        this.pubBc.onmessage = e => { if (e.data && e.data.ping) this.pubBc.postMessage(getRoomSummary()); };
+      }
+      this.pubBc.postMessage(info);
+    }
+  },
+  joinChannel(code, onMsg) {
+    this.leaveChannel();
+    this.roomCode = code;
+    if (this.mode !== 'online') return;
+    const chName = 'dd-' + code;
+    const sb = this.getSb();
+    if (sb) {
+      this.channel = sb.channel(chName, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'msg' }, ({ payload }) => onMsg(payload))
+        .subscribe();
+    } else if ('BroadcastChannel' in window) {
+      this.bc = new BroadcastChannel(chName);
+      this.bc.onmessage = e => { if (e.data && e.data.from !== this.myId) onMsg(e.data); };
+    }
+  },
+  send(type, data = {}) {
+    if (this.mode !== 'online') return;
+    const payload = { type, from: this.myId, ...data };
+    if (this.channel) this.channel.send({ type: 'broadcast', event: 'msg', payload });
+    if (this.bc) this.bc.postMessage(payload);
+  },
+  leaveChannel() {
+    clearInterval(this.joinTimer);
+    clearInterval(this.announceTimer);
+    if (this.mode === 'online' && this.roomCode && (this.channel || this.bc)) {
+      if (this.isHost) {
+        this.send('leave', { hostLeft: true });
+        this.announceRoom({ code: this.roomCode, bye: true });
+      } else {
+        this.send('leave', {});
+      }
+    }
+    const sb = this.getSb();
+    if (this.channel && sb) { sb.removeChannel(this.channel); this.channel = null; }
+    if (this.bc) { this.bc.close(); this.bc = null; }
+    if (this.pubCh && sb) { sb.removeChannel(this.pubCh); this.pubCh = null; }
+    if (this.pubBc) { this.pubBc.close(); this.pubBc = null; }
+  }
+};
+
+/* ============================================================================
+   (6) ระบบมังกร ด่าน และตรรกะเกม (Host Authoritative)
+   ============================================================================ */
+let G = null;
+let Lobby = { players: [], subject: 'math', subMode: 'math_all' };
+let myMath = null;
+let mathTimerInt = null;
+let mathLockUntil = 0;
+
+function buildArena(stage) {
+  const themeIdx = (stage - 1) % 6;
+  const W = 20, H = 14;
+  const grid = Array.from({ length: H }, () => Array(W).fill(0));
+  for (let x = 0; x < W; x++) { grid[0][x] = 1; grid[H - 1][x] = 1; }
+  for (let y = 0; y < H; y++) { grid[y][0] = 1; grid[y][W - 1] = 1; }
+
+  const pillars = themeIdx % 2 === 0
+    ? [[4, 3], [15, 3], [4, 10], [15, 10]]
+    : [[5, 4], [14, 4], [5, 9], [14, 9], [9, 2], [10, 11]];
+  for (const [px, py] of pillars) grid[py][px] = 2;
+
+  const rocks = [[2, 6], [17, 6], [2, 8], [17, 8]];
+  for (const [rx, ry] of rocks) if (grid[ry][rx] === 0) grid[ry][rx] = 3;
+
+  const torches = [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2], [9, 1], [10, 1]].map(([x, y]) => ({
+    x: (x + 0.5) * TILE, y: (y + 0.5) * TILE
+  }));
+  const dust = Array.from({ length: 22 }, () => ({
+    x: Math.random() * W * TILE, y: Math.random() * H * TILE,
+    vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12,
+    s: 2 + Math.random() * 2
+  }));
+  return { W, H, themeIdx, grid, torches, dust, cx: (W / 2) * TILE, cy: (H / 2) * TILE };
+}
+
+function createDragon(stage, playerCount) {
+  const type = (stage - 1) % 6;
+  const loopTier = Math.floor((stage - 1) / 6);
+  const spec = DRAGONS[type];
+  const isBoss = stage % 5 === 0;
+  const hpMult = Math.pow(1.35, stage - 1) * (1 + 0.6 * Math.max(0, playerCount - 1)) * (isBoss ? 1.65 : 1);
+  const spdMult = Math.pow(1.06, stage - 1);
+  const dmgMult = Math.pow(1.15, stage - 1) * (isBoss ? 1.15 : 1);
+  const maxHp = Math.round(spec.baseHp * hpMult);
+
+  return {
+    type, loopTier, isBoss, name: (isBoss ? '👑 บอส' : '') + spec.name,
+    x: 10 * TILE, y: 4 * TILE, tx: 10 * TILE, ty: 4 * TILE,
+    r: isBoss ? 48 : 34,
+    hp: maxHp, maxHp, nextChestHp: Math.round(maxHp * 0.75),
+    spd: spec.spd * spdMult, dmg: Math.round(spec.baseDmg * dmgMult),
+    phase: 1, state: 'walk', stateT: 0, atkCd: 1.6,
+    frame: 0, animT: 0, hurtT: 0, stunT: 0, slowT: 0,
+    hidden: false, chargeDir: { x: 0, y: 0 },
+    targetX: 10 * TILE, targetY: 8 * TILE
+  };
+}
+
+function createPlayer(lp, idx) {
+  const charId = (lp.charId || 0) % 6;
+  const st = CHAR_STATS[charId];
+  const maxHp = Math.round(calcMaxHp(lp.studentLv || 1) * st.hpMult);
+  const sx = (5 + (idx % 5) * 2.5) * TILE, sy = 11.2 * TILE;
+  return {
+    id: lp.id, name: trimThaiName(lp.name, 6), charId,
+    color: PLAYER_COLORS[idx % PLAYER_COLORS.length],
+    x: sx, y: sy, tx: sx, ty: sy, vx: 0, vy: 0, svx: 0, svy: 0,
+    dir: 'up', r: 15,
+    hp: maxHp, maxHp, shield: (lp.shield || 0) + st.startShield, studentLv: lp.studentLv || 1,
+    lives: MAX_LIVES, alive: true, respawnT: 0, invulnT: 3,
+    combo: 0, correct: 0, damage: 0,
+    buffs: [], inv: st.startItem ? [st.startItem] : [], dashCd: 0,
+    frame: 0, animT: 0, castT: 0, hurtT: 0,
+    lastAct: 0, left: false
+  };
+}
+
+function hasBuff(p, id) { return p.buffs.find(b => b.id === id); }
+function addBuff(G, p, itemId) {
+  const ex = p.buffs.find(b => b.id === itemId);
+  if (ex) ex.timeLeft = BUFF_DURATION;
+  else {
+    if (p.buffs.length >= 4) p.buffs.shift();
+    p.buffs.push({ id: itemId, timeLeft: BUFF_DURATION });
+  }
+  if (itemId === 'shield') p.shield = Math.min(p.maxHp, p.shield + 600);
+  if (itemId === 'freeze' && G.dragon) {
+    G.dragon.stunT = 2.5;
+    G.dragon.slowT = 10;
+    addFloatText(G, G.dragon.x, G.dragon.y - 45, '❄️ มังกรถูกแช่แข็ง!', '#84ffff');
+  }
+  if (itemId === 'revive') {
+    let revived = false;
+    for (const o of G.players) {
+      if (!o.left && !o.alive) {
+        o.lives = Math.max(1, o.lives);
+        o.alive = true; o.hp = Math.round(o.maxHp * 0.6); o.invulnT = 3;
+        revived = true;
+        addFloatText(G, o.x, o.y - 25, '✨ ชุบชีวิต!', '#ffab91');
+      }
+    }
+    if (!revived) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.35));
+  }
+  addFloatText(G, p.x, p.y - 34, `ใช้ ${ITEM_MAP[itemId].name}!`, ITEM_MAP[itemId].aura);
+  if (p.id === Net.myId) SFX.item();
+}
+
+function startNewGame(fromNet = null) {
+  applySchoolItems();
+  usedQuestions.clear();
+  resultSavedThisRound = false;
+  const startStage = fromNet?.stage || 1;
+  const subject = fromNet?.subject || Lobby.subject || 'math';
+  const subMode = fromNet?.subMode || Lobby.subMode || 'math_all';
+  const arena = buildArena(startStage);
+
+  G = {
+    running: true, now: 0, stage: startStage, stageClearT: 0,
+    subject, subMode,
+    arena, dragon: null, players: [],
+    spells: [], hazards: [], minions: [], chests: [], particles: [], texts: [],
+    defCrateT: 7, specialOrbT: 14, specialQ: null,
+    uid: 1, snapT: 0, shakeT: 0, shakeMag: 0,
+    tileAlpha: new Map()
+  };
+
+  if (Net.isHost || Net.mode === 'solo') {
+    Lobby.players.forEach((lp, i) => {
+      if (lp.id === Net.myId) lp.shield = startShield;
+      G.players.push(createPlayer(lp, i));
+    });
+    G.dragon = createDragon(startStage, G.players.length);
+  }
+
+  showScreen(null);
+  document.getElementById('hud').classList.add('active');
+  document.getElementById('touch-controls').classList.add('active');
+  document.getElementById('math-bar').classList.add('active');
+  document.getElementById('spec-banner').style.display = 'none';
+
+  nextMathQuestion();
+  showStageBanner(startStage);
+  runCountdown();
+}
+
+function showStageBanner(stage) {
+  const d = DRAGONS[(stage - 1) % 6];
+  const isBoss = stage % 5 === 0;
+  document.getElementById('sb-title').textContent = (isBoss ? '👑 ด่านบอส ' : 'ด่าน ') + stage;
+  document.getElementById('sb-sub').textContent = `${isBoss ? 'บอส' : ''}${d.name} · ${d.arena}`;
+  const el = document.getElementById('stage-banner');
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+
+function runCountdown() {
+  const el = document.getElementById('scr-count');
+  el.classList.add('active');
+  let n = 3; el.textContent = n; SFX.click();
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { el.textContent = n; SFX.click(); }
+    else if (n === 0) { el.textContent = 'ลุย!'; SFX.clear(); }
+    else { clearInterval(iv); el.classList.remove('active'); }
+  }, 650);
+}
+
+function hitsArenaWall(arena, x, y, r) {
+  const pts = [[x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]];
+  for (const [px, py] of pts) {
+    const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+    if (tx < 0 || ty < 0 || tx >= arena.W || ty >= arena.H) return true;
+    if (arena.grid[ty][tx] !== 0) return true;
+  }
+  return false;
+}
+
+// เสกหีบไอเทม (kind: 'chest' | 'def' | 'special')
+function spawnPickup(G, kind, x, y) {
+  if (G.chests.length >= 7) return;
+  let cx = x, cy = y;
+  for (let t = 0; t < 12; t++) {
+    if (cx == null || cy == null) {
+      cx = ri(2, G.arena.W - 3) * TILE + 24;
+      cy = ri(3, G.arena.H - 3) * TILE + 24;
+    } else {
+      cx = Math.max(2 * TILE, Math.min((G.arena.W - 2) * TILE, cx));
+      cy = Math.max(2 * TILE, Math.min((G.arena.H - 2) * TILE, cy));
+    }
+    if (!hitsArenaWall(G.arena, cx, cy, 18)) break;
+    cx = null; cy = null;
+  }
+  if (cx == null) return;
+  const itemId = kind === 'def' ? pick(DEF_ITEMS).id : kind === 'special' ? 'special' : pick(ITEMS).id;
+  G.chests.push({ id: ++G.uid, kind, x: cx, y: cy, itemId, life: kind === 'special' ? 25 : 22 });
+}
+
+function addFloatText(G, x, y, txt, color) {
+  if (G.texts.length > 26) G.texts.shift();
+  G.texts.push({ x, y, txt, color, life: 0.95 });
+}
+function spawnParticles(G, x, y, color, n) {
+  for (let i = 0; i < n && G.particles.length < 85; i++) {
+    const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 130;
+    G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.35 + Math.random() * 0.25 });
+  }
+}
+function triggerShake(G, mag, dur) {
+  if (!shakeEnabled) return;
+  G.shakeMag = Math.max(G.shakeMag, mag);
+  G.shakeT = Math.max(G.shakeT, dur);
+}
+
+function damagePlayer(G, p, rawDmg) {
+  if (!p.alive || p.invulnT > 0 || G.stageClearT > 0) return;
+  let dmg = rawDmg;
+  if (hasBuff(p, 'armor')) dmg = Math.round(dmg * 0.5);
+  if (p.shield > 0) {
+    const abs = Math.min(p.shield, dmg);
+    p.shield -= abs; dmg -= abs;
+  }
+  if (dmg <= 0) return;
+  p.hp -= dmg;
+  p.hurtT = 0.18;
+  addFloatText(G, p.x, p.y - 20, '-' + dmg, '#ff5252');
+  if (p.id === Net.myId) { SFX.hit(); triggerShake(G, 5, 0.15); }
+
+  if (p.hp <= 0) {
+    p.hp = 0; p.alive = false; p.lives--;
+    spawnParticles(G, p.x, p.y, p.color, 12);
+    if (p.lives > 0) p.respawnT = 3;
+    else if (p.id === Net.myId) document.getElementById('spec-banner').style.display = 'block';
+    if (p.id === Net.myId) SFX.dead();
+  }
+}
+
+function damageDragon(G, dmg, owner) {
+  const dr = G.dragon;
+  if (!dr || dr.hp <= 0) return;
+  dr.hp = Math.max(0, dr.hp - dmg);
+  dr.hurtT = 0.14;
+  if (owner) owner.damage += dmg;
+  addFloatText(G, dr.x + ri(-20, 20), dr.y - 36, '-' + dmg, '#ffca28');
+  spawnParticles(G, dr.x, dr.y, '#ffca28', 8);
+
+  while (dr.hp > 0 && dr.hp <= dr.nextChestHp) {
+    spawnPickup(G, 'chest', dr.x + ri(-70, 70), dr.y + ri(40, 90));
+    dr.nextChestHp -= Math.round(dr.maxHp * 0.25);
+  }
+
+  if (dr.isBoss && dr.phase === 1 && dr.hp > 0 && dr.hp <= dr.maxHp * 0.5) {
+    dr.phase = 2;
+    dr.spd *= 1.22;
+    addFloatText(G, dr.x, dr.y - 54, '🔥 บอสคลั่ง! ช่วงที่ 2!', '#ff5252');
+    SFX.roar(); triggerShake(G, 9, 0.35);
+  }
+
+  if (dr.hp <= 0) {
+    dr.state = 'dead';
+    G.hazards = []; G.minions = []; G.specialQ = null;
+    G.stageClearT = 3.2;
+    SFX.clear(); triggerShake(G, 10, 0.45);
+    spawnParticles(G, dr.x, dr.y, '#ffca28', 24);
+    addFloatText(G, dr.x, dr.y - 30, '🎉 ปราบมังกรสำเร็จ!', '#69f0ae');
+  }
+}
+
+// เริ่มคำถามพิเศษร่วมมือ (เพื่อนทุกคนเห็นโจทย์เดียวกัน ช่วยกันตอบได้)
+function startSpecialQuestion(G, picker) {
+  if (G.specialQ) return;
+  const qObj = generateSpecialQuestion(G.subject, G.stage);
+  const st = CHAR_STATS[(picker?.charId || 0) % 6];
+  const totalTime = qObj.baseTime + answerTimeBonus + (st?.timeBonus || 0);
+  G.specialQ = { id: ++G.uid, q: qObj.q, ans: qObj.ans, opts: qObj.opts, isText: qObj.isText, timeLeft: totalTime, pickerName: picker?.name || 'เพื่อน' };
+  addFloatText(G, picker.x, picker.y - 36, '📜 เปิดคำถามพิเศษ! ช่วยกันตอบ!', '#ea80fc');
+  showToast(`📜 ${G.specialQ.pickerName} เก็บคำถามพิเศษ! ช่วยกันแก้โจทย์ยิงมหาเวท!`);
+  SFX.item();
+  renderSpecialBar();
+}
+
+// ตรวจคำตอบคำถามพิเศษ (ใครตอบถูกก่อน ยิงมหาเวทรวมพลัง 3.5 เท่า + หยุดมังกร 2 วิ!)
+function processSpecialAnswer(G, p, val) {
+  if (!G.specialQ || !p) return;
+  if (String(val) === String(G.specialQ.ans)) {
+    G.specialQ = null;
+    p.correct++;
+    p.combo++;
+    const st = CHAR_STATS[p.charId % 6];
+    const baseDmg = (130 + (G.stage - 1) * 35) * 3.5 * st.dmgMult;
+    const dmg = Math.round(baseDmg * (hasBuff(p, 'dmg2') ? 2 : 1));
+    p.castT = 0.45;
+    if (G.dragon && G.dragon.hp > 0) {
+      G.dragon.stunT = Math.max(G.dragon.stunT, 2.0);
+      G.spells.push({
+        id: ++G.uid, ownerId: p.id, color: '#ea80fc', mega: true,
+        x: p.x, y: p.y - 10, dmg, spd: 580,
+        tx: G.dragon.x, ty: G.dragon.y, isMinion: false, targetId: 0
+      });
+    }
+    spawnPickup(G, 'def', p.x + ri(-50, 50), p.y - 40);
+    showToast(`🌟 ${p.name} ไขคำถามพิเศษสำเร็จ! ยิงมหาเวท!`);
+    SFX.clear(); triggerShake(G, 7, 0.25);
+    nextMathQuestion();
+  } else {
+    if (p.id === Net.myId) SFX.wrong();
+    addFloatText(G, p.x, p.y - 24, '❌ ยังไม่ถูก!', '#ff8a80');
+  }
+}
+
+function processAnswer(G, p, isCorrect) {
+  if (!p || !p.alive || G.stageClearT > 0) return;
+  if (isCorrect) {
+    p.correct++;
+    p.combo++;
+    const st = CHAR_STATS[p.charId % 6];
+    const comboMult = Math.min(1.5, 1 + (p.combo - 1) * 0.1);
+    const stageDmg = (130 + (G.stage - 1) * 35) * st.dmgMult;
+    let dmg = Math.round(stageDmg * comboMult);
+    if (hasBuff(p, 'dmg2')) dmg *= 2;
+    if (hasBuff(p, 'rapid')) dmg = Math.round(dmg * 1.25);
+    p.castT = 0.28;
+
+    let tgt = G.dragon;
+    if (G.minions.length > 0 && Math.random() < 0.35) tgt = G.minions[0];
+    if (tgt) {
+      G.spells.push({
+        id: ++G.uid, ownerId: p.id, color: p.color, mega: false,
+        x: p.x, y: p.y - 10, dmg, spd: 520,
+        tx: tgt.x, ty: tgt.y, isMinion: tgt !== G.dragon, targetId: tgt.id || 0
+      });
+    }
+    if (p.combo % 3 === 0) spawnPickup(G, 'chest', p.x + ri(-80, 80), p.y - 60);
+    if (p.id === Net.myId) SFX.cast();
+  } else {
+    p.combo = 0;
+    if (p.id === Net.myId) SFX.wrong();
+  }
+}
+
+function doDash(G, p) {
+  if (!p || !p.alive || p.dashCd > 0) return;
+  const st = CHAR_STATS[p.charId % 6];
+  p.dashCd = st.dashCd;
+  let dx = p.vx, dy = p.vy;
+  if (Math.hypot(dx, dy) < 0.1) {
+    dx = p.dir === 'right' ? 1 : p.dir === 'left' ? -1 : 0;
+    dy = p.dir === 'down' ? 1 : p.dir === 'up' ? -1 : 0;
+  } else {
+    const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+  }
+  for (let k = 1; k <= st.dashDist; k++) {
+    const nx = p.x + dx * 22, ny = p.y + dy * 22;
+    if (hitsArenaWall(G.arena, nx, ny, p.r)) break;
+    p.x = nx; p.y = ny;
+  }
+  p.invulnT = Math.max(p.invulnT, st.dashInv);
+  spawnParticles(G, p.x, p.y, '#80deea', 8);
+  if (p.id === Net.myId) SFX.dash();
+}
+
+function updateDragonAI(G, dt) {
+  const dr = G.dragon;
+  if (!dr || dr.hp <= 0) return;
+  if (dr.hurtT > 0) dr.hurtT -= dt;
+  if (dr.slowT > 0) dr.slowT -= dt;
+  if (dr.stunT > 0) { dr.stunT -= dt; return; }
+
+  dr.animT += dt;
+  if (dr.animT > 0.22) { dr.animT = 0; dr.frame = (dr.frame + 1) % 2; }
+
+  let target = null, bestD = 9999;
+  for (const p of G.players) {
+    if (!p.alive || p.left) continue;
+    const d = Math.hypot(p.x - dr.x, p.y - dr.y);
+    if (d < bestD) { bestD = d; target = p; }
+  }
+  if (!target) return;
+
+  const spd = dr.spd * (dr.slowT > 0 ? 0.55 : 1);
+  const cdFactor = Math.max(0.55, 1 - (G.stage - 1) * 0.05) * (dr.phase === 2 ? 0.78 : 1);
+
+  if (dr.state === 'walk') {
+    if (bestD > dr.r + 22) {
+      const dx = (target.x - dr.x) / bestD, dy = (target.y - dr.y) / bestD;
+      const nx = dr.x + dx * spd * dt, ny = dr.y + dy * spd * dt;
+      if (!hitsArenaWall(G.arena, nx, dr.y, dr.r * 0.6)) dr.x = nx;
+      if (!hitsArenaWall(G.arena, dr.x, ny, dr.r * 0.6)) dr.y = ny;
+    }
+    dr.atkCd -= dt;
+    if (dr.atkCd <= 0) {
+      const atkType = dr.type === 5 ? (Math.random() < 0.35 ? 5 : ri(0, 4)) : dr.type;
+      dr.curAtk = atkType;
+      dr.state = 'charge';
+      dr.stateT = 0.75;
+      dr.targetX = target.x; dr.targetY = target.y;
+      const ang = Math.atan2(target.y - dr.y, target.x - dr.x);
+      dr.chargeDir = { x: Math.cos(ang), y: Math.sin(ang) };
+
+      if (atkType === 0) {
+        if (bestD < 120) {
+          G.hazards.push({ kind: 'circle', elem: 'poison', x: dr.x, y: dr.y, r: dr.r + 58, warn: 0.7, active: 0.25, dmg: dr.dmg, hit: new Set() });
+        } else {
+          G.hazards.push({ kind: 'line', elem: 'poison', x: dr.x, y: dr.y, dx: Math.cos(ang), dy: Math.sin(ang), len: 340, w: 34, warn: 0.75, active: 0.3, dmg: dr.dmg, hit: new Set() });
+        }
+      } else if (atkType === 1) {
+        G.hazards.push({ kind: 'line', elem: 'fire', x: dr.x, y: dr.y, dx: Math.cos(ang), dy: Math.sin(ang), len: 290, w: 72, warn: 0.85, active: 0.4, dmg: dr.dmg, hit: new Set() });
+        for (let k = 0; k < 3; k++) {
+          G.hazards.push({ kind: 'circle', elem: 'fire', x: target.x + ri(-110, 110), y: target.y + ri(-110, 110), r: 54, warn: 0.9, active: 0.35, dmg: Math.round(dr.dmg * 0.9), hit: new Set() });
+        }
+      } else if (atkType === 2) {
+        for (let k = -2; k <= 2; k++) {
+          const a = ang + k * 0.32;
+          G.hazards.push({ kind: 'line', elem: 'ice', x: dr.x, y: dr.y, dx: Math.cos(a), dy: Math.sin(a), len: 320, w: 24, warn: 0.75, active: 0.3, dmg: dr.dmg, hit: new Set() });
+        }
+        G.hazards.push({ kind: 'icepatch', elem: 'ice', x: target.x, y: target.y, r: 90, warn: 0.5, active: 4.5, dmg: 0, hit: new Set() });
+      } else if (atkType === 3) {
+        G.hazards.push({ kind: 'line', elem: 'bolt', x: dr.x, y: dr.y, dx: Math.cos(ang), dy: Math.sin(ang), len: 340, w: dr.r * 1.4, warn: 0.7, active: 0.2, dmg: 0, hit: new Set() });
+        for (let k = 0; k < 3; k++) {
+          G.hazards.push({ kind: 'circle', elem: 'bolt', x: target.x + ri(-120, 120), y: target.y + ri(-120, 120), r: 52, warn: 0.85, active: 0.25, dmg: dr.dmg, hit: new Set() });
+        }
+      } else if (atkType === 4) {
+        for (let k = 0; k < 2; k++) {
+          G.hazards.push({ kind: 'pool', elem: 'poison', x: target.x + ri(-80, 80), y: target.y + ri(-80, 80), r: 64, warn: 0.8, active: 5.5, dmg: Math.round(dr.dmg * 0.35), hit: new Set(), tick: 0 });
+        }
+        if (G.minions.length < 3) {
+          G.minions.push({ id: ++G.uid, x: dr.x + ri(-50, 50), y: dr.y + 40, hp: 180 + G.stage * 30, maxHp: 180 + G.stage * 30, r: 16, spd: 86, atkCd: 0 });
+        }
+      } else {
+        dr.hidden = true;
+        const bx = Math.max(2 * TILE, Math.min((G.arena.W - 2) * TILE, target.x + ri(-70, 70)));
+        const by = Math.max(2 * TILE, Math.min((G.arena.H - 2) * TILE, target.y - 65));
+        dr.targetX = bx; dr.targetY = by;
+        G.hazards.push({ kind: 'circle', elem: 'shadow', x: bx, y: by, r: 74, warn: 0.85, active: 0.3, dmg: dr.dmg, hit: new Set() });
+      }
+    }
+  } else if (dr.state === 'charge') {
+    dr.stateT -= dt;
+    if (dr.stateT <= 0) {
+      dr.state = 'attack';
+      dr.stateT = dr.curAtk === 3 ? 0.52 : 0.35;
+      if (dr.curAtk === 5) {
+        dr.hidden = false; dr.x = dr.targetX; dr.y = dr.targetY;
+        spawnParticles(G, dr.x, dr.y, '#b388ff', 14);
+      }
+      if (dr.curAtk === 3) triggerShake(G, 6, 0.25);
+    }
+  } else if (dr.state === 'attack') {
+    dr.stateT -= dt;
+    if (dr.curAtk === 3) {
+      const nx = dr.x + dr.chargeDir.x * 460 * dt;
+      const ny = dr.y + dr.chargeDir.y * 460 * dt;
+      if (!hitsArenaWall(G.arena, nx, ny, dr.r * 0.55)) { dr.x = nx; dr.y = ny; }
+      for (const p of G.players) {
+        if (p.alive && Math.hypot(p.x - dr.x, p.y - dr.y) < dr.r + p.r) damagePlayer(G, p, dr.dmg);
+      }
+    }
+    if (dr.stateT <= 0) {
+      dr.state = 'walk';
+      dr.atkCd = 2.0 * cdFactor;
+    }
+  }
+}
+
+function pointInLine(px, py, h) {
+  const vx = px - h.x, vy = py - h.y;
+  const proj = vx * h.dx + vy * h.dy;
+  if (proj < 0 || proj > h.len) return false;
+  return Math.abs(vx * (-h.dy) + vy * h.dx) <= h.w / 2;
+}
+
+function updateGame(dt) {
+  if (!G || !G.running) return;
+  G.now += dt;
+  if (G.shakeT > 0) { G.shakeT -= dt; if (G.shakeT <= 0) G.shakeMag = 0; }
+
+  for (const d of G.arena.dust) {
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.y < 0) { d.y = G.arena.H * TILE; d.x = Math.random() * G.arena.W * TILE; }
+  }
+
+  if (Net.mode === 'online' && !Net.isHost) {
+    for (const p of G.players) {
+      p.x += (p.tx - p.x) * Math.min(1, dt * 14);
+      p.y += (p.ty - p.y) * Math.min(1, dt * 14);
+    }
+    if (G.dragon) {
+      G.dragon.x += (G.dragon.tx - G.dragon.x) * Math.min(1, dt * 12);
+      G.dragon.y += (G.dragon.ty - G.dragon.y) * Math.min(1, dt * 12);
+    }
+    G.snapT += dt;
+    if (G.snapT >= 0.08) { G.snapT = 0; sendAct(false); }
+    if (Net.lastSnapAt && performance.now() - Net.lastSnapAt > 10000) {
+      showToast('ห้องปิดแล้ว'); leaveToMenu();
+    }
+    return;
+  }
+
+  // --- Host Simulation ---
+  if (G.stageClearT > 0) {
+    G.stageClearT -= dt;
+    if (G.stageClearT <= 0) {
+      G.stage++;
+      G.arena = buildArena(G.stage);
+      G.spells = []; G.hazards = []; G.minions = []; G.chests = []; G.specialQ = null;
+      const activePlayers = G.players.filter(p => !p.left);
+      activePlayers.forEach((p, idx) => {
+        if (!p.alive) { p.alive = true; p.lives = Math.max(1, p.lives); }
+        p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.35));
+        p.x = (5 + (idx % 5) * 2.5) * TILE; p.y = 11.2 * TILE; p.invulnT = 2.5;
+      });
+      if (G.players.find(p => p.id === Net.myId)?.alive) document.getElementById('spec-banner').style.display = 'none';
+      G.dragon = createDragon(G.stage, activePlayers.length);
+      showStageBanner(G.stage);
+      nextMathQuestion();
+      if (Net.mode === 'online') Net.send('stage', { stage: G.stage });
+    }
+  } else {
+    updateDragonAI(G, dt);
+    // เสกกล่องป้องกันง่ายๆ ทุก 13 วิ และคัมภีร์คำถามพิเศษทุก 22 วิ
+    G.defCrateT -= dt;
+    if (G.defCrateT <= 0) {
+      G.defCrateT = 13;
+      if (!G.chests.some(c => c.kind === 'def')) spawnPickup(G, 'def', null, null);
+    }
+    G.specialOrbT -= dt;
+    if (G.specialOrbT <= 0) {
+      G.specialOrbT = 22;
+      if (!G.specialQ && !G.chests.some(c => c.kind === 'special')) spawnPickup(G, 'special', null, null);
+    }
+    // นับถอยหลังคำถามพิเศษ
+    if (G.specialQ) {
+      G.specialQ.timeLeft -= dt;
+      document.getElementById('math-timer').textContent = Math.max(0, Math.ceil(G.specialQ.timeLeft));
+      if (G.specialQ.timeLeft <= 0) {
+        G.specialQ = null;
+        showToast('⏰ หมดเวลาคำถามพิเศษ!');
+        nextMathQuestion();
+      }
+    }
+  }
+
+  for (const p of G.players) {
+    if (p.left) continue;
+    if (p.hurtT > 0) p.hurtT -= dt;
+    if (p.castT > 0) p.castT -= dt;
+    if (p.invulnT > 0) p.invulnT -= dt;
+    if (p.dashCd > 0) p.dashCd -= dt;
+
+    if (p.id !== Net.myId && G.now - p.lastAct > 12) {
+      p.left = true; p.alive = false; p.lives = 0;
+      showToast(`${p.name} หลุดจากห้อง`);
+      continue;
+    }
+
+    if (!p.alive) {
+      if (p.lives > 0) {
+        p.respawnT -= dt;
+        if (p.respawnT <= 0) {
+          p.alive = true; p.hp = p.maxHp; p.invulnT = 3;
+          p.x = G.arena.cx; p.y = 11.2 * TILE;
+        }
+      }
+      continue;
+    }
+
+    for (let i = p.buffs.length - 1; i >= 0; i--) {
+      const b = p.buffs[i];
+      b.timeLeft -= dt;
+      if (b.id === 'heal') p.hp = Math.min(p.maxHp, p.hp + 95 * dt);
+      if (b.timeLeft <= 0) p.buffs.splice(i, 1);
+    }
+
+    if (p.id === Net.myId) {
+      const inp = getLocalInput();
+      p.vx = inp.vx; p.vy = inp.vy;
+    }
+
+    const st = CHAR_STATS[p.charId % 6];
+    const onIce = G.hazards.some(h => h.kind === 'icepatch' && h.warn <= 0 && Math.hypot(h.x - p.x, h.y - p.y) < h.r);
+    let spd = 172 * st.spdMult * (hasBuff(p, 'boots') ? 1.38 : 1);
+    if (onIce) {
+      p.svx += (p.vx - p.svx) * Math.min(1, dt * 3.2);
+      p.svy += (p.vy - p.svy) * Math.min(1, dt * 3.2);
+    } else {
+      p.svx = p.vx; p.svy = p.vy;
+    }
+
+    if (Math.hypot(p.svx, p.svy) > 0.05) {
+      const nx = p.x + p.svx * spd * dt, ny = p.y + p.svy * spd * dt;
+      if (!hitsArenaWall(G.arena, nx, p.y, p.r)) p.x = nx;
+      if (!hitsArenaWall(G.arena, p.x, ny, p.r)) p.y = ny;
+      if (Math.abs(p.svx) > Math.abs(p.svy)) p.dir = p.svx > 0 ? 'right' : 'left';
+      else p.dir = p.svy > 0 ? 'down' : 'up';
+      p.animT += dt;
+      if (p.animT > 0.16) { p.animT = 0; p.frame = (p.frame + 1) % 2; }
+    }
+
+    // เก็บหีบไอเทม / กล่องป้องกัน / คัมภีร์พิเศษ
+    const magR = (hasBuff(p, 'magnet') ? 85 : 34) + st.magnetBonus;
+    for (let i = G.chests.length - 1; i >= 0; i--) {
+      const c = G.chests[i];
+      if (Math.hypot(c.x - p.x, c.y - p.y) <= magR) {
+        if (c.kind === 'special') {
+          if (!G.specialQ) {
+            G.chests.splice(i, 1);
+            startSpecialQuestion(G, p);
+          }
+        } else if (p.inv.length >= INV_MAX) {
+          if (p.id === Net.myId && !c._warned) { c._warned = true; showToast('ช่องเก็บไอเทมเต็ม! กดใช้ก่อน'); }
+        } else {
+          p.inv.push(c.itemId);
+          G.chests.splice(i, 1);
+          const col = c.kind === 'def' ? '#4fc3f7' : '#ffca28';
+          addFloatText(G, p.x, p.y - 26, `+${ITEM_MAP[c.itemId].name}`, col);
+          if (p.id === Net.myId) SFX.item();
+        }
+      }
+    }
+  }
+
+  // ลูกเวท
+  for (let i = G.spells.length - 1; i >= 0; i--) {
+    const s = G.spells[i];
+    const tgt = s.isMinion ? G.minions.find(m => m.id === s.targetId) : G.dragon;
+    if (tgt) { s.tx = tgt.x; s.ty = tgt.y; }
+    const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
+    if (d < 24 || !tgt) {
+      const owner = G.players.find(p => p.id === s.ownerId);
+      if (s.isMinion && tgt) {
+        tgt.hp -= s.dmg;
+        addFloatText(G, tgt.x, tgt.y - 18, '-' + s.dmg, '#fff176');
+        if (tgt.hp <= 0) { G.minions = G.minions.filter(m => m.id !== tgt.id); spawnParticles(G, tgt.x, tgt.y, '#ce93d8', 8); }
+      } else if (G.dragon && G.dragon.hp > 0) {
+        damageDragon(G, s.dmg, owner);
+      }
+      G.spells.splice(i, 1);
+    } else {
+      s.x += (dx / d) * s.spd * dt; s.y += (dy / d) * s.spd * dt;
+    }
+  }
+
+  // พื้นที่เตือน/โจมตี
+  for (let i = G.hazards.length - 1; i >= 0; i--) {
+    const h = G.hazards[i];
+    if (h.warn > 0) { h.warn -= dt; }
+    else {
+      h.active -= dt;
+      if (h.dmg > 0) {
+        if (h.kind === 'pool') {
+          h.tick = (h.tick || 0) - dt;
+          if (h.tick <= 0) { h.tick = 0.65; h.hit.clear(); }
+        }
+        for (const p of G.players) {
+          if (!p.alive || h.hit.has(p.id)) continue;
+          const inside = h.kind === 'line' ? pointInLine(p.x, p.y, h) : Math.hypot(p.x - h.x, p.y - h.y) <= h.r;
+          if (inside) { h.hit.add(p.id); damagePlayer(G, p, h.dmg); }
+        }
+      }
+      if (h.active <= 0) G.hazards.splice(i, 1);
+    }
+  }
+
+  // ลูกน้องมังกรพิษ
+  for (const m of G.minions) {
+    if (m.atkCd > 0) m.atkCd -= dt;
+    let tgt = null, bd = 9999;
+    for (const p of G.players) { if (p.alive) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; tgt = p; } } }
+    if (tgt) {
+      if (bd > m.r + tgt.r + 4) {
+        m.x += ((tgt.x - m.x) / bd) * m.spd * dt;
+        m.y += ((tgt.y - m.y) / bd) * m.spd * dt;
+      } else if (m.atkCd <= 0) {
+        m.atkCd = 1.0; damagePlayer(G, tgt, 120 + G.stage * 15);
+      }
+    }
+  }
+
+  for (let i = G.chests.length - 1; i >= 0; i--) { G.chests[i].life -= dt; if (G.chests[i].life <= 0) G.chests.splice(i, 1); }
+  for (let i = G.particles.length - 1; i >= 0; i--) { const pt = G.particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) G.particles.splice(i, 1); }
+  for (let i = G.texts.length - 1; i >= 0; i--) { const t = G.texts[i]; t.y -= 28 * dt; t.life -= dt; if (t.life <= 0) G.texts.splice(i, 1); }
+
+  if (!G.players.some(p => !p.left && p.lives > 0)) {
+    endGame(G);
+    return;
+  }
+
+  if (Net.mode === 'online' && Net.isHost) {
+    G.snapT += dt;
+    if (G.snapT >= 0.12) {
+      G.snapT = 0;
+      const dr = G.dragon;
+      Net.send('snap', {
+        st: G.stage, cl: Math.round(G.stageClearT * 10) / 10,
+        sq: G.specialQ ? [G.specialQ.id, G.specialQ.q, G.specialQ.opts, Math.ceil(G.specialQ.timeLeft), G.specialQ.pickerName, G.specialQ.isText ? 1 : 0] : null,
+        d: dr ? [dr.type, dr.loopTier, dr.isBoss ? 1 : 0, Math.round(dr.x), Math.round(dr.y), dr.hp, dr.maxHp, dr.state, dr.frame, dr.phase, dr.hidden ? 1 : 0, dr.stunT > 0 ? 1 : 0] : null,
+        p: G.players.filter(p => !p.left).map(p => [p.id, p.name, p.charId, p.color, Math.round(p.x), Math.round(p.y), Math.round(p.hp), p.maxHp, Math.round(p.shield), p.lives, p.alive ? 1 : 0, p.dir, p.frame, p.castT > 0 ? 1 : 0, p.combo, p.correct, p.damage, p.buffs.map(b => [b.id, Math.ceil(b.timeLeft)]), p.inv]),
+        s: G.spells.slice(0, 16).map(s => [Math.round(s.x), Math.round(s.y), s.color, s.mega ? 1 : 0]),
+        h: G.hazards.slice(0, 18).map(h => [h.kind, h.elem, Math.round(h.x), Math.round(h.y), Math.round(h.r || 0), Math.round((h.dx || 0) * 100) / 100, Math.round((h.dy || 0) * 100) / 100, Math.round(h.len || 0), Math.round(h.w || 0), h.warn > 0 ? 1 : 0]),
+        m: G.minions.map(m => [Math.round(m.x), Math.round(m.y), m.hp, m.maxHp]),
+        c: G.chests.map(c => [Math.round(c.x), Math.round(c.y), c.kind])
+      });
+    }
+  }
+}
+
+function endGame(G) {
+  G.running = false;
+  clearInterval(mathTimerInt);
+  closeModal('modal-pause');
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('math-bar').classList.remove('active');
+  document.getElementById('spec-banner').style.display = 'none';
+
+  const me = G.players.find(p => p.id === Net.myId) || G.players[0];
+  const subObj = getSubjectObj(G.subject);
+  const modeInfo = getSubModeInfo(G.subject, G.subMode);
+  const rawScore = G.stage * 100 + (me?.correct || 0) * 20;
+  const score = Math.min(1000, Math.round(rawScore * modeInfo.mult));
+
+  if (!resultSavedThisRound) {
+    resultSavedThisRound = true;
+    saveResult({ score, stage: G.stage, correct: me?.correct || 0, damage: me?.damage || 0, subject: G.subject });
+  }
+
+  document.getElementById('res-sub').textContent = `ด่าน ${G.stage} (${DRAGONS[(G.stage - 1) % 6].name}) • ${subObj.name}: ${modeInfo.name} (×${modeInfo.mult})`;
+  document.getElementById('res-stage').textContent = G.stage;
+  document.getElementById('res-correct').textContent = me?.correct || 0;
+  document.getElementById('res-dmg').textContent = fmtShort(me?.damage || 0);
+  document.getElementById('res-score').textContent = score;
+  document.getElementById('res-tbody').innerHTML = G.players.map(p =>
+    `<tr style="${p.id === Net.myId ? 'background:rgba(255,202,40,0.16);font-weight:700;' : ''}"><td>${esc(p.name)}</td><td>${p.correct}</td><td>${fmtShort(p.damage)}</td></tr>`
+  ).join('');
+
+  showScreen('scr-result');
+  if (Net.isHost && Net.mode === 'online') Net.send('end', { stage: G.stage });
+}
+
+/* ============================================================================
+   (7) ระบบวาดภาพ Canvas 2D (เต็มจอ Pixel-Crisp + Opacity Fade เสา)
+   ============================================================================ */
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let dpr = 1;
+function resizeCanvas() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function drawGame(dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const cw = canvas.width / dpr, ch = canvas.height / dpr;
+  ctx.fillStyle = '#0e1118';
+  ctx.fillRect(0, 0, cw, ch);
+  if (!G) return;
+
+  const aw = G.arena.W * TILE, ah = G.arena.H * TILE;
+  const scale = Math.max(cw / aw, ch / ah);
+  const me = G.players.find(p => p.id === Net.myId) || G.players[0];
+  let camX = me ? me.x : aw / 2, camY = me ? me.y : ah / 2;
+  const viewW = cw / scale, viewH = ch / scale;
+  camX = aw <= viewW ? aw / 2 : Math.max(viewW / 2, Math.min(aw - viewW / 2, camX));
+  camY = ah <= viewH ? ah / 2 : Math.max(viewH / 2, Math.min(ah - viewH / 2, camY));
+
+  const sx = G.shakeT > 0 ? (Math.random() - 0.5) * G.shakeMag * 2 : 0;
+  const sy = G.shakeT > 0 ? (Math.random() - 0.5) * G.shakeMag * 2 : 0;
+
+  ctx.save();
+  ctx.translate(Math.round(cw / 2 + sx), Math.round(ch / 2 + sy));
+  ctx.scale(scale, scale);
+  ctx.translate(Math.round(-camX), Math.round(-camY));
+
+  const th = THEME_TILES[G.arena.themeIdx];
+  const drawList = [];
+
+  for (let y = 0; y < G.arena.H; y++) {
+    for (let x = 0; x < G.arena.W; x++) {
+      const t = G.arena.grid[y][x];
+      const px = x * TILE, py = y * TILE;
+      ctx.drawImage(th.floor, px, py);
+      if (t === 1) ctx.drawImage(th.wall, px, py);
+      else if (t === 2 || t === 3) drawList.push({ sortY: (y + 1) * TILE, kind: 'obs', t, tx: x, ty: y, px, py });
+    }
+  }
+
+  for (const tc of G.arena.torches) {
+    const fl = Math.sin(G.now * 14 + tc.x) * 3;
+    ctx.fillStyle = 'rgba(255, 167, 38, 0.22)';
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, 26 + fl, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5d4037'; ctx.fillRect(tc.x - 3, tc.y - 2, 6, 10);
+    ctx.fillStyle = '#ff7043'; ctx.fillRect(tc.x - 4, tc.y - 10, 8, 8);
+    ctx.fillStyle = '#fff176'; ctx.fillRect(tc.x - 2, tc.y - 8 + (fl > 0 ? -1 : 0), 4, 5);
+  }
+
+  for (const h of G.hazards) {
+    const isWarn = h.warn > 0;
+    const elemCol = h.elem === 'fire' ? '#ff5722' : h.elem === 'ice' ? '#29b6f6' : h.elem === 'bolt' ? '#ffeb3b' : h.elem === 'shadow' ? '#b388ff' : '#ab47bc';
+    ctx.save();
+    if (h.kind === 'line') {
+      ctx.translate(h.x, h.y);
+      ctx.rotate(Math.atan2(h.dy, h.dx));
+      ctx.fillStyle = isWarn ? 'rgba(239, 83, 80, 0.28)' : elemCol;
+      ctx.globalAlpha = isWarn ? 0.55 + Math.sin(G.now * 24) * 0.2 : 0.72;
+      ctx.fillRect(0, -h.w / 2, h.len, h.w);
+      ctx.strokeStyle = isWarn ? '#ff5252' : '#ffffff';
+      ctx.lineWidth = 2; ctx.strokeRect(0, -h.w / 2, h.len, h.w);
+    } else {
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+      if (h.kind === 'icepatch' && !isWarn) {
+        ctx.fillStyle = 'rgba(129, 212, 250, 0.35)'; ctx.fill();
+        ctx.strokeStyle = '#e1f5fe'; ctx.lineWidth = 2; ctx.stroke();
+      } else {
+        ctx.fillStyle = isWarn ? 'rgba(239, 83, 80, 0.28)' : elemCol;
+        ctx.globalAlpha = isWarn ? 0.55 + Math.sin(G.now * 24) * 0.2 : 0.65;
+        ctx.fill();
+        ctx.strokeStyle = isWarn ? '#ff1744' : '#ffffff';
+        ctx.lineWidth = 2.5; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  for (const c of G.chests) drawList.push({ sortY: c.y, kind: 'chest', c });
+  for (const m of G.minions) drawList.push({ sortY: m.y, kind: 'minion', m });
+  for (const p of G.players) if (!p.left) drawList.push({ sortY: p.y, kind: 'player', p });
+  if (G.dragon && !G.dragon.hidden) drawList.push({ sortY: G.dragon.y, kind: 'dragon', dr: G.dragon });
+  drawList.sort((a, b) => a.sortY - b.sortY);
+
+  for (const it of drawList) {
+    if (it.kind === 'obs') {
+      const spr = it.t === 2 ? th.pillar : th.rock;
+      let targetA = 1;
+      if (me && me.alive && it.t === 2) {
+        const cx = (it.tx + 0.5) * TILE, cy = (it.ty + 0.5) * TILE;
+        if (Math.abs(me.x - cx) < TILE * 1.1 && cy - me.y > -TILE * 0.3 && cy - me.y < TILE * 1.3) targetA = 0.35;
+      }
+      const k = `${it.tx}_${it.ty}`;
+      const curA = G.tileAlpha.get(k) ?? 1;
+      const nextA = curA + (targetA - curA) * Math.min(1, dt * 10);
+      G.tileAlpha.set(k, nextA);
+      ctx.save(); ctx.globalAlpha = nextA; ctx.drawImage(spr, it.px, it.py); ctx.restore();
+    } else if (it.kind === 'chest') {
+      const c = it.c, bob = Math.sin(G.now * 6 + c.x) * 3;
+      const glow = c.kind === 'special' ? 'rgba(234,128,252,0.42)' : c.kind === 'def' ? 'rgba(41,182,246,0.36)' : 'rgba(255,202,40,0.3)';
+      const spr = c.kind === 'special' ? SPECIAL_SCROLL_SPR : c.kind === 'def' ? DEF_CRATE_SPR : CHEST_SPR;
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.kind === 'special' ? 24 : 20, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(spr, Math.round(c.x - 16), Math.round(c.y - 16 + bob));
+      ctx.font = '700 10px Mali, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      const lbl = c.kind === 'special' ? 'คำถามพิเศษ' : c.kind === 'def' ? 'ของป้องกัน' : 'ไอเทม';
+      ctx.fillText(lbl, c.x + 1, c.y - 19 + bob);
+      ctx.fillStyle = c.kind === 'special' ? '#ea80fc' : c.kind === 'def' ? '#81d4fa' : '#ffca28';
+      ctx.fillText(lbl, c.x, c.y - 20 + bob);
+    } else if (it.kind === 'minion') {
+      const m = it.m;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 10, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8e24aa'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#76ff03'; ctx.fillRect(m.x - 6, m.y - 4, 4, 4); ctx.fillRect(m.x + 2, m.y - 4, 4, 4);
+      ctx.fillStyle = '#111'; ctx.fillRect(m.x - 14, m.y - 24, 28, 4);
+      ctx.fillStyle = '#ce93d8'; ctx.fillRect(m.x - 13, m.y - 23, 26 * Math.max(0, m.hp / m.maxHp), 2);
+    } else if (it.kind === 'dragon') {
+      const dr = it.dr;
+      const st = dr.hurtT > 0 ? 'hurt' : dr.state;
+      const spr = getDragonSprite(dr.type, st, dr.frame, dr.loopTier);
+      const sz = dr.isBoss ? spr.width * 1.5 : spr.width;
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.beginPath(); ctx.ellipse(dr.x, dr.y + dr.r * 0.72, dr.r * 1.05, dr.r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+      if (dr.phase === 2 || dr.stunT > 0) {
+        ctx.strokeStyle = dr.stunT > 0 ? '#84ffff' : '#ff1744';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(dr.x, dr.y, dr.r + 8 + Math.sin(G.now * 10) * 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.drawImage(spr, Math.round(dr.x - sz / 2), Math.round(dr.y - sz / 2), sz, sz);
+    } else if (it.kind === 'player') {
+      const p = it.p;
+      if (p.alive && p.buffs.length > 0) {
+        const bCol = ITEM_MAP[p.buffs[p.buffs.length - 1].id]?.aura || '#ffca28';
+        ctx.save();
+        ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 2, 23 + Math.sin(G.now * 10) * 2, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = p.color; ctx.globalAlpha = 0.4;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = p.id === Net.myId ? '#ffffff' : p.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 16, 7, 0, 0, Math.PI * 2); ctx.stroke();
+
+      const act = !p.alive ? 'dead' : (p.castT > 0 ? 'cast' : 'walk');
+      const spr = getCharSprite(p.charId, p.color, p.dir, p.frame, act);
+      if (p.invulnT > 0 && Math.floor(G.now * 12) % 2 === 0) ctx.globalAlpha = 0.55;
+      ctx.drawImage(spr, Math.round(p.x - 24), Math.round(p.y - 28));
+      ctx.globalAlpha = 1;
+
+      if (p.alive) {
+        const ratio = Math.max(0, p.hp / p.maxHp);
+        const barCol = ratio > 0.6 ? '#66bb6a' : ratio > 0.3 ? '#ffca28' : (Math.floor(G.now * 8) % 2 === 0 ? '#ef5350' : '#ff8a80');
+        const bw = 38, bx = Math.round(p.x - bw / 2), by = Math.round(p.y - 36);
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+        ctx.fillStyle = barCol; ctx.fillRect(bx, by, Math.round(bw * ratio), 4);
+        ctx.font = '700 11px Mali, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(p.name, p.x + 1, by - 3);
+        ctx.fillStyle = '#fff'; ctx.fillText(p.name, p.x, by - 4);
+      }
+    }
+  }
+
+  for (const s of G.spells) {
+    const rad = s.mega ? 16 : 9;
+    ctx.fillStyle = s.color;
+    ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(s.x, s.y, rad * 0.48, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  for (const d of G.arena.dust) ctx.fillRect(d.x, d.y, d.s, d.s);
+  for (const pt of G.particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, 4, 4); }
+  ctx.font = '700 13px Mali, sans-serif'; ctx.textAlign = 'center';
+  for (const t of G.texts) {
+    ctx.fillStyle = '#000'; ctx.fillText(t.txt, t.x + 1, t.y + 1);
+    ctx.fillStyle = t.color; ctx.fillText(t.txt, t.x, t.y);
+  }
+
+  ctx.restore();
+  updateHUD();
+}
+
+let lastHudT = 0;
+function updateHUD() {
+  const now = performance.now();
+  if (now - lastHudT < 110) return;
+  lastHudT = now;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (me) {
+    const ratio = Math.max(0, me.hp / me.maxHp);
+    document.getElementById('hud-name').textContent = me.name;
+    document.getElementById('hud-hearts').textContent = '❤️'.repeat(Math.max(0, me.lives)) + '🖤'.repeat(Math.max(0, MAX_LIVES - me.lives));
+    const fill = document.getElementById('hud-hp-fill');
+    fill.style.width = `${ratio * 100}%`;
+    fill.style.background = ratio > 0.6 ? '#66bb6a' : ratio > 0.3 ? '#ffca28' : '#ef5350';
+    document.getElementById('hud-sh-fill').style.width = `${Math.min(100, (me.shield / me.maxHp) * 100)}%`;
+    document.getElementById('hud-hp-txt').textContent = `HP ${fmtShort(me.hp)}/${fmtShort(me.maxHp)}`;
+    document.getElementById('hud-sh-txt').textContent = me.shield > 0 ? `🛡️ ${fmtShort(me.shield)}` : '';
+    document.getElementById('hud-combo').textContent = me.combo >= 2 ? `🔥 คอมโบ ×${Math.min(1.5, 1 + (me.combo - 1) * 0.1).toFixed(1)} (${me.combo} ข้อติด)` : '';
+
+    document.getElementById('hud-buffs').innerHTML = me.buffs.map(b => `
+      <div class="buff-wrap">
+        <div class="buff-slot" style="border-color:${ITEM_MAP[b.id].rarity};">
+          <img src="${ITEM_URLS[b.id]}" alt="${b.id}">
+          <span class="buff-timer">${Math.ceil(b.timeLeft)}</span>
+        </div>
+        <span class="buff-name">${ITEM_MAP[b.id].name}</span>
+      </div>
+    `).join('');
+
+    const invEl = document.getElementById('hud-inv');
+    const invKey = me.inv.join(',');
+    if (invEl._k !== invKey) {
+      invEl._k = invKey;
+      let html = '';
+      for (let i = 0; i < INV_MAX; i++) {
+        const id = me.inv[i];
+        html += id
+          ? `<div class="inv-slot" data-slot="${i}" style="border-color:${ITEM_MAP[id].rarity};"><span class="inv-key">${INV_KEYS[i]}</span><img src="${ITEM_URLS[id]}" alt="${id}"><span class="inv-name">${ITEM_MAP[id].name}</span></div>`
+          : `<div class="inv-slot empty" data-slot="${i}"><span class="inv-key">${INV_KEYS[i]}</span></div>`;
+      }
+      invEl.innerHTML = html;
+    }
+
+    const dashEl = document.getElementById('btn-dash');
+    dashEl.classList.toggle('cd', me.dashCd > 0);
+    document.getElementById('dash-cd').textContent = me.dashCd > 0 ? `${me.dashCd.toFixed(1)}วิ` : '';
+  }
+
+  if (G.dragon) {
+    const dr = G.dragon;
+    const drSpec = DRAGONS[dr.type % 6];
+    document.getElementById('hud-stage').textContent = `ด่าน ${G.stage} · ${dr.isBoss ? '👑 บอส' : ''}${drSpec.name}`;
+    const pct = Math.max(0, (dr.hp / dr.maxHp) * 100);
+    document.getElementById('boss-hp-fill').style.width = `${pct}%`;
+    document.getElementById('boss-hp-txt').textContent = `${fmtShort(dr.hp)} / ${fmtShort(dr.maxHp)}`;
+  }
+}
+
+/* ============================================================================
+   (8) UI, ระบบตอบโจทย์, ล็อบบี้ และการควบคุม Multi-touch (iPad/iOS/PC)
+   ============================================================================ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast-msg');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+function nextMathQuestion() {
+  if (!G || !G.running) return;
+  if (G.specialQ) { renderSpecialBar(); return; }
+  clearInterval(mathTimerInt);
+  const me = G.players.find(p => p.id === Net.myId);
+  const st = CHAR_STATS[(me?.charId || 0) % 6];
+  const qObj = generateQuestion(G.subject, G.subMode, G.stage);
+  const itemBonus = (me && hasBuff(me, 'time')) ? 8 : 0;
+  let timeLeft = qObj.baseTime + answerTimeBonus + st.timeBonus + itemBonus;
+  myMath = { ...qObj, timeLeft };
+
+  const bar = document.getElementById('math-bar');
+  bar.classList.remove('locked', 'special');
+  const qEl = document.getElementById('math-q');
+  qEl.classList.toggle('text-q', !!qObj.isText);
+  qEl.textContent = qObj.q;
+  document.getElementById('math-timer').textContent = timeLeft;
+  document.getElementById('math-status').textContent = '✨ ตอบถูกยิงเวท!';
+
+  const optsEl = document.getElementById('math-opts');
+  const optCls = qObj.isText ? 'math-opt-btn text-opt' : 'math-opt-btn';
+  optsEl.innerHTML = qObj.opts.map((val, idx) =>
+    `<div class="${optCls}" data-ans="${esc(val)}" data-idx="${idx}"><span class="k-hint">${idx + 1}</span>${esc(val)}</div>`
+  ).join('');
+
+  mathTimerInt = setInterval(() => {
+    if (!G || !G.running || G.specialQ) { clearInterval(mathTimerInt); return; }
+    timeLeft--;
+    document.getElementById('math-timer').textContent = Math.max(0, timeLeft);
+    if (timeLeft <= 0) submitMathAnswer(null);
+  }, 1000);
+}
+
+function renderSpecialBar() {
+  if (!G || !G.specialQ) return;
+  clearInterval(mathTimerInt);
+  const sq = G.specialQ;
+  const bar = document.getElementById('math-bar');
+  bar.classList.add('special');
+  bar.classList.remove('locked');
+  document.getElementById('math-status').textContent = `🌟 คำถามพิเศษ! ช่วยกันตอบ (${sq.pickerName})`;
+  document.getElementById('math-timer').textContent = Math.max(0, Math.ceil(sq.timeLeft));
+  const qEl = document.getElementById('math-q');
+  qEl.classList.toggle('text-q', !!sq.isText);
+  qEl.textContent = sq.q;
+  const optCls = sq.isText ? 'math-opt-btn text-opt' : 'math-opt-btn';
+  document.getElementById('math-opts').innerHTML = sq.opts.map((val, idx) =>
+    `<div class="${optCls}" data-ans="${esc(val)}" data-idx="${idx}"><span class="k-hint">${idx + 1}</span>${esc(val)}</div>`
+  ).join('');
+}
+
+function submitMathAnswer(val) {
+  if (!G || !G.running) return;
+  const now = performance.now();
+  if (now < mathLockUntil) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me) return;
+
+  if (G.specialQ) {
+    if (val === null) return;
+    if (Net.mode === 'online' && !Net.isHost) {
+      Net.send('special_ans', { qid: G.specialQ.id, val: String(val) });
+      mathLockUntil = now + 1800;
+      document.getElementById('math-bar').classList.add('locked');
+      setTimeout(() => { if (G && G.specialQ) document.getElementById('math-bar').classList.remove('locked'); }, 1800);
+    } else {
+      const ok = String(val) === String(G.specialQ.ans);
+      processSpecialAnswer(G, me, val);
+      if (!ok) {
+        mathLockUntil = now + 1800;
+        document.getElementById('math-bar').classList.add('locked');
+        setTimeout(() => { if (G && G.specialQ) document.getElementById('math-bar').classList.remove('locked'); }, 1800);
+      }
+    }
+    return;
+  }
+
+  if (!myMath || !me.alive) return;
+  const st = CHAR_STATS[me.charId % 6];
+  const isCorrect = val !== null && String(val) === String(myMath.ans);
+  if (Net.mode === 'online' && !Net.isHost) {
+    Net.send('answer', { ok: isCorrect });
+    if (isCorrect) SFX.cast(); else SFX.wrong();
+  } else {
+    processAnswer(G, me, isCorrect);
+  }
+
+  if (isCorrect) {
+    nextMathQuestion();
+  } else {
+    const cd = hasBuff(me, 'rapid') ? 600 : st.wrongCd;
+    mathLockUntil = now + cd;
+    document.getElementById('math-bar').classList.add('locked');
+    document.getElementById('math-status').textContent = val === null ? '⏰ หมดเวลา! รอสักครู่...' : '❌ ผิด! ลองข้อใหม่...';
+    setTimeout(() => { if (G && G.running && !G.specialQ) nextMathQuestion(); }, cd);
+  }
+}
+
+function useInvSlot(slot) {
+  if (!G || !G.running) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me || !me.alive || !me.inv[slot]) return;
+  if (Net.mode === 'online' && !Net.isHost) {
+    Net.send('use_item', { slot });
+    SFX.item();
+  } else {
+    const id = me.inv.splice(slot, 1)[0];
+    addBuff(G, me, id);
+  }
+}
+
+function pressDash() {
+  if (!G || !G.running) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me || !me.alive) return;
+  if (Net.mode === 'online' && !Net.isHost) { pendingDash = true; sendAct(true); SFX.dash(); }
+  else doDash(G, me);
+}
+
+// --- ล็อบบี้และข้อความเครือข่าย ---
+function getRoomSummary() {
+  const inGame = G && G.running;
+  const count = inGame ? G.players.filter(p => !p.left).length : Lobby.players.length;
+  const subObj = getSubjectObj(Lobby.subject);
+  const mInfo = getSubModeInfo(Lobby.subject, Lobby.subMode);
+  return {
+    code: Net.roomCode,
+    hostName: Lobby.players[0]?.name || 'โฮสต์',
+    topic: `${subObj.name} · ${mInfo.name}`,
+    count, status: inGame ? `กำลังเล่น (ด่าน ${G.stage})` : 'รอเริ่ม'
+  };
+}
+
+function enterLobby(mode, isHost, code) {
+  Net.mode = mode; Net.isHost = isHost;
+  applySchoolItems();
+  const myName = trimThaiName(document.getElementById('inp-name').value || 'ผู้เล่น', 6);
+  if (isHost) {
+    Lobby.subject = document.getElementById('sel-subject').value || 'math';
+    Lobby.subMode = document.getElementById('sel-submode').value || 'math_all';
+  }
+  Lobby.players = [{ id: Net.myId, name: myName, charId: 0, studentLv: studentInfo.level, shield: startShield, isHost }];
+
+  if (mode === 'online') {
+    Net.joinChannel(code, handleNetMsg);
+    if (isHost) {
+      Net.announceTimer = setInterval(() => Net.announceRoom(getRoomSummary()), 2400);
+      Net.announceRoom(getRoomSummary());
+    } else {
+      const sendReq = () => Net.send('join_req', { name: myName, charId: 0, studentLv: studentInfo.level, shield: startShield });
+      let tries = 0;
+      setTimeout(sendReq, 500);
+      Net.joinTimer = setInterval(() => {
+        if (++tries >= 8) { clearInterval(Net.joinTimer); showToast('เข้าห้องไม่ได้ ลองใหม่'); leaveToMenu(); return; }
+        sendReq();
+      }, 1500);
+    }
+  } else {
+    Net.roomCode = 'SOLO';
+  }
+
+  document.getElementById('lobby-code').textContent = Net.roomCode;
+  document.getElementById('lobby-net-badge').textContent = mode === 'online' ? (Net.getSb() ? 'ออนไลน์' : 'ออนไลน์ 2 แท็บ') : 'เล่นคนเดียว';
+  document.getElementById('btn-start-game').style.display = isHost ? 'inline-flex' : 'none';
+  document.getElementById('chat-box').innerHTML = '';
+  renderLobbyUI();
+  showScreen('scr-lobby');
+}
+
+function handleNetMsg(msg) {
+  if (msg.type === 'leave' && msg.hostLeft) { showToast('ห้องปิดแล้ว'); leaveToMenu(); return; }
+  if (msg.type === 'chat') { appendChat(trimThaiName(msg.name, 6), filterChat(msg.text)); return; }
+
+  if (Net.isHost) {
+    if (msg.type === 'join_req') {
+      if (G && G.running) {
+        const activeCount = G.players.filter(p => !p.left).length;
+        if (activeCount < MAX_PLAYERS && !G.players.some(p => p.id === msg.from)) {
+          const np = createPlayer({ id: msg.from, name: msg.name, charId: msg.charId || 0, studentLv: msg.studentLv || 1, shield: msg.shield || 0 }, G.players.length);
+          np.lastAct = G.now;
+          G.players.push(np);
+          Net.send('start', { to: msg.from, stage: G.stage, subject: G.subject, subMode: G.subMode });
+        }
+      } else {
+        if (!Lobby.players.some(p => p.id === msg.from) && Lobby.players.length < MAX_PLAYERS) {
+          Lobby.players.push({ id: msg.from, name: trimThaiName(msg.name, 6), charId: msg.charId || 0, studentLv: msg.studentLv || 1, shield: msg.shield || 0, isHost: false });
+        }
+        Net.send('lobby_sync', { Lobby });
+        renderLobbyUI();
+      }
+    } else if (msg.type === 'lobby_upd') {
+      const p = Lobby.players.find(x => x.id === msg.from);
+      if (p && msg.charId !== undefined) p.charId = msg.charId;
+      Net.send('lobby_sync', { Lobby }); renderLobbyUI();
+    } else if (msg.type === 'leave') {
+      if (G && G.running) { const p = G.players.find(x => x.id === msg.from); if (p) { p.left = true; p.alive = false; p.lives = 0; } }
+      else { Lobby.players = Lobby.players.filter(x => x.id !== msg.from || x.isHost); Net.send('lobby_sync', { Lobby }); renderLobbyUI(); }
+    } else if (msg.type === 'act' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p) { p.lastAct = G.now; p.vx = msg.vx; p.vy = msg.vy; if (msg.dash) doDash(G, p); }
+    } else if (msg.type === 'answer' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p) processAnswer(G, p, !!msg.ok);
+    } else if (msg.type === 'special_ans' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p && G.specialQ && msg.qid === G.specialQ.id) processSpecialAnswer(G, p, msg.val);
+    } else if (msg.type === 'use_item' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p && p.inv[msg.slot]) { const id = p.inv.splice(msg.slot, 1)[0]; addBuff(G, p, id); }
+    }
+  } else {
+    if (msg.type === 'lobby_sync') { clearInterval(Net.joinTimer); Lobby = msg.Lobby; renderLobbyUI(); }
+    else if (msg.type === 'start') {
+      if (msg.to && msg.to !== Net.myId) return;
+      clearInterval(Net.joinTimer);
+      if (!G || !G.running) startNewGame(msg);
+    } else if (msg.type === 'stage' && G && G.running) {
+      G.stage = msg.stage; G.arena = buildArena(G.stage); G.specialQ = null; showStageBanner(G.stage); nextMathQuestion();
+    } else if (msg.type === 'snap' && G && G.running) {
+      Net.lastSnapAt = performance.now();
+      if (msg.st !== G.stage) { G.stage = msg.st; G.arena = buildArena(G.stage); }
+      G.stageClearT = msg.cl || 0;
+      const prevSqId = G.specialQ?.id || 0;
+      if (msg.sq) {
+        G.specialQ = { id: msg.sq[0], q: msg.sq[1], opts: msg.sq[2], timeLeft: msg.sq[3], pickerName: msg.sq[4], isText: !!msg.sq[5] };
+        if (prevSqId !== G.specialQ.id) renderSpecialBar();
+        else document.getElementById('math-timer').textContent = Math.max(0, G.specialQ.timeLeft);
+      } else if (prevSqId) {
+        G.specialQ = null; nextMathQuestion();
+      }
+      if (msg.d) {
+        const d = msg.d;
+        if (!G.dragon) G.dragon = createDragon(G.stage, 1);
+        G.dragon.type = d[0]; G.dragon.loopTier = d[1]; G.dragon.isBoss = !!d[2];
+        G.dragon.r = d[2] ? 48 : 34;
+        G.dragon.tx = d[3]; G.dragon.ty = d[4]; G.dragon.hp = d[5]; G.dragon.maxHp = d[6];
+        G.dragon.state = d[7]; G.dragon.frame = d[8]; G.dragon.phase = d[9];
+        G.dragon.hidden = !!d[10]; G.dragon.stunT = d[11] ? 1 : 0;
+      }
+      const seen = new Set();
+      for (const pd of msg.p) {
+        seen.add(pd[0]);
+        let p = G.players.find(x => x.id === pd[0]);
+        if (!p) { p = createPlayer({ id: pd[0], name: pd[1], charId: pd[2] }, G.players.length); p.x = pd[4]; p.y = pd[5]; G.players.push(p); }
+        p.color = pd[3]; p.tx = pd[4]; p.ty = pd[5]; p.hp = pd[6]; p.maxHp = pd[7]; p.shield = pd[8];
+        p.lives = pd[9]; p.alive = !!pd[10]; p.dir = pd[11]; p.frame = pd[12]; p.castT = pd[13] ? 0.1 : 0;
+        p.combo = pd[14]; p.correct = pd[15]; p.damage = pd[16];
+        p.buffs = pd[17].map(b => ({ id: b[0], timeLeft: b[1] })); p.inv = pd[18] || [];
+        if (p.id === Net.myId) document.getElementById('spec-banner').style.display = (!p.alive && p.lives <= 0) ? 'block' : 'none';
+      }
+      G.players = G.players.filter(p => seen.has(p.id));
+      G.spells = (msg.s || []).map(s => ({ x: s[0], y: s[1], color: s[2], mega: !!s[3] }));
+      G.hazards = (msg.h || []).map(h => ({ kind: h[0], elem: h[1], x: h[2], y: h[3], r: h[4], dx: h[5], dy: h[6], len: h[7], w: h[8], warn: h[9] ? 1 : 0 }));
+      G.minions = (msg.m || []).map(m => ({ x: m[0], y: m[1], hp: m[2], maxHp: m[3], r: 16 }));
+      G.chests = (msg.c || []).map(c => ({ x: c[0], y: c[1], kind: c[2] || 'chest' }));
+    } else if (msg.type === 'end' && G && G.running) {
+      endGame(G);
+    }
+  }
+}
+
+function renderLobbyUI() {
+  const me = Lobby.players.find(p => p.id === Net.myId) || Lobby.players[0];
+  const myIdx = Math.max(0, Lobby.players.findIndex(p => p.id === Net.myId));
+  const myCol = PLAYER_COLORS[myIdx % PLAYER_COLORS.length];
+  document.getElementById('lobby-pcount').textContent = Lobby.players.length;
+
+  const cGrid = document.getElementById('char-grid');
+  cGrid.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const div = document.createElement('div');
+    div.className = 'char-item' + (me && me.charId === i ? ' selected' : '');
+    div.innerHTML = `<img src="${getCharDataURL(i, myCol)}" alt="${CHAR_NAMES[i]}"><div>${CHAR_NAMES[i]}</div>`;
+    div.onclick = () => {
+      if (me) me.charId = i;
+      if (Net.isHost) Net.send('lobby_sync', { Lobby }); else Net.send('lobby_upd', { charId: i });
+      renderLobbyUI(); SFX.click();
+    };
+    cGrid.appendChild(div);
+  }
+  const curSt = CHAR_STATS[(me?.charId || 0) % 6];
+  const hpPreview = Math.round(calcMaxHp(studentInfo.level) * curSt.hpMult);
+  document.getElementById('char-detail').innerHTML =
+    `<strong style="color:#ffca28;">${curSt.name} (${curSt.role})</strong> — เลือดเริ่ม ${fmtShort(hpPreview)}<br><span style="color:#e2e8f0;">${curSt.desc}</span>`;
+
+  const subObj = getSubjectObj(Lobby.subject);
+  const mInfo = getSubModeInfo(Lobby.subject, Lobby.subMode);
+  document.getElementById('lobby-subject-txt').textContent = `${subObj.name} · ${mInfo.name}`;
+  document.getElementById('lobby-mult-badge').textContent = `${mInfo.diff} · ×${mInfo.mult}`;
+
+  document.getElementById('lobby-players').innerHTML = Lobby.players.map((p, idx) =>
+    `<span class="badge" style="background:${PLAYER_COLORS[idx % 5]};color:#111;">${p.isHost ? '👑 ' : ''}${esc(p.name)} (${CHAR_NAMES[p.charId % 6]})</span>`
+  ).join('');
+}
+
+function appendChat(name, text) {
+  const box = document.getElementById('chat-box');
+  const div = document.createElement('div');
+  div.innerHTML = `<strong style="color:#ffca28;">${esc(name)}:</strong> ${esc(text)}`;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
+
+function leaveToMenu() {
+  G = null; clearInterval(mathTimerInt);
+  closeModal('modal-pause'); Net.leaveChannel();
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('math-bar').classList.remove('active');
+  document.getElementById('spec-banner').style.display = 'none';
+  showScreen('scr-menu');
+}
+
+// --- การควบคุม Multi-touch แท้ + คีย์บอร์ด ---
+const keys = {};
+const joy = { id: null, vx: 0, vy: 0 };
+let pendingDash = false;
+const lastActSent = { vx: 9, vy: 9, t: 0 };
+
+function sendAct(force) {
+  const inp = getLocalInput();
+  const vx = Math.round(inp.vx * 10) / 10, vy = Math.round(inp.vy * 10) / 10;
+  const now = performance.now();
+  const changed = vx !== lastActSent.vx || vy !== lastActSent.vy || pendingDash;
+  if (!force && !changed && now - lastActSent.t < 400) return;
+  lastActSent.vx = vx; lastActSent.vy = vy; lastActSent.t = now;
+  Net.send('act', { vx, vy, dash: pendingDash });
+  pendingDash = false;
+}
+
+function getLocalInput() {
+  let vx = joy.vx, vy = joy.vy;
+  if (keys.KeyW || keys.ArrowUp) vy -= 1;
+  if (keys.KeyS || keys.ArrowDown) vy += 1;
+  if (keys.KeyA || keys.ArrowLeft) vx -= 1;
+  if (keys.KeyD || keys.ArrowRight) vx += 1;
+  const l = Math.hypot(vx, vy);
+  if (l > 1) { vx /= l; vy /= l; }
+  return { vx, vy };
+}
+
+window.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); pressDash(); }
+  if (/^Digit[1-4]$/.test(e.code)) {
+    const idx = +e.code.slice(5) - 1;
+    const btn = document.querySelector(`.math-opt-btn[data-idx="${idx}"]`);
+    if (btn) submitMathAnswer(btn.dataset.ans);
+  }
+  const invIdx = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code);
+  if (invIdx >= 0) useInvSlot(invIdx);
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function initControls() {
+  const jz = document.getElementById('joy-zone');
+  const jk = document.getElementById('joy-knob');
+  const tc = document.getElementById('touch-controls');
+  const dashBtn = document.getElementById('btn-dash');
+
+  const updateJoy = t => {
+    const rect = jz.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.28;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    jk.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.vx = dx / maxR; joy.vy = dy / maxR;
+  };
+  const resetJoy = () => { joy.id = null; joy.vx = 0; joy.vy = 0; jk.style.transform = 'translate(0,0)'; };
+
+  const active = new Map();
+  const releaseAll = () => { active.clear(); resetJoy(); dashBtn.classList.remove('pressed'); };
+
+  document.addEventListener('touchstart', e => {
+    if (!tc.classList.contains('active')) return;
+    let used = false;
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (!el || !el.closest) continue;
+      const opt = el.closest('.math-opt-btn');
+      const slot = el.closest('.inv-slot');
+      if (el.closest('#joy-zone') && ![...active.values()].includes('joy')) {
+        joy.id = 'touch'; active.set(t.identifier, 'joy'); updateJoy(t); used = true;
+      } else if (el.closest('#btn-dash')) {
+        dashBtn.classList.add('pressed'); active.set(t.identifier, 'dash'); pressDash(); used = true;
+      } else if (opt) {
+        opt.classList.add('pressed'); setTimeout(() => opt.classList.remove('pressed'), 120);
+        submitMathAnswer(opt.dataset.ans); used = true;
+      } else if (slot) {
+        useInvSlot(+slot.dataset.slot); used = true;
+      }
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchmove', e => {
+    let used = false;
+    for (const t of e.changedTouches) {
+      if (active.get(t.identifier) === 'joy') { updateJoy(t); used = true; }
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      const k = active.get(t.identifier);
+      if (!k) continue;
+      active.delete(t.identifier);
+      if (k === 'joy') resetJoy();
+      if (k === 'dash') dashBtn.classList.remove('pressed');
+    }
+  };
+  document.addEventListener('touchend', endTouch, { passive: false });
+  document.addEventListener('touchcancel', releaseAll, { passive: false });
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  jz.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); updateJoy(e); });
+  jz.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) updateJoy(e); });
+  const endPtrJoy = e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) resetJoy(); };
+  jz.addEventListener('pointerup', endPtrJoy); jz.addEventListener('pointercancel', endPtrJoy);
+  dashBtn.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); pressDash(); });
+  document.getElementById('math-opts').addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    const opt = e.target.closest('.math-opt-btn'); if (opt) { e.preventDefault(); submitMathAnswer(opt.dataset.ans); }
+  });
+  document.getElementById('hud-inv').addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    const sl = e.target.closest('.inv-slot'); if (sl) { e.preventDefault(); useInvSlot(+sl.dataset.slot); }
+  });
+}
+
+function bindUI() {
+  updateSoundButtons();
+  const selSub = document.getElementById('sel-subject');
+  const selMode = document.getElementById('sel-submode');
+  selSub.innerHTML = SUBJECTS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  const syncSubModes = () => {
+    const s = getSubjectObj(selSub.value);
+    selMode.innerHTML = s.modes.map(m => `<option value="${m.id}">${m.name} (${m.diff})</option>`).join('');
+    selMode.value = s.modes[s.modes.length - 1].id;
+    updateMultBadge();
+  };
+  const updateMultBadge = () => {
+    const m = getSubModeInfo(selSub.value, selMode.value);
+    const b = document.getElementById('menu-mult-badge');
+    b.textContent = `ระดับ: ${m.diff} · คะแนน/EXP ×${m.mult}`;
+    b.style.color = m.mult >= 1 ? '#a5d6a7' : m.mult >= 0.8 ? '#ffe082' : '#ffab91';
+  };
+  selSub.onchange = syncSubModes;
+  selMode.onchange = updateMultBadge;
+  syncSubModes();
+
+  document.getElementById('btn-menu-sound').onclick = toggleSound;
+  document.getElementById('btn-hud-sound').onclick = toggleSound;
+  document.getElementById('btn-pause-sound').onclick = toggleSound;
+  const updShake = () => { document.getElementById('btn-toggle-shake').textContent = shakeEnabled ? '📳 สั่นหน้าจอ: เปิด' : '📴 สั่นหน้าจอ: ปิด'; };
+  updShake();
+  document.getElementById('btn-toggle-shake').onclick = () => { shakeEnabled = !shakeEnabled; localStorage.setItem('dd_shake', shakeEnabled ? '1' : '0'); updShake(); };
+
+  document.getElementById('btn-play-solo').onclick = () => { SFX.click(); enterLobby('solo', true, 'SOLO'); };
+  document.getElementById('btn-create-room').onclick = () => { SFX.click(); enterLobby('online', true, genRoomCode()); };
+  document.getElementById('btn-join-code').onclick = () => {
+    const code = document.getElementById('inp-join-code').value.trim().toUpperCase();
+    if (!/^[A-HJ-NP-Z2-9]{4}$/.test(code)) { showToast('ใส่รหัส 4 ตัวให้ถูกต้อง (ไม่ใช้ O,0,I,1)'); return; }
+    SFX.click(); enterLobby('online', false, code);
+  };
+  document.getElementById('btn-browse-rooms').onclick = () => {
+    SFX.click();
+    document.getElementById('modal-rooms').classList.add('active');
+    Net.startLobbyBrowser(rooms => {
+      const el = document.getElementById('rooms-list');
+      if (!rooms.length) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:18px;">ยังไม่มีห้องที่เปิดอยู่ สร้างห้องใหม่ได้เลย!</div>'; return; }
+      el.innerHTML = rooms.map(r => `
+        <div class="room-row">
+          <div><strong>${esc(r.code)}</strong> · ${esc(r.hostName)} <span class="badge">${esc(r.status)}</span>
+            <div style="font-size:12px;color:var(--muted);">${esc(r.topic || '')} · ผู้เล่น ${r.count}/${MAX_PLAYERS}</div>
+          </div>
+          <button class="btn btn-green btn-sm" ${r.count >= MAX_PLAYERS ? 'disabled' : ''} onclick="joinFromBrowser('${r.code}')">${r.count >= MAX_PLAYERS ? 'เต็ม' : 'เข้าร่วม'}</button>
+        </div>
+      `).join('');
+    });
+  };
+  window.closeRooms = () => { Net.stopLobbyBrowser(); closeModal('modal-rooms'); };
+  window.joinFromBrowser = code => { closeRooms(); enterLobby('online', false, code); };
+
+  document.getElementById('btn-copy-code').onclick = () => {
+    const txt = `มาเล่นดันเจี้ยนมังกรด้วยกัน! รหัสห้อง: ${Net.roomCode}`;
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('📋 คัดลอกรหัสห้องแล้ว!');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast('📋 คัดลอกรหัสห้องแล้ว!')).catch(fallback);
+    } else fallback();
+  };
+  document.getElementById('btn-leave-lobby').onclick = leaveToMenu;
+  const sendChat = () => {
+    const now = Date.now(); if (now - Net.lastChatAt < 1200) return;
+    const inp = document.getElementById('inp-chat');
+    const txt = filterChat(inp.value.trim()); if (!txt) return;
+    Net.lastChatAt = now; inp.value = '';
+    const me = Lobby.players.find(p => p.id === Net.myId) || { name: 'ผู้เล่น' };
+    appendChat(me.name, txt); Net.send('chat', { name: me.name, text: txt });
+  };
+  document.getElementById('btn-send-chat').onclick = sendChat;
+  document.getElementById('inp-chat').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+
+  document.getElementById('btn-start-game').onclick = () => {
+    SFX.click();
+    if (Net.mode === 'online') Net.send('start', { stage: 1, subject: Lobby.subject, subMode: Lobby.subMode });
+    startNewGame();
+  };
+  document.getElementById('btn-pause').onclick = () => document.getElementById('modal-pause').classList.add('active');
+  document.getElementById('btn-quit-game').onclick = leaveToMenu;
+  document.getElementById('btn-play-again').onclick = () => {
+    if (Net.mode === 'solo') startNewGame();
+    else if (Net.isHost) { Net.send('start', { stage: 1, subject: Lobby.subject, subMode: Lobby.subMode }); startNewGame(); }
+    else showScreen('scr-lobby');
+  };
+  document.getElementById('btn-back-menu').onclick = leaveToMenu;
+}
+
+// กันซูมบน iOS นอกพื้นที่ปุ่มควบคุมและช่องพิมพ์
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+let lastTapAt = 0;
+const CTRL_SEL = '.joy-zone,#btn-dash,.math-opt-btn,.inv-slot,input,textarea,select,button';
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (G && G.running && now - lastTapAt < 350 && !(e.target.closest && e.target.closest(CTRL_SEL))) e.preventDefault();
+  lastTapAt = now;
+}, { passive: false });
+window.addEventListener('pagehide', () => { try { Net.leaveChannel(); } catch (e) {} });
+
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts;
+  if (G && G.running) updateGame(dt);
+  drawGame(dt);
+  requestAnimationFrame(loop);
+}
+
+window.onload = () => {
+  initSchoolIntegration();
+  initDungeonTiles();
+  initItemSprites();
+  initControls();
+  bindUI();
+  requestAnimationFrame(loop);
+};
+</script>
+</body>
+</html>

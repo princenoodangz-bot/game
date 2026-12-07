@@ -15,10 +15,22 @@ async function isTeacher(username, password) {
   return Array.isArray(rows) && rows.length > 0;
 }
 
+// อ่านคีย์ OpenAI จากตารางลับใน Supabase (ตั้งจากหน้าแอดมิน) ผ่านฟังก์ชันที่ตรวจรหัสครู
+async function dbKey(username, password) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sq_get_openai_key`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user: username, p_pass: password })
+    });
+    if (!r.ok) return '';
+    const v = await r.json().catch(() => '');
+    return typeof v === 'string' ? v.trim() : '';
+  } catch (e) { return ''; }
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'ใช้ POST เท่านั้น' });
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return res.status(500).json({ error: 'ยังไม่ได้ใส่ OPENAI_API_KEY ใน Vercel' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
@@ -26,6 +38,11 @@ module.exports = async (req, res) => {
 
   try {
     if (!(await isTeacher(username, password))) return res.status(401).json({ error: 'รหัสครูไม่ถูกต้อง' });
+    const envKey = (process.env.OPENAI_API_KEY || '').trim();
+    // ตรวจสถานะคีย์ (ไม่ส่งตัวคีย์กลับ)
+    if (action === 'keystatus') return res.status(200).json({ env: !!envKey, db: !!(await dbKey(username, password)) });
+    const key = envKey || await dbKey(username, password);
+    if (!key) return res.status(500).json({ error: 'ยังไม่ได้ตั้งคีย์ OpenAI — ใส่ในช่อง "คีย์ OpenAI" ของแท็บสร้างรูป AI' });
     // ดึงรายชื่อโมเดลรูปภาพที่บัญชี OpenAI นี้ใช้ได้
     if (action === 'models') {
       const mr = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
@@ -36,7 +53,10 @@ module.exports = async (req, res) => {
     }
     if (!prompt || String(prompt).trim().length < 3) return res.status(400).json({ error: 'ไม่มีคำอธิบายรูป' });
 
-    const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1').trim().slice(0, 80);
+    const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-flare').trim().slice(0, 80);
+    // gpt-image-2 (ตัวเก่า) ไม่รองรับพื้นหลังโปร่งใส → ให้ AI วาดบนพื้นสีม่วงชมพูล้วน แล้วหน้าเว็บตัดสีพื้นออกเป็นโปร่งใส
+    const noAlpha = /^gpt-image-2$/i.test(modelName);
+    const chroma = !!transparent && noAlpha;
     const isDalle = /^dall-e/i.test(modelName); // dall-e ไม่รองรับพื้นหลังโปร่งใส/รูปต้นแบบ
     const common = isDalle ? {
       model: modelName,
@@ -45,10 +65,10 @@ module.exports = async (req, res) => {
       response_format: 'b64_json'
     } : {
       model: modelName,
-      prompt: String(prompt).slice(0, 3800),
+      prompt: String(prompt).slice(0, 3600) + (chroma ? '\nBackground: one single flat solid pure magenta color (#FF00FF) filling the entire background, no gradient, no shadow, no texture, and no magenta anywhere on the subject.' : ''),
       size: ['1024x1024', '1536x1024', '1024x1536'].includes(size) ? size : '1024x1024',
       quality: process.env.OPENAI_IMAGE_QUALITY || 'medium',
-      background: transparent ? 'transparent' : 'auto',
+      background: (transparent && !noAlpha) ? 'transparent' : 'auto',
       output_format: transparent ? 'png' : 'webp'
     };
 
@@ -77,7 +97,7 @@ module.exports = async (req, res) => {
     if (!r.ok) return res.status(r.status).json({ error: ((data.error && data.error.message) || 'OpenAI ตอบกลับผิดพลาด') + ` (โมเดล: ${modelName})` });
     const b64 = data.data && data.data[0] && data.data[0].b64_json;
     if (!b64) return res.status(502).json({ error: 'ไม่ได้รับรูปจาก OpenAI' });
-    return res.status(200).json({ b64, format: isDalle ? 'png' : common.output_format });
+    return res.status(200).json({ b64, format: isDalle ? 'png' : common.output_format, chroma });
   } catch (e) {
     return res.status(500).json({ error: e.message || 'เกิดข้อผิดพลาด' });
   }

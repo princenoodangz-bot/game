@@ -1,6 +1,75 @@
 // items.js — ระบบไอเทมกลางสำหรับทุกเกม
 // วิธีใช้ในเกม: applyItems(gameId, { ชื่อเอฟเฟกต์: () => ทำอะไรกับตัวแปรของเกม })
 // เรียกครั้งเดียวตอนเริ่มเกม (และตอนเริ่มใหม่) หลังตั้งค่าตัวแปรเริ่มต้นแล้ว
+// รูปแบบเอฟเฟกต์ที่เก็บในช่อง item_effect:  รหัส[:ค่า][@ไฟล์เกม1,ไฟล์เกม2]
+//   เช่น "TIME_20@multiply_shooter.html,Math Game.html"  หรือ  "EXP_BONUS:10"  (ไม่มี @ = ทุกเกม)
+// รหัสที่รองรับ: TIME_20 (ช่วยเรื่องเวลา) · HP_50 (ช่วยชีวิต/โล่) · EXP_BONUS:N (โบนัส EXP +N%) · COIN_BONUS:N (โบนัสเหรียญ +N%)
+function sqParseEffect(raw) {
+    raw = String(raw || '');
+    const at = raw.indexOf('@');
+    const head = at >= 0 ? raw.slice(0, at) : raw;
+    const games = at >= 0 ? raw.slice(at + 1).split(',').map(s => s.trim()).filter(Boolean) : [];
+    const c = head.indexOf(':');
+    let code = (c >= 0 ? head.slice(0, c) : head).trim();
+    if (code === 'TIME') code = 'TIME_20'; else if (code === 'HP') code = 'HP_50'; // ชื่อย่อที่ครูอาจพิมพ์เอง
+    return { code, value: c >= 0 ? Number(head.slice(c + 1)) || 0 : 0, games };
+}
+// ไอเทมชิ้นนี้มีผลกับเกมหน้านี้ไหม (เทียบด้วยชื่อไฟล์เกม; รองรับของเก่าที่เลือกเกมเดียวด้วย uuid)
+function sqItemApplies(item, gameId) {
+    const file = decodeURIComponent(location.pathname.split('/').pop() || '');
+    const p = sqParseEffect(item.effect);
+    let targets = p.games.slice();
+    if (item.target_game) {
+        targets.push(item.target_game);
+        try { const m = JSON.parse(localStorage.getItem('sq_games_map') || '{}'); if (m[item.target_game]) targets.push(m[item.target_game]); } catch (e) { }
+    }
+    if (!targets.length) return true; // ว่าง = ใช้ได้ทุกเกม
+    return targets.some(x => x === file || x === file.replace(/\.html$/i, '') || x === gameId);
+}
+// ---------------------------------------------------------------
+// โบนัสจากสายตัวละคร × เลเวล (ตัวละคร = ชื่อสินค้าอวตารที่นักเรียนเลือกใช้)
+// 10 ขั้นตามเลเวล: 1,5,10,15,20,25,30,35,40,45 → ขั้นที่ 1..10
+// exp/coin = % ต่อขั้น | shield/time = เลเวลที่เริ่มได้โล่ / เวลาเพิ่ม
+// ---------------------------------------------------------------
+const SQ_CLASS_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45];
+const SQ_BONUS_CAP = 80; // โบนัส EXP / เหรียญ รวมจากสาย + ไอเทม ไม่เกิน +80%
+const SQ_CLASSES = {
+    'นักรบ': { exp: 2, shield: 10 },
+    'หมอสมุนไพร': { exp: 2, shield: 5 },
+    'นักเวลา': { coin: 2, time: 10 },
+    'นักล่าสมบัติ': { coin: 3 },
+    'จอมเวท': { exp: 3 },
+    'นักธนู': { exp: 1.5, coin: 1.5 },
+    'นักประดิษฐ์': { exp: 1, time: 5, shield: 20 },
+    'จอมยุทธ์มังกร': { exp: 2.5, coin: 2.5, shield: 10, time: 20 }
+};
+function sqClassBonus(st) {
+    const out = { exp: 0, coin: 0, shield: false, time: false, tier: 0, cls: '' };
+    try {
+        st = st || JSON.parse(localStorage.getItem('schoolquest_student'));
+        const cls = st && st.character_class, def = SQ_CLASSES[cls];
+        if (!def) return out;
+        const lv = sqLevelFromXp(st.xp || 0);
+        const tier = SQ_CLASS_LEVELS.filter(x => lv >= x).length; // 1..10
+        out.cls = cls; out.tier = tier;
+        out.exp = (def.exp || 0) * tier; out.coin = (def.coin || 0) * tier;
+        out.shield = !!def.shield && lv >= def.shield;
+        out.time = !!def.time && lv >= def.time;
+    } catch (e) { }
+    return out;
+}
+// โบนัสเหรียญ (ไอเทม COIN_BONUS:N + สายตัวละคร) เป็นตัวคูณ เช่น 1.25
+function sqCoinMul() {
+    let pct = sqClassBonus().coin;
+    try {
+        const st = JSON.parse(localStorage.getItem('schoolquest_student'));
+        ((st && st.equipped_items) || []).forEach(it => {
+            const p = sqParseEffect(it.effect);
+            if (p.code === 'COIN_BONUS' && p.value > 0 && sqItemApplies(it)) pct += p.value;
+        });
+    } catch (e) { }
+    return 1 + Math.min(SQ_BONUS_CAP, pct) / 100;
+}
 function applyItems(gameId, effects) {
     let student = null;
     try {
@@ -8,15 +77,33 @@ function applyItems(gameId, effects) {
     } catch (e) { return; }
 
     const items = (student && student.equipped_items) || [];
+    const ran = {};
     items.forEach(item => {
-        // target_game ว่าง = ใช้ได้ทุกเกม
-        if (item.target_game !== '' && item.target_game !== gameId) return;
-        const run = effects[item.effect];
+        if (!sqItemApplies(item, gameId)) return;
+        const p = sqParseEffect(item.effect);
+        const run = effects[p.code];
         if (typeof run === 'function') {
-            run();
-            console.log('✨ ไอเทมทำงาน:', item.effect);
+            run(p.value);
+            ran[p.code] = true;
+            console.log('✨ ไอเทมทำงาน:', p.code);
         }
     });
+    // โบนัสจากสายตัวละคร (ถ้าไอเทมยังไม่ได้ให้ผลเดียวกัน)
+    const cb = sqClassBonus(student);
+    if (cb.time && !ran.TIME_20 && typeof effects.TIME_20 === 'function') { effects.TIME_20(0); console.log('✨ สาย ' + cb.cls + ': เวลาเพิ่ม'); }
+    if (cb.shield && !ran.HP_50 && typeof effects.HP_50 === 'function') { effects.HP_50(0); console.log('✨ สาย ' + cb.cls + ': โล่'); }
+}
+// โบนัส EXP จากไอเทมที่สวมใส่ (EXP_BONUS:N) + สายตัวละคร สำหรับเกมหน้านี้
+function sqItemExpMul() {
+    let pct = sqClassBonus().exp;
+    try {
+        const st = JSON.parse(localStorage.getItem('schoolquest_student'));
+        ((st && st.equipped_items) || []).forEach(it => {
+            const p = sqParseEffect(it.effect);
+            if (p.code === 'EXP_BONUS' && p.value > 0 && sqItemApplies(it)) pct += p.value;
+        });
+    } catch (e) { }
+    return 1 + Math.min(SQ_BONUS_CAP, pct) / 100;
 }
 
 
@@ -78,7 +165,7 @@ function sqLevelInfo(totalXp) {
     return {
         level, tier,
         energyCost: Math.round(L.baseEnergy + L.energyStep * tier),
-        xpMul: (1 + L.xpStep * tier) * bonus,
+        xpMul: (1 + L.xpStep * tier) * bonus * sqItemExpMul(),
         diff: 1 + L.diffStep * tier
     };
 }
@@ -97,7 +184,7 @@ async function sqAwardRewards(client, studentId, realGameId, score, subjectField
         if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
     } catch (e) { }
     const earnedXP = Math.round((Number(score) || 0) * xpMultiplier * sqLevelInfo().xpMul);
-    const earnedCoins = Math.floor((Number(score) || 0) / coinDivisor);
+    const earnedCoins = Math.floor((Number(score) || 0) / coinDivisor * sqCoinMul());
     const { data: st, error } = await client.from('students').select('*').eq('id', studentId).single();
     if (error) throw error;
     const upd = { xp: (st.xp || 0) + earnedXP, coins: (st.coins || 0) + earnedCoins };

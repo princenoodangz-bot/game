@@ -1,0 +1,3516 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<script src="maintenance.js"></script>
+<script src="presence.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ซอมสี - เกมยิงพิกเซลคณิต ป.5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="items.js"></script>
+<style>
+  :root {
+    --bg: #141923;
+    --panel: rgba(24, 32, 48, 0.94);
+    --panel-light: rgba(36, 48, 72, 0.92);
+    --accent: #ffca28;
+    --accent2: #26c6da;
+    --danger: #ef5350;
+    --ok: #66bb6a;
+    --text: #f5f7fa;
+    --muted: #9eb0c9;
+    --btn-scale: 1.15;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  @media (min-width: 768px) {
+    :root { --btn-scale: 1.5; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Mali', sans-serif;
+    touch-action: none; overscroll-behavior: none;
+  }
+  input, textarea, select { -webkit-user-select: text; user-select: text; }
+  * { -webkit-touch-callout: none; }
+  button, .btn, .hud-icon-btn, .math-opt-btn, .shop-buy-btn, .char-item, .map-item, .modal-bg, #math-modal { touch-action: manipulation; }
+  .joy-zone, .fire-btn, #btn-dash, #game-canvas { touch-action: none; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+  /* ปุ่มและองค์ประกอบ UI พื้นฐาน */
+  .btn {
+    font-family: 'Mali', sans-serif; font-weight: 700; font-size: 16px;
+    min-height: 48px; padding: 10px 18px; border-radius: 14px; border: 3px solid rgba(255,255,255,0.2);
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8); color: #fff;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.45); cursor: pointer; transition: transform 0.08s, filter 0.1s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.8); }
+  .btn-green { background: linear-gradient(180deg, #43a047, #2e7d32); }
+  .btn-gold { background: linear-gradient(180deg, #ffb300, #f57c00); color: #1b1200; }
+  .btn-red { background: linear-gradient(180deg, #ef5350, #c62828); }
+  .btn-purple { background: linear-gradient(180deg, #ab47bc, #6a1b9a); }
+  .btn-dark { background: linear-gradient(180deg, #455a64, #263238); }
+  .btn-sm { min-height: 38px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+    background: radial-gradient(circle at top, #1f2d46 0%, #10151f 100%);
+    overflow-y: auto; touch-action: pan-y;
+  }
+  .screen.active { display: flex; }
+  .card {
+    background: var(--panel); border: 3px solid rgba(255,255,255,0.14);
+    border-radius: 20px; padding: 18px; width: 100%; max-width: 560px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  }
+  .title-logo {
+    font-size: clamp(32px, 8vw, 52px); font-weight: 700; text-align: center; margin: 0 0 4px;
+    background: linear-gradient(90deg, #ff5252, #ffca28, #66bb6a, #29b6f6, #ab47bc);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 rgba(0,0,0,0.6));
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .input {
+    font-family: 'Mali', sans-serif; font-size: 16px; font-weight: 700;
+    padding: 10px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.35); color: #fff; outline: none; min-height: 48px;
+  }
+  .input:focus { border-color: var(--accent); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+    border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.12);
+  }
+
+  /* ล็อบบี้ */
+  #scr-lobby { justify-content: flex-start; }
+  .lobby-wrap { width: 100%; max-width: 920px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 760px) { .lobby-wrap { grid-template-columns: 1.15fr 0.85fr; } }
+  .char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (min-width: 520px) { .char-grid { grid-template-columns: repeat(6, 1fr); } }
+  .char-item {
+    background: rgba(255,255,255,0.06); border: 2px solid transparent; border-radius: 12px;
+    padding: 6px 4px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .char-item.selected { border-color: var(--accent); background: rgba(255,202,40,0.18); }
+  .char-item img { display: block; margin: 0 auto 4px; width: 52px; height: 52px; image-rendering: pixelated; }
+
+  .map-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 520px) { .map-grid { grid-template-columns: repeat(4, 1fr); } }
+  .map-item {
+    background: rgba(255,255,255,0.06); border: 2px solid transparent; border-radius: 12px;
+    padding: 6px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .map-item.selected { border-color: var(--accent2); background: rgba(38,198,218,0.18); }
+  .map-item img { display: block; width: 100%; height: 64px; border-radius: 6px; object-fit: cover; image-rendering: pixelated; background: #11161f; }
+
+  .chat-box {
+    height: 130px; overflow-y: auto; background: rgba(0,0,0,0.35); border-radius: 10px;
+    padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 4px;
+    touch-action: pan-y;
+  }
+
+  /* HUD ในเกม (ชิดขอบไม่บังกลางจอ) */
+  #hud {
+    position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none;
+  }
+  #hud.active { display: block; }
+  .hud-top-left {
+    position: absolute; top: calc(8px + var(--sat)); left: calc(8px + var(--sal));
+    display: flex; flex-direction: column; gap: 5px; max-width: 44vw;
+  }
+  .hud-bar-wrap {
+    background: rgba(0,0,0,0.58); border: 2px solid rgba(255,255,255,0.22);
+    border-radius: 10px; padding: 5px 8px; backdrop-filter: blur(2px);
+  }
+  .hp-track { width: 140px; max-width: 34vw; height: 12px; background: #263238; border-radius: 6px; overflow: hidden; position: relative; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #43a047, #66bb6a); transition: width 0.12s; }
+  .sh-fill { position: absolute; top: 0; left: 0; height: 100%; background: rgba(41,182,246,0.65); }
+  .exp-track { width: 140px; max-width: 34vw; height: 5px; background: #1c2430; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .exp-fill { height: 100%; background: #ffca28; }
+  #hud-inv {
+    position: absolute; right: calc(6px + var(--sar)); top: 52%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; pointer-events: auto; touch-action: none;
+  }
+  .inv-slot {
+    position: relative; width: calc(50px * var(--btn-scale)); height: calc(50px * var(--btn-scale));
+    border-radius: 12px; background: rgba(0,0,0,0.55); border: 3px solid rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center; touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  .inv-slot.empty { opacity: 0.35; }
+  .inv-slot img { width: 62%; height: 62%; display: block; image-rendering: pixelated; pointer-events: none; }
+  .inv-slot .inv-name { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font-size: 10px; line-height: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; pointer-events: none; }
+  .inv-slot img { margin-bottom: 8px; }
+  .inv-slot .inv-key { position: absolute; left: 3px; top: 0; font-size: 11px; color: #fff; opacity: 0.8; pointer-events: none; }
+  .inv-slot:not(.empty):active { transform: scale(0.92); }
+  .buff-row { display: flex; gap: 5px; margin-top: 2px; }
+  .buff-wrap { display: flex; flex-direction: column; align-items: center; }
+  .buff-name { font-size: 10px; line-height: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+  .buff-slot {
+    position: relative; width: 34px; height: 34px; border-radius: 8px;
+    background: rgba(0,0,0,0.65); border: 2px solid #90a4ae;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .buff-slot img { width: 26px; height: 26px; display: block; image-rendering: pixelated; }
+  .buff-timer {
+    position: absolute; bottom: 0; right: 1px; font-size: 10px; font-weight: 700;
+    color: #fff; text-shadow: 0 1px 2px #000;
+  }
+
+  .hud-top-center {
+    position: absolute; top: calc(8px + var(--sat)); left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .timer-pill {
+    background: rgba(0,0,0,0.65); border: 2px solid rgba(255,255,255,0.22);
+    border-radius: 999px; padding: 3px 12px; font-size: 15px; font-weight: 700;
+  }
+  .score-strip { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: 44vw; }
+  .score-pill {
+    padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.35);
+  }
+  @media (max-width: 560px) {
+    .hud-top-left { max-width: 40vw; }
+    .score-strip { max-width: 30vw; }
+    .score-pill { font-size: 10px; padding: 1px 5px; }
+    .hud-icon-btn { width: 34px; height: 34px; font-size: 16px; }
+    #minimap { width: 72px; height: 72px; }
+  }
+  .event-toast {
+    background: rgba(0,0,0,0.72); color: #ffca28; padding: 3px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: 700; opacity: 0; transition: opacity 0.25s; white-space: nowrap;
+  }
+  .event-toast.show { opacity: 1; }
+
+  .hud-top-right {
+    position: absolute; top: calc(8px + var(--sat)); right: calc(8px + var(--sar));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  #minimap {
+    width: 86px; height: 86px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(10,14,22,0.72);
+  }
+  .hud-btn-row { display: flex; gap: 6px; pointer-events: auto; }
+  .hud-icon-btn {
+    width: 40px; height: 40px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(20,28,42,0.78); color: #fff; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ควบคุมมือถือ (จอยสติ๊กซ้ายล่าง + ปุ่มยิงซ้าย/ขวา) */
+  #touch-controls {
+    position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none;
+  }
+  #touch-controls.active { display: block; }
+  .joy-zone {
+    position: absolute;
+    left: calc(16px + var(--sal));
+    bottom: calc(16px + var(--sab));
+    width: calc(130px * var(--btn-scale));
+    height: calc(130px * var(--btn-scale));
+    border-radius: 50%;
+    background: rgba(255,255,255,0.16);
+    border: 3px solid rgba(255,255,255,0.35);
+    opacity: 0.55; pointer-events: auto; touch-action: none;
+  }
+  .joy-zone::before { content: ''; position: absolute; inset: -34px; border-radius: 50%; }
+  .joy-knob {
+    position: absolute; left: 50%; top: 50%;
+    width: calc(48px * var(--btn-scale)); height: calc(48px * var(--btn-scale));
+    margin-left: calc(-24px * var(--btn-scale)); margin-top: calc(-24px * var(--btn-scale));
+    border-radius: 50%; background: rgba(255,255,255,0.85);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4); pointer-events: none;
+  }
+  .fire-btn {
+    position: absolute;
+    width: calc(66px * var(--btn-scale)); height: calc(66px * var(--btn-scale));
+    border-radius: 50%; border: 3px solid rgba(255,255,255,0.5);
+    background: rgba(239,83,80,0.55); color: #fff; font-weight: 700; font-size: 14px;
+    opacity: 0.42; pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  }
+  .fire-btn.locked { opacity: 0.95; background: rgba(255,160,0,0.9); border-color: #ffd54f; box-shadow: 0 0 14px #ffb300; }
+  .fire-btn.pressed { opacity: 0.8; transform: scale(0.94); background: rgba(255,82,82,0.85); }
+  #btn-fire-left {
+    left: calc(18px + var(--sal));
+    bottom: calc(144px * var(--btn-scale) + var(--sab));
+  }
+  #btn-fire-right {
+    right: calc(20px + var(--sar));
+    bottom: calc(24px + var(--sab));
+  }
+  #btn-dash {
+    position: absolute;
+    right: calc(98px * var(--btn-scale) + var(--sar));
+    bottom: calc(26px + var(--sab));
+    width: calc(50px * var(--btn-scale)); height: calc(50px * var(--btn-scale));
+    border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+    background: rgba(38,198,218,0.55); color: #fff; font-size: 12px; font-weight: 700;
+    opacity: 0.45; pointer-events: auto; touch-action: none; display: none;
+    align-items: center; justify-content: center;
+  }
+
+  /* หน้าต่างโจทย์คณิต ป.5 (โปร่งแสง ไม่บังปุ่มล่าง) */
+  #math-modal {
+    position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
+    z-index: 18; width: min(92vw, 390px); display: none;
+    background: rgba(18, 26, 42, 0.9); border: 3px solid var(--accent);
+    border-radius: 18px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    backdrop-filter: blur(4px); pointer-events: auto;
+  }
+  #math-modal.active { display: block; }
+  .math-q { font-size: clamp(22px, 6vw, 30px); font-weight: 700; text-align: center; margin: 8px 0 10px; color: #fff; }
+  .math-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .math-opt-btn {
+    min-height: 52px; font-size: 20px; font-weight: 700; font-family: 'Mali', sans-serif;
+    border-radius: 12px; border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(45, 65, 102, 0.92); color: #fff; cursor: pointer;
+  }
+  .math-opt-btn:active { transform: scale(0.96); background: #ffb300; color: #000; }
+
+  /* โมดัลทั่วไป (ร้านค้า / รายการห้อง / ตั้งค่า / พักเกม) */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.68);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.active { display: flex; }
+  .modal-card {
+    background: var(--panel); border: 3px solid rgba(255,255,255,0.18);
+    border-radius: 18px; padding: 16px; width: 100%; max-width: 480px;
+    max-height: 86vh; overflow-y: auto; touch-action: pan-y;
+  }
+  .shop-shield-banner {
+    background: rgba(41,182,246,0.18); border: 1.5px solid #29b6f6; color: #80deea;
+    border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700;
+    margin-top: 6px; text-align: center;
+  }
+  table.shop-table {
+    width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px;
+  }
+  table.shop-table th {
+    text-align: left; padding: 5px 4px; color: var(--muted); font-size: 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.16);
+  }
+  table.shop-table td {
+    padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,0.08); vertical-align: middle;
+  }
+  table.shop-table tr:active { background: rgba(255,255,255,0.08); }
+  .shop-icon-wrap {
+    display: flex; align-items: center; gap: 4px;
+  }
+  .shop-icon-wrap img {
+    width: 28px; height: 28px; display: block; image-rendering: pixelated;
+    border-radius: 6px; border: 2px solid #90a4ae; flex-shrink: 0;
+  }
+  .shop-buy-btn {
+    min-height: 32px; padding: 4px 10px; font-size: 12px; border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.22); background: linear-gradient(180deg, #ffb300, #f57c00);
+    color: #1b1200; font-family: 'Mali', sans-serif; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .shop-buy-btn:disabled { opacity: 0.4; filter: grayscale(0.8); cursor: not-allowed; }
+  #spec-banner {
+    position: fixed; bottom: calc(16px + var(--sab)); left: 50%; transform: translateX(-50%);
+    z-index: 16; background: rgba(0,0,0,0.78); border: 2px solid var(--accent);
+    padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; display: none;
+  }
+  #scr-count {
+    position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center;
+    font-size: 86px; font-weight: 700; color: var(--accent); text-shadow: 0 6px 0 #000;
+  }
+  #scr-count.active { display: flex; }
+  .toast-msg {
+    position: fixed; top: calc(18px + var(--sat)); left: 50%; transform: translateX(-50%);
+    z-index: 50; background: #1e293b; border: 2px solid var(--accent); color: #fff;
+    padding: 8px 16px; border-radius: 12px; font-weight: 700; font-size: 14px;
+    display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .room-row {
+    background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 10px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  table.res-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.res-table th, table.res-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="toast-msg" class="toast-msg"></div>
+<div id="scr-count">3</div>
+<div id="spec-banner">👁️ โหมดผู้ชม — กำลังดูเพื่อนเล่นต่อจนจบรอบ</div>
+
+<!-- 1. หน้าเมนูหลัก -->
+<div id="scr-menu" class="screen active">
+  <div class="card col">
+    <h1 class="title-logo">ซอมสี</h1>
+    <div class="subtitle">ซอมบี้ • แบ่งสี • คณิต ป.5 (10 คนทุกรอบ!)</div>
+    <div class="row" style="justify-content:space-between;background:rgba(0,0,0,0.28);padding:8px 12px;border-radius:12px;">
+      <div>
+        <div style="font-size:12px;color:var(--muted);">ชื่อผู้เล่น (ไม่เกิน 6 ตัวอักษร)</div>
+        <input id="inp-name" class="input" maxlength="12" style="min-height:38px;padding:4px 10px;width:150px;margin-top:4px;" value="ผู้เล่น">
+      </div>
+      <div style="text-align:right;">
+        <div id="student-badge" class="badge">โหมดทดลอง</div>
+        <div style="margin-top:6px;">
+          <button class="btn btn-dark btn-sm" id="btn-menu-sound">🔊 เสียง</button>
+          <button class="btn btn-dark btn-sm" id="btn-open-cfg" style="display:none">⚙️</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-green" id="btn-play-offline">🤖 เล่นคนเดียวกับบอท (ออฟไลน์)</button>
+    <button class="btn btn-gold" id="btn-create-room">🏠 สร้างห้องออนไลน์</button>
+    <button class="btn btn-purple" id="btn-browse-rooms">🌐 ดูห้องที่เปิดอยู่</button>
+
+    <div class="row">
+      <input id="inp-join-code" class="input" maxlength="4" placeholder="รหัส 4 ตัว" style="flex:1;text-transform:uppercase;text-align:center;">
+      <button class="btn" id="btn-join-code">เข้าห้อง</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:center;">
+      💡 แย่งกล่องสี ตอบโจทย์คณิต ป.5 รับไอเทม 10 วิ • เก็บเหรียญซื้อของ • มี 3 ชีวิต!
+    </div>
+  </div>
+</div>
+
+<!-- 2. หน้าล็อบบี้ -->
+<div id="scr-lobby" class="screen">
+  <div class="lobby-wrap">
+    <div class="card col">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <span class="badge" id="lobby-net-badge">ออฟไลน์</span>
+          <strong style="font-size:20px;margin-left:6px;">ห้อง: <span id="lobby-code" style="color:var(--accent);">----</span></strong>
+        </div>
+        <div class="row">
+          <button class="btn btn-gold btn-sm" id="btn-copy-code">📋 คัดลอกรหัสห้อง</button>
+          <button class="btn btn-red btn-sm" id="btn-leave-lobby">ออก</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">เลือกตัวละคร (6 แบบ)</div>
+        <div id="char-grid" class="char-grid"></div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1;min-width:140px;">
+          <div style="font-size:12px;color:var(--muted);">โหมด (10 คน/รอบ)</div>
+          <select id="sel-mode" class="input" style="width:100%;min-height:42px;font-size:14px;">
+            <option value="1">1 คน (เดี่ยว)</option>
+            <option value="2">2 คน (5 ทีม)</option>
+            <option value="3">3 คน (3 ทีม+1)</option>
+            <option value="5">5 คน (2 ทีม)</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:120px;">
+          <div style="font-size:12px;color:var(--muted);">ระดับบอท</div>
+          <select id="sel-bot" class="input" style="width:100%;min-height:42px;">
+            <option value="easy">ง่าย</option>
+            <option value="mid" selected>กลาง</option>
+            <option value="hard">ยาก</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:110px;">
+          <div style="font-size:12px;color:var(--muted);">เปลี่ยนทีม</div>
+          <select id="sel-team" class="input" style="width:100%;min-height:42px;"></select>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">เลือกแมพ (8 แมพ)</div>
+        <div id="map-grid" class="map-grid"></div>
+      </div>
+    </div>
+
+    <div class="card col">
+      <div style="font-weight:700;">ผู้เล่นในห้อง (<span id="lobby-pcount">1</span>/10) — ที่เหลือเติมบอทอัตโนมัติ</div>
+      <div id="lobby-players" style="display:flex;flex-wrap:wrap;gap:6px;min-height:64px;align-content:flex-start;"></div>
+
+      <div style="font-weight:700;font-size:14px;">💬 แชทล็อบบี้</div>
+      <div id="chat-box" class="chat-box"></div>
+      <div class="row">
+        <input id="inp-chat" class="input" maxlength="60" placeholder="พิมพ์ข้อความสั้น..." style="flex:1;min-height:42px;">
+        <button class="btn btn-sm" id="btn-send-chat">ส่ง</button>
+      </div>
+
+      <button class="btn btn-green" id="btn-start-game" style="margin-top:auto;">🚀 เริ่มเกม!</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. HUD ในเกม -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="hud-bar-wrap">
+      <div class="row" style="justify-content:space-between;gap:6px;font-size:12px;font-weight:700;">
+        <span id="hud-name-lv">Lv.1</span>
+        <span id="hud-hearts">❤️❤️❤️</span>
+      </div>
+      <div class="hp-track"><div id="hud-hp-fill" class="hp-fill"></div><div id="hud-sh-fill" class="sh-fill"></div></div>
+      <div class="exp-track"><div id="hud-exp-fill" class="exp-fill"></div></div>
+      <div class="row" style="justify-content:space-between;font-size:12px;margin-top:2px;">
+        <span id="hud-hp-txt">2000/2000</span>
+        <span style="color:#ffca28;font-weight:700;">🪙 <span id="hud-coins">0</span></span>
+      </div>
+    </div>
+    <div id="hud-buffs" class="buff-row"></div>
+  </div>
+  <div id="hud-inv"></div>
+
+  <div class="hud-top-center">
+    <div class="timer-pill">⏱️ <span id="hud-timer">05:00</span></div>
+    <div id="hud-scores" class="score-strip"></div>
+    <div id="hud-toast" class="event-toast"></div>
+  </div>
+
+  <div class="hud-top-right">
+    <canvas id="minimap" width="86" height="86"></canvas>
+    <div class="hud-btn-row">
+      <button class="hud-icon-btn" id="btn-shop" title="ร้านค้า">🛒</button>
+      <button class="hud-icon-btn" id="btn-hud-sound" title="เสียง">🔊</button>
+      <button class="hud-icon-btn" id="btn-pause" title="พัก/ออก">⏸️</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. ปุ่มควบคุมมือถือ -->
+<div id="touch-controls">
+  <div id="joy-zone" class="joy-zone"><div id="joy-knob" class="joy-knob"></div></div>
+  <div id="btn-fire-left" class="fire-btn">ยิง</div>
+  <div id="btn-fire-right" class="fire-btn">ยิง</div>
+  <div id="btn-dash">พุ่ง!</div>
+</div>
+
+<!-- 5. หน้าต่างโจทย์คณิต ป.5 -->
+<div id="math-modal">
+  <div class="row" style="justify-content:space-between;font-size:13px;">
+    <span id="math-rarity-badge" class="badge">ทั่วไป</span>
+    <span style="color:#80deea;">🛡️ โล่กันยิงผู้เล่นทำงาน</span>
+    <span style="font-weight:700;color:#ffca28;">⏱️ <span id="math-timer">12</span> วิ</span>
+  </div>
+  <div id="math-item-name" style="text-align:center;font-size:13px;color:var(--muted);margin-top:4px;">กล่องสุ่มไอเทม</div>
+  <div id="math-q" class="math-q">7 × 24 = ?</div>
+  <div id="math-opts" class="math-opts"></div>
+</div>
+
+<!-- 6. หน้าสรุปผล -->
+<div id="scr-result" class="screen">
+  <div class="card col">
+    <h2 id="res-title" style="text-align:center;margin:0;color:var(--accent);">🏆 จบรอบแล้ว!</h2>
+    <div id="res-sub" style="text-align:center;font-size:14px;color:var(--muted);"></div>
+    <div class="row" style="justify-content:space-around;background:rgba(0,0,0,0.3);padding:10px;border-radius:12px;">
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">อันดับ</div><strong id="res-rank" style="font-size:20px;">#1</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">ฆ่า</div><strong id="res-kills" style="font-size:20px;">0</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">ตอบถูก</div><strong id="res-correct" style="font-size:20px;">0</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">เหรียญ</div><strong id="res-coins" style="font-size:20px;color:#ffca28;">0</strong></div>
+      <div style="text-align:center;"><div style="font-size:11px;color:var(--muted);">คะแนน</div><strong id="res-score" style="font-size:20px;color:#66bb6a;">0</strong></div>
+    </div>
+    <div id="res-save" style="text-align:center;font-size:13px;font-weight:700;color:#ffca28;min-height:18px;"></div>
+    <div style="max-height:220px;overflow-y:auto;">
+      <table class="res-table">
+        <thead><tr><th>#</th><th>ชื่อ</th><th>สี</th><th>ฆ่า</th><th>ตอบถูก</th><th>แต้ม</th></tr></thead>
+        <tbody id="res-tbody"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="btn btn-green" id="btn-play-again" style="flex:1;">เล่นอีกครั้ง</button>
+      <button class="btn btn-dark" id="btn-back-menu" style="flex:1;">กลับเมนู</button>
+    </div>
+  </div>
+</div>
+
+<!-- โมดัลร้านค้า -->
+<div id="modal-shop" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;">
+      <strong>🛒 ร้านค้าไอเทม 10 วิ (🪙 <span id="shop-coins">0</span>)</strong>
+      <button class="btn btn-red btn-sm" onclick="closeShop()">ปิด</button>
+    </div>
+    <div class="shop-shield-banner">🛡️ กำลังเลือกของ: โดนตีลดเลือดแค่ 1–2 (เปิดได้ครั้งละ 10 วิ)</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px;">ซื้อได้เฉพาะระดับทั่วไป/ไม่ธรรมดา (หายากมากและตำนานต้องแย่งจากกล่อง!)</div>
+    <table class="shop-table">
+      <thead>
+        <tr>
+          <th>ไอคอน</th>
+          <th>ชื่อ / คำอธิบาย</th>
+          <th style="text-align:right;">ซื้อ</th>
+        </tr>
+      </thead>
+      <tbody id="shop-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- โมดัลดูห้องที่เปิดอยู่ -->
+<div id="modal-rooms" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <strong>🌐 ห้องที่เปิดอยู่ (อัปเดตสด)</strong>
+      <button class="btn btn-red btn-sm" onclick="closeRooms()">ปิด</button>
+    </div>
+    <div id="rooms-list" style="min-height:100px;">กำลังค้นหาห้อง...</div>
+  </div>
+</div>
+
+<!-- โมดัลตั้งค่า Supabase -->
+<div id="modal-cfg" class="modal-bg">
+  <div class="modal-card col">
+    <div class="row" style="justify-content:space-between;">
+      <strong>⚙️ ตั้งค่า Supabase Realtime</strong>
+      <button class="btn btn-red btn-sm" onclick="closeModal('modal-cfg')">ปิด</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);">ถ้าเว้นว่าง เกมจะใช้ BroadcastChannel อัตโนมัติ (ทดสอบเล่น 2 แท็บในเครื่องเดียวกันได้ทันที)</div>
+    <input id="cfg-url" class="input" placeholder="SUPABASE_URL (เช่น https://xxx.supabase.co)">
+    <input id="cfg-key" class="input" placeholder="SUPABASE_ANON_KEY">
+    <button class="btn btn-green" id="btn-save-cfg">บันทึกการตั้งค่า</button>
+  </div>
+</div>
+
+<!-- โมดัลพักเกม -->
+<div id="modal-pause" class="modal-bg">
+  <div class="modal-card col" style="max-width:320px;text-align:center;">
+    <strong style="font-size:20px;">⏸️ พักหน้าจอ</strong>
+    <div style="font-size:13px;color:var(--muted);">โลกในเกมยังคงดำเนินต่อ</div>
+    <button class="btn btn-green" onclick="closeModal('modal-pause')">เล่นต่อ</button>
+    <button class="btn btn-red" id="btn-quit-game">ออกจากห้อง</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   (1) ค่าคงที่และการเชื่อมระบบโรงเรียน (Constants & School Integration)
+   ============================================================================ */
+const TILE = 48; // ขนาด 1 ช่อง = 48x48px (สไปรต์ 16x16 ขยาย x3)
+const ROUND_TIME = 300; // 5 นาที (300 วินาที)
+const BASE_HP = 2000; // เลือดพื้นฐาน 2,000 คูณ (เลเวล ÷ 10) เช่น Lv.14 = 2,800
+const HP_MIN_MULT = 1; // ตัวคูณต่ำสุด (เลเวลต่ำกว่า 10 ได้ 2,000 เท่ากัน)
+function hpForLevel(lv) { return Math.round(BASE_HP * Math.max(HP_MIN_MULT, lv / 10)); }
+const BASE_ATK = 110;
+const MAX_LEVEL = 10;
+const MAX_LIVES = 3;
+const BUFF_DURATION = 10; // ไอเทมทุกชิ้นมีผล 10 วินาที
+const MAX_PLAYERS_HARD = 14; // 10 พื้นฐาน + คนจริงเข้ากลางเกมเพิ่มได้สูงสุด 4
+
+// 10 สีทีมแยกง่าย ตาบอดสีไม่สับสน
+const COLORS = [
+  { id: 0, name: 'แดง',    hex: '#e53935', light: '#ff6f60', dark: '#ab000d' },
+  { id: 1, name: 'น้ำเงิน', hex: '#1e88e5', light: '#6ab7ff', dark: '#005cb2' },
+  { id: 2, name: 'เขียว',   hex: '#43a047', light: '#76d275', dark: '#00701a' },
+  { id: 3, name: 'เหลือง',  hex: '#fdd835', light: '#ffff6b', dark: '#c6a700' },
+  { id: 4, name: 'ม่วง',    hex: '#8e24aa', light: '#c158dc', dark: '#5c007a' },
+  { id: 5, name: 'ส้ม',     hex: '#fb8c00', light: '#ffbd45', dark: '#c25e00' },
+  { id: 6, name: 'ฟ้า',     hex: '#00acc1', light: '#5ddef4', dark: '#007c91' },
+  { id: 7, name: 'ชมพู',    hex: '#ec407a', light: '#ff77a9', dark: '#b4004e' },
+  { id: 8, name: 'ขาว',     hex: '#eceff1', light: '#ffffff', dark: '#babdbe' },
+  { id: 9, name: 'ดำ',      hex: '#37474f', light: '#62727b', dark: '#102027' }
+];
+
+const BOT_NAMES = ['บอทแดง','ซิ่ว','โก๋','มด','ปิง','ฟ้า','บอล','น้ำ','ต้น','มิ้น','ตู่','แป้ง','เจ','นัท'];
+const CHAR_NAMES = ['เด็กชาย','เด็กหญิง','นักสำรวจ','หมวกแก๊ป','นักวิทย์','นินจา'];
+
+const RARITIES = {
+  common:    { name: 'ทั่วไป',    color: '#90a4ae', mult: 1.2, time: 12, coin: 20, exp: 35, score: 30, weight: 40 },
+  uncommon:  { name: 'ไม่ธรรมดา', color: '#43a047', mult: 1.5, time: 15, coin: 35, exp: 55, score: 45, weight: 28 },
+  rare:      { name: 'หายาก',    color: '#1e88e5', mult: 2.0, time: 20, coin: 55, exp: 80, score: 65, weight: 18 },
+  epic:      { name: 'หายากมาก', color: '#8e24aa', mult: 2.5, time: 25, coin: 85, exp: 115, score: 90, weight: 10 },
+  legendary: { name: 'ตำนาน',    color: '#ffb300', mult: 3.0, time: 35, coin: 130, exp: 160, score: 120, weight: 4 }
+};
+const RARITY_KEYS = ['common','uncommon','rare','epic','legendary'];
+
+// ตัวแปรเชื่อมระบบโรงเรียน
+let answerTimeBonus = 0; // โบนัสเวลาตอบโจทย์จากไอเทมร้านหลัก
+let startShield = 0;     // โล่เริ่มต้นจากไอเทมร้านหลัก
+let studentInfo = { gameId: 'zomcolor', id: null, name: 'ผู้เล่น', avatar: null, level: 1, isDemo: true };
+let resultSavedThisRound = false;
+let isShopping = false;
+
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function safeColor(c) { return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#ffffff'; }
+
+// ตัดชื่อภาษาไทยไม่เกิน maxChars ตัวอักษรที่มองเห็น (ไม่นับสระบน/ล่างและวรรณยุกต์)
+function trimThaiName(str, maxChars = 6) {
+  const s = String(str || '').trim();
+  if (!s) return 'ผู้เล่น';
+  let out = '', count = 0;
+  for (const ch of s) {
+    const isCombining = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(ch);
+    if (!isCombining) {
+      if (count >= maxChars) break;
+      count++;
+    }
+    out += ch;
+  }
+  return out || 'ผู้เล่น';
+}
+
+function initSchoolIntegration() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const sid = params.get('student_id');
+    studentInfo.gameId = params.get('game_id') || 'zomcolor';
+    const urlLv = parseInt(params.get('level'), 10);
+    if (!isNaN(urlLv) && urlLv >= 1) studentInfo.level = urlLv;
+    const raw = localStorage.getItem('schoolquest_student');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.first_name) {
+        studentInfo.name = trimThaiName(parsed.first_name, 6);
+        studentInfo.avatar = parsed.avatar_image || null;
+        studentInfo.isDemo = false;
+      }
+      let pLv = parseInt(parsed?.level ?? parsed?.student_level, 10);
+      if (isNaN(pLv) && typeof sqLevelFromXp === 'function' && parsed && parsed.xp != null) pLv = sqLevelFromXp(parsed.xp);
+      if (!isNaN(pLv) && pLv >= 1) studentInfo.level = pLv;
+      if (parsed && parsed.id && !sid) { studentInfo.id = parsed.id; }
+    }
+    if (sid) { studentInfo.id = sid; studentInfo.isDemo = false; }
+  } catch (e) { /* fallback โหมดทดลอง */ }
+  const inp = document.getElementById('inp-name');
+  if (inp) inp.value = studentInfo.name;
+  const badge = document.getElementById('student-badge');
+  if (badge) badge.textContent = studentInfo.isDemo ? `โหมดทดลอง (Lv.${studentInfo.level})` : `รหัส: ${studentInfo.id || studentInfo.name} (Lv.${studentInfo.level})`;
+}
+
+const SCHOOL_URL = 'https://gtcjixepijvcgvyfpqws.supabase.co';
+const SCHOOL_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0Y2ppeGVwaWp2Y2d2eWZwcXdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3MjU5NDYsImV4cCI6MjEwMTMwMTk0Nn0.FyEIl4r_LXhLeUxIzHusKzpnp7EdMvjADCdiLEMS-G8';
+let schoolClient = null;
+function getSchoolClient() {
+  if (!schoolClient && window.supabase) {
+    schoolClient = window.supabase.createClient(SCHOOL_URL, SCHOOL_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  }
+  return schoolClient;
+}
+// บันทึกคะแนน + EXP + เหรียญ ลงระบบโรงเรียน (เรียกครั้งเดียวต่อรอบ)
+async function saveResult({ score, coins, kills, correct, rank, win }) {
+  const el = document.getElementById('res-save');
+  const say = (t) => { if (el) el.textContent = t; };
+  if (!studentInfo.id || studentInfo.isDemo) { say('โหมดทดลองเล่น ไม่ได้บันทึกคะแนน'); return; }
+  say('⏳ กำลังบันทึกคะแนน...');
+  try {
+    const cl = getSchoolClient();
+    if (!cl || typeof resolveGameId !== 'function') throw new Error('ระบบบันทึกยังไม่พร้อม');
+    const rid = await resolveGameId(cl, studentInfo.gameId);
+    if (!rid) throw new Error('ไม่พบเกมนี้ในตาราง games');
+    const { error } = await cl.from('scores').insert([{ student_id: studentInfo.id, game_id: rid, score }]);
+    if (error) throw error;
+    const r = await sqAwardRewards(cl, studentInfo.id, rid, score, 'xp_math');
+    say(r ? ('✅ บันทึกแล้ว +' + r.xp + ' EXP · +' + r.coins + ' 🪙') : '✅ บันทึกคะแนนแล้ว');
+  } catch (err) {
+    console.error(err);
+    say('❌ บันทึกไม่สำเร็จ: ' + (err.message || err));
+  }
+}
+
+function applySchoolItems() {
+  answerTimeBonus = 0;
+  startShield = 0;
+  if (typeof applyItems === 'function') {
+    applyItems('zomcolor', {
+      TIME_20: () => { answerTimeBonus += 5; }, // ไอเทมช่วยเรื่องเวลา: +5 วินาทีตอบโจทย์
+      HP_50:   () => { startShield = Math.min(1200, startShield + 400); } // ไอเทมช่วยชีวิต: เริ่มรอบด้วยโล่ 400
+    });
+  }
+}
+
+/* ============================================================================
+   (2) พิกเซลอาร์ตสไปรต์จริง (True Pixel Art Sprites - Offscreen Pre-rendered)
+   ============================================================================ */
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
+function renderPixelGrid(grid, palette, scale = 1) {
+  const h = grid.length, w = grid[0].length;
+  const c = makeCanvas(w * scale, h * scale);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < h; y++) {
+    const row = grid[y];
+    for (let x = 0; x < w; x++) {
+      const ch = row[x];
+      if (ch === '.' || ch === ' ') continue;
+      const col = palette[ch];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+  return c;
+}
+
+// --- สไปรต์ตัวละคร 24x24 (6 แบบ x 10 สีทีม ด้วย Palette Swap) ---
+// สร้างโครงร่าง 24x24 จริงสำหรับลำตัว (ยืน/เดิน/ยิง/ตาย) + หัว/หมวก/ทรงผม 6 แบบ
+function buildCharGrid(charType, dir, frame, action) {
+  // สร้างตาราง 24x24 ว่าง
+  const g = Array.from({ length: 24 }, () => Array(24).fill('.'));
+  const set = (x, y, ch) => { if (x >= 0 && x < 24 && y >= 0 && y < 24) g[y][x] = ch; };
+  const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+
+  if (action === 'dead') {
+    // ท่านอนล้ม 24x24
+    rect(4, 14, 16, 6, 'k');
+    rect(5, 15, 6, 4, 's');
+    rect(11, 15, 8, 4, 'c');
+    rect(11, 18, 8, 1, 'd');
+    set(7, 16, 'k'); set(9, 16, 'k');
+    return g.map(r => r.join(''));
+  }
+
+  const step = frame % 2;
+  const bob = step === 1 ? -1 : 0;
+
+  // ขา + รองเท้า
+  const legL = step === 0 ? 19 : 18;
+  const legR = step === 0 ? 18 : 19;
+  rect(8, legL, 3, 4, 'k'); rect(9, legL, 1, 3, 'p');
+  rect(13, legR, 3, 4, 'k'); rect(14, legR, 1, 3, 'p');
+
+  // ลำตัว (เสื้อสีทีม c=กลาง, C=สว่าง, d=มืด)
+  rect(7, 12 + bob, 10, 7, 'k');
+  rect(8, 13 + bob, 8, 5, 'c');
+  rect(8, 13 + bob, 8, 1, 'C');
+  rect(8, 17 + bob, 8, 1, 'd');
+  // แขนซ้าย/ขวา
+  if (action === 'shoot') {
+    if (dir === 'left') { rect(3, 13 + bob, 5, 3, 'k'); rect(4, 14 + bob, 3, 1, 's'); rect(1, 13 + bob, 3, 2, 'w'); }
+    else if (dir === 'right') { rect(16, 13 + bob, 5, 3, 'k'); rect(17, 14 + bob, 3, 1, 's'); rect(20, 13 + bob, 3, 2, 'w'); }
+    else { rect(16, 12 + bob, 4, 4, 'k'); rect(17, 13 + bob, 2, 2, 's'); rect(18, 10 + bob, 2, 3, 'w'); }
+  } else {
+    rect(5, 13 + bob + step, 2, 4, 'k'); set(6, 14 + bob + step, 'c'); set(6, 15 + bob + step, 's');
+    rect(17, 13 + bob + (1 - step), 2, 4, 'k'); set(17, 14 + bob + (1 - step), 'c'); set(17, 15 + bob + (1 - step), 's');
+  }
+
+  // หัว 24x24
+  rect(7, 4 + bob, 10, 9, 'k');
+  rect(8, 5 + bob, 8, 7, 's');
+  rect(8, 11 + bob, 8, 1, 'S');
+
+  // ตาตามทิศทาง
+  if (dir === 'down') {
+    set(10, 9 + bob, 'k'); set(14, 9 + bob, 'k');
+  } else if (dir === 'left') {
+    set(9, 9 + bob, 'k'); set(12, 9 + bob, 'k');
+  } else if (dir === 'right') {
+    set(11, 9 + bob, 'k'); set(14, 9 + bob, 'k');
+  } else if (dir === 'up') {
+    rect(8, 5 + bob, 8, 6, 'h'); // ด้านหลังเห็นผม
+  }
+
+  // ทรงผม/หมวก/อุปกรณ์ 6 แบบชัดเจน
+  if (charType === 0) {
+    // 1. เด็กชาย: ผมตั้งสั้น
+    rect(7, 3 + bob, 10, 3, 'k'); rect(8, 4 + bob, 8, 2, 'h');
+    set(9, 3 + bob, 'h'); set(12, 3 + bob, 'H'); set(14, 3 + bob, 'h');
+  } else if (charType === 1) {
+    // 2. เด็กหญิง: ผมยาวมีโบว์สีทีม
+    rect(6, 4 + bob, 12, 8, 'k'); rect(8, 5 + bob, 8, 7, 's');
+    rect(7, 4 + bob, 10, 2, 'h'); rect(6, 6 + bob, 2, 6, 'h'); rect(16, 6 + bob, 2, 6, 'h');
+    rect(14, 3 + bob, 3, 2, 'C'); // โบว์สีทีม
+    if (dir === 'down') { set(10, 9 + bob, 'k'); set(14, 9 + bob, 'k'); }
+  } else if (charType === 2) {
+    // 3. นักสำรวจ: หมวกปีกกว้าง
+    rect(4, 5 + bob, 16, 2, 'k'); rect(5, 5 + bob, 14, 1, 'd');
+    rect(7, 2 + bob, 10, 4, 'k'); rect(8, 3 + bob, 8, 2, 'c'); rect(8, 5 + bob, 8, 1, 'C');
+  } else if (charType === 3) {
+    // 4. หมวกแก๊ปนักกีฬา
+    rect(7, 3 + bob, 10, 4, 'k'); rect(8, 4 + bob, 8, 2, 'c'); rect(9, 4 + bob, 4, 1, 'C');
+    const brimX = dir === 'left' ? 4 : 11;
+    rect(brimX, 6 + bob, 9, 1, 'k'); rect(brimX + 1, 5 + bob, 7, 1, 'd');
+  } else if (charType === 4) {
+    // 5. นักวิทย์: แว่นตาใหญ่ + ผมฟู
+    rect(7, 3 + bob, 10, 3, 'h'); set(8, 2 + bob, 'H'); set(13, 2 + bob, 'H');
+    if (dir !== 'up') {
+      rect(8, 8 + bob, 3, 3, 'k'); set(9, 9 + bob, 'g');
+      rect(13, 8 + bob, 3, 3, 'k'); set(14, 9 + bob, 'g');
+      set(11, 9 + bob, 'k'); set(12, 9 + bob, 'k');
+    }
+  } else if (charType === 5) {
+    // 6. นินจา: ผ้าโพกหัวสีทีม + ผ้าปิดหน้า
+    rect(7, 3 + bob, 10, 4, 'k'); rect(8, 4 + bob, 8, 2, 'c'); rect(8, 4 + bob, 8, 1, 'C');
+    rect(17, 5 + bob, 3, 2, 'c'); // ชายผ้าปลิว
+    if (dir !== 'up') { rect(8, 10 + bob, 8, 2, 'd'); }
+  }
+
+  return g.map(r => r.join(''));
+}
+
+const CHAR_CACHE = new Map();
+const CHAR_URL_CACHE = new Map();
+function getCharSprite(charType, colorId, dir, frame, action = 'walk') {
+  const key = `${charType}_${colorId}_${dir}_${frame}_${action}`;
+  if (CHAR_CACHE.has(key)) return CHAR_CACHE.get(key);
+  const col = COLORS[colorId] || COLORS[0];
+  const hairCols = [['#4e342e','#6d4c41'],['#3e2723','#5d4037'],['#5d4037','#8d6e63'],['#263238','#455a64'],['#cfd8dc','#ffffff'],['#212121','#424242']];
+  const hc = hairCols[charType % hairCols.length];
+  const pal = {
+    k: '#11161f', s: '#ffcc99', S: '#e0a070',
+    h: hc[0], H: hc[1],
+    c: col.hex, C: col.light, d: col.dark,
+    p: '#37474f', w: '#8d6e63', g: '#80deea'
+  };
+  const spr = renderPixelGrid(buildCharGrid(charType, dir, frame, action), pal, 2);
+  CHAR_CACHE.set(key, spr);
+  return spr;
+}
+function getCharDataURL(charType, colorId) {
+  const key = `${charType}_${colorId}`;
+  if (CHAR_URL_CACHE.has(key)) return CHAR_URL_CACHE.get(key);
+  const url = getCharSprite(charType, colorId, 'down', 0, 'walk').toDataURL();
+  CHAR_URL_CACHE.set(key, url);
+  return url;
+}
+
+// --- สไปรต์ซอมบี้ 5 แบบ (24x24 และ 32x32 สำหรับตัวใหญ่/บอส) ---
+function buildZombieGrid(zType, frame, action) {
+  const big = (zType === 'giant' || zType === 'boss');
+  const sz = big ? 32 : 24;
+  const g = Array.from({ length: sz }, () => Array(sz).fill('.'));
+  const set = (x, y, ch) => { if (x >= 0 && x < sz && y >= 0 && y < sz) g[y][x] = ch; };
+  const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+
+  const step = frame % 2;
+  const tilt = step === 0 ? 0 : 1;
+
+  if (big) {
+    // ซอมบี้ตัวใหญ่ / บอส 32x32
+    rect(9 + tilt, 24, 5, 6, 'k'); rect(10 + tilt, 25, 3, 4, 'p');
+    rect(18 - tilt, 24, 5, 6, 'k'); rect(19 - tilt, 25, 3, 4, 'p');
+    rect(7, 12, 18, 13, 'k'); rect(8, 13, 16, 11, 't'); rect(9, 14, 14, 2, 'Z');
+    // แขนใหญ่ยื่นออกด้านหน้า
+    const armY = action === 'atk' ? 11 : 14;
+    rect(2, armY + step, 6, 8, 'k'); rect(3, armY + 1 + step, 4, 6, 'z');
+    rect(24, armY + (1 - step), 6, 8, 'k'); rect(25, armY + 1 + (1 - step), 4, 6, 'z');
+    // หัวใหญ่
+    rect(9, 3, 14, 10, 'k'); rect(10, 4, 12, 8, 'z'); rect(10, 4, 12, 2, 'Z');
+    // ตาเรืองแสง + ปากการ์ตูน
+    rect(12, 7, 2, 2, 'e'); rect(18, 7, 2, 2, 'e');
+    rect(13, 10, 6, 1, 'k');
+    if (zType === 'boss') {
+      // มงกุฎบอส
+      rect(10, 1, 12, 2, 'g'); set(11, 0, 'g'); set(15, 0, 'g'); set(20, 0, 'g');
+    }
+  } else {
+    // ซอมบี้ 24x24 (เดินช้า / วิ่งเร็ว / แขนยาว)
+    rect(7 + tilt, 18, 4, 5, 'k'); rect(8 + tilt, 19, 2, 3, 'p');
+    rect(13 - tilt, 18, 4, 5, 'k'); rect(14 - tilt, 19, 2, 3, 'p');
+    rect(6, 11, 12, 8, 'k'); rect(7, 12, 10, 6, 't');
+    set(9, 15, 'z'); set(14, 14, 'z'); // รอยเสื้อขาดแบบการ์ตูน
+    const armLen = zType === 'longarm' ? 6 : 3;
+    const armY = action === 'atk' ? 9 : 12;
+    rect(6 - armLen, armY + step, armLen + 1, 4, 'k');
+    rect(7 - armLen, armY + 1 + step, armLen - 1, 2, 'z');
+    rect(17, armY + (1 - step), armLen + 1, 4, 'k');
+    rect(18, armY + 1 + (1 - step), armLen - 1, 2, 'z');
+    // หัว
+    rect(7, 3, 10, 9, 'k'); rect(8, 4, 8, 7, 'z'); rect(8, 4, 8, 2, 'Z');
+    set(10, 7, 'e'); set(14, 7, 'e');
+    rect(10, 9, 4, 1, 'k');
+  }
+  return g.map(r => r.join(''));
+}
+
+const ZOMBIE_CACHE = new Map();
+function getZombieSprite(zType, frame, action = 'walk') {
+  const key = `${zType}_${frame}_${action}`;
+  if (ZOMBIE_CACHE.has(key)) return ZOMBIE_CACHE.get(key);
+  const pals = {
+    slow:    { k:'#111', z:'#66bb6a', Z:'#a5d6a7', t:'#5c6bc0', p:'#37474f', e:'#ffeb3b' },
+    fast:    { k:'#111', z:'#78909c', Z:'#b0bec5', t:'#ef5350', p:'#263238', e:'#ff5252' },
+    giant:   { k:'#111', z:'#43a047', Z:'#81c784', t:'#6d4c41', p:'#3e2723', e:'#ffca28' },
+    longarm: { k:'#111', z:'#ab47bc', Z:'#ce93d8', t:'#26a69a', p:'#37474f', e:'#76ff03' },
+    boss:    { k:'#111', z:'#d32f2f', Z:'#ff6659', t:'#212121', p:'#111111', e:'#ffeb3b', g:'#ffca28' }
+  };
+  const spr = renderPixelGrid(buildZombieGrid(zType, frame, action), pals[zType], 2);
+  ZOMBIE_CACHE.set(key, spr);
+  return spr;
+}
+
+// --- สไปรต์ไอคอนไอเทม 16x16 ครบ 24 ชนิด + กล่องสุ่ม ---
+const ITEM_SPRITES = {};
+const ITEM_DATA_URLS = {};
+function buildItemIcon(id, rarityColor) {
+  const g = Array.from({ length: 16 }, () => Array(16).fill('.'));
+  const set = (x, y, ch) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = ch; };
+  const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, ch); };
+
+  // กรอบสีตามความหายาก
+  rect(0, 0, 16, 16, 'b'); rect(1, 1, 14, 14, 'k'); rect(2, 2, 12, 12, 'x');
+  // ประกายมุม
+  set(2, 2, 'w'); set(13, 13, 'w');
+
+  // ลวดลายเฉพาะแต่ละไอเทม (ครบทั้ง 24 ชนิด)
+  switch (id) {
+    case 'dmg2':     for (let i = 4; i <= 11; i++) { set(i, 15 - i, 'y'); set(i, 14 - i, 'w'); } rect(4, 10, 3, 2, 'r'); break;
+    case 'rapid':    rect(4, 6, 8, 2, 'y'); rect(6, 9, 6, 2, 'w'); set(12, 6, 'r'); set(12, 9, 'r'); break;
+    case 'spread':   rect(4, 7, 3, 2, 'c'); set(9, 4, 'y'); set(11, 7, 'y'); set(9, 10, 'y'); break;
+    case 'pierce':   rect(3, 7, 10, 2, 'c'); set(11, 6, 'w'); set(11, 9, 'w'); set(12, 7, 'w'); break;
+    case 'explode':  rect(5, 5, 6, 6, 'k'); rect(6, 6, 4, 4, 'r'); set(9, 4, 'y'); set(10, 3, 'w'); break;
+    case 'laser':    rect(3, 6, 10, 4, 'r'); rect(3, 7, 10, 2, 'w'); break;
+    case 'fire':     rect(6, 5, 4, 7, 'r'); rect(7, 4, 2, 6, 'y'); set(8, 8, 'w'); break;
+    case 'ice':      rect(7, 3, 2, 10, 'c'); rect(3, 7, 10, 2, 'c'); set(5, 5, 'w'); set(10, 10, 'w'); break;
+    case 'shock':    rect(7, 3, 3, 3, 'y'); rect(5, 6, 5, 2, 'y'); rect(6, 8, 3, 5, 'w'); break;
+    case 'homing':   rect(4, 4, 8, 8, 'r'); rect(5, 5, 6, 6, 'x'); rect(7, 7, 2, 2, 'y'); break;
+    case 'shield':   rect(4, 4, 8, 6, 'c'); rect(5, 10, 6, 2, 'c'); rect(6, 12, 4, 1, 'w'); break;
+    case 'armor':    rect(4, 4, 8, 8, 'w'); rect(5, 5, 6, 6, 'c'); rect(7, 4, 2, 2, 'x'); break;
+    case 'reflect':  for (let i = 4; i <= 11; i++) { set(i, i, 'c'); set(i, i - 1, 'w'); } break;
+    case 'immortal': rect(4, 6, 8, 5, 'y'); set(4, 5, 'w'); set(7, 4, 'w'); set(8, 4, 'w'); set(11, 5, 'w'); break;
+    case 'regen':    rect(6, 4, 4, 8, 'g'); rect(4, 6, 8, 4, 'g'); break;
+    case 'vamp':     rect(6, 4, 4, 4, 'r'); rect(5, 7, 6, 4, 'r'); set(7, 6, 'w'); break;
+    case 'boots':    rect(4, 4, 4, 8, 'c'); rect(4, 9, 8, 3, 'y'); break;
+    case 'dash':     rect(3, 5, 7, 2, 'w'); rect(5, 8, 8, 2, 'c'); rect(3, 11, 6, 1, 'w'); break;
+    case 'magnet':   rect(4, 4, 2, 8, 'r'); rect(10, 4, 2, 8, 'c'); rect(4, 10, 8, 2, 'w'); break;
+    case 'radar':    rect(4, 4, 8, 8, 'g'); rect(5, 5, 6, 6, 'x'); set(8, 8, 'w'); set(10, 6, 'y'); break;
+    case 'stealth':  rect(5, 4, 6, 8, 'w'); set(6, 6, 'k'); set(9, 6, 'k'); set(6, 11, 'x'); set(9, 11, 'x'); break;
+    case 'coin2':    rect(5, 4, 6, 8, 'y'); rect(6, 5, 4, 6, 'w'); rect(7, 6, 2, 4, 'y'); break;
+    case 'brain':    rect(4, 5, 8, 6, 'p'); rect(5, 6, 6, 4, 'w'); set(7, 5, 'k'); set(8, 10, 'k'); break;
+    case 'exp2':     rect(7, 3, 2, 10, 'y'); rect(3, 7, 10, 2, 'y'); rect(6, 6, 4, 4, 'w'); break;
+    default:         rect(5, 5, 6, 6, 'y'); break;
+  }
+
+  const pal = {
+    b: rarityColor, k: '#11161f', x: '#1e293b',
+    w: '#ffffff', y: '#ffca28', r: '#ef5350', c: '#29b6f6', g: '#66bb6a', p: '#ec407a'
+  };
+  return renderPixelGrid(g.map(r => r.join('')), pal, 2);
+}
+
+const CRATE_SPRITES = {};
+function initCrateSprites() {
+  for (const rk of RARITY_KEYS) {
+    const g = Array.from({ length: 16 }, () => Array(16).fill('.'));
+    const rect = (x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
+    rect(1, 1, 14, 14, 'k');
+    rect(2, 2, 12, 12, 'c');
+    rect(3, 3, 10, 10, 'd');
+    // แถบคาดกล่อง + เครื่องหมาย ?
+    rect(7, 2, 2, 12, 'l');
+    rect(2, 7, 12, 2, 'l');
+    rect(6, 5, 4, 6, 'k');
+    rect(7, 6, 2, 2, 'w');
+    rect(7, 9, 2, 1, 'w');
+    const col = RARITIES[rk].color;
+    CRATE_SPRITES[rk] = renderPixelGrid(g.map(r => r.join('')), {
+      k: '#11161f', c: col, d: '#263238', l: '#ffca28', w: '#ffffff'
+    }, 2);
+  }
+}
+
+// --- กระเบื้องฉาก 16x16 ขยาย x3 = 48x48 ---
+const TILES = {};
+function initTiles() {
+  const mk = (fn, pal) => {
+    const g = Array.from({ length: 16 }, () => Array(16).fill('a'));
+    fn((x, y, c) => { if (x>=0&&x<16&&y>=0&&y<16) g[y][x]=c; });
+    return renderPixelGrid(g.map(r=>r.join('')), pal, 3);
+  };
+  TILES.grass1 = mk(s => { s(3,4,'b'); s(4,4,'b'); s(11,10,'b'); s(12,9,'c'); s(6,13,'c'); }, { a:'#4caf50', b:'#43a047', c:'#66bb6a' });
+  TILES.grass2 = mk(s => { s(2,11,'b'); s(9,3,'c'); s(13,12,'b'); s(7,7,'b'); }, { a:'#48a84c', b:'#388e3c', c:'#81c784' });
+  TILES.road   = mk(s => { for(let i=0;i<16;i++){s(i,0,'b');s(i,15,'b');} for(let i=4;i<12;i++)s(i,8,'c'); }, { a:'#546e7a', b:'#455a64', c:'#cfd8dc' });
+  TILES.floor  = mk(s => { for(let i=0;i<16;i++){s(i,0,'b');s(0,i,'b');} s(8,8,'c'); }, { a:'#78909c', b:'#607d8b', c:'#90a4ae' });
+  TILES.water  = mk(s => { for(let i=2;i<7;i++)s(i,5,'b'); for(let i=8;i<14;i++)s(i,11,'b'); }, { a:'#0288d1', b:'#4fc3f7' });
+  TILES.bridge = mk(s => { for(let y=0;y<16;y+=3)for(let x=0;x<16;x++)s(x,y,'b'); for(let y=0;y<16;y++){s(0,y,'c');s(15,y,'c');} }, { a:'#8d6e63', b:'#5d4037', c:'#3e2723' });
+  TILES.swamp  = mk(s => { s(4,4,'b'); s(5,4,'b'); s(10,11,'b'); s(11,10,'c'); }, { a:'#558b2f', b:'#33691e', c:'#9ccc65' });
+  TILES.high   = mk(s => { for(let i=0;i<16;i++){s(i,0,'b');s(i,15,'c');} }, { a:'#bcaaa4', b:'#d7ccc8', c:'#8d6e63' });
+  TILES.shop   = mk(s => { for(let i=1;i<15;i++){s(i,1,'b');s(i,14,'b');s(1,i,'b');s(14,i,'b');} for(let y=5;y<11;y++)for(let x=5;x<11;x++)s(x,y,'c'); }, { a:'#37474f', b:'#ffca28', c:'#ffb300' });
+
+  // สิ่งกีดขวาง 16x16 (ขยาย x3 = 48x48)
+  TILES.wall   = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,y<5?'b':'a'); for(let x=0;x<16;x++){s(x,0,'k');s(x,5,'k');s(x,15,'k');} for(let y=5;y<16;y+=5)for(let x=0;x<16;x++)s(x,y,'k'); }, { a:'#607d8b', b:'#90a4ae', k:'#263238' });
+  TILES.tree   = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,'.'); for(let y=10;y<16;y++)for(let x=6;x<10;x++)s(x,y,'t'); for(let y=1;y<11;y++)for(let x=2;x<14;x++)s(x,y,(y<4?'l':'g')); for(let x=4;x<12;x++){s(x,0,'g');s(x,11,'d');} }, { t:'#5d4037', g:'#2e7d32', l:'#66bb6a', d:'#1b5e20' });
+  TILES.bush   = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,'.'); for(let y=4;y<14;y++)for(let x=2;x<14;x++)s(x,y,'g'); for(let y=5;y<8;y++)for(let x=4;x<12;x++)s(x,y,'l'); s(5,10,'r'); s(10,8,'r'); }, { g:'#2e7d32', l:'#66bb6a', r:'#ef5350' });
+  TILES.rock   = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,'.'); for(let y=4;y<14;y++)for(let x=2;x<14;x++)s(x,y,'a'); for(let y=4;y<8;y++)for(let x=4;x<11;x++)s(x,y,'b'); for(let x=2;x<14;x++)s(x,13,'c'); }, { a:'#78909c', b:'#b0bec5', c:'#455a64' });
+  TILES.crate  = mk(s => { for(let i=0;i<16;i++){s(i,0,'k');s(i,15,'k');s(0,i,'k');s(15,i,'k');s(i,i,'b');s(15-i,i,'b');} }, { a:'#a1887f', b:'#6d4c41', k:'#3e2723' });
+  TILES.barrel = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,'.'); for(let y=2;y<14;y++)for(let x=4;x<12;x++)s(x,y,'r'); for(let x=4;x<12;x++){s(x,5,'y');s(x,10,'y');s(x,2,'k');s(x,13,'k');} }, { r:'#e53935', y:'#ffca28', k:'#212121' });
+  TILES.car    = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,'.'); for(let y=3;y<13;y++)for(let x=1;x<15;x++)s(x,y,'c'); for(let y=5;y<11;y++)for(let x=4;x<12;x++)s(x,y,'w'); s(2,2,'k'); s(12,2,'k'); s(2,13,'k'); s(12,13,'k'); }, { c:'#ef5350', w:'#80deea', k:'#111' });
+  TILES.stall  = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,y<8?(x%4<2?'r':'w'):'b'); for(let x=0;x<16;x++)s(x,8,'k'); }, { r:'#fb8c00', w:'#fff8e1', b:'#8d6e63', k:'#3e2723' });
+  TILES.shelf  = mk(s => { for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,y%5===0?'k':'a'); for(let y=2;y<14;y+=5){s(3,y,'b');s(4,y,'b');s(9,y,'c');s(10,y,'c');} }, { a:'#546e7a', b:'#ffb300', c:'#26c6da', k:'#263238' });
+}
+
+/* ============================================================================
+   (3) แผนที่ 8 แมพ (8 Maps - Deterministic, Balanced Spawns, No Dead Ends)
+   ============================================================================ */
+// รหัสช่อง: 0=พื้น, 1=กำแพง/ตึก(ทึบสูง), 2=ต้นไม้(ทึบสูง), 3=พุ่มไม้(เดิน/ยิงผ่านได้),
+// 4=หิน(ทึบ), 5=ลังไม้(ทึบ), 6=ถังน้ำมัน(ระเบิดได้), 7=น้ำ(เดินไม่ได้ ยิงข้ามได้),
+// 8=สะพาน, 9=หนองน้ำ(ช้าลง), 10=จุดสูง(ยิงไกลขึ้น), 11=รถเก่า(ทึบ), 12=แผงตลาด(ทึบสูง),
+// 13=ชั้นวางโกดัง(ทึบสูง), 14=ร้านค้า
+const MAPS = [
+  { id: 0, name: 'ป่าเขียว',    theme: 'forest', w: 20, h: 20, desc: 'ต้นไม้ พุ่มไม้ ลำธาร' },
+  { id: 1, name: 'ป่าลึก',      theme: 'forest', w: 24, h: 24, desc: 'ต้นไม้ใหญ่ หนองน้ำ' },
+  { id: 2, name: 'ป่าหิน',      theme: 'rock',   w: 20, h: 20, desc: 'กำแพงหิน จุดสูงยิงไกล' },
+  { id: 3, name: 'เมืองเล็ก',   theme: 'city',   w: 15, h: 15, desc: 'ตึกเตี้ย เล่นแน่นเร็ว' },
+  { id: 4, name: 'ถนนใหญ่',     theme: 'city',   w: 24, h: 24, desc: 'ถนนกว้าง รถชนค้าง' },
+  { id: 5, name: 'ตลาด',        theme: 'city',   w: 20, h: 20, desc: 'แผงขายของ ถังน้ำมัน' },
+  { id: 6, name: 'ลานโรงเรียน', theme: 'school', w: 15, h: 15, desc: 'สนามกลาง อาคารรอบด้าน' },
+  { id: 7, name: 'โกดัง',       theme: 'indoor', w: 20, h: 20, desc: 'ชั้นวางเขาวงกต กล่องเยอะ' }
+];
+
+function isSolidTile(t) { return [1,2,4,5,6,7,11,12,13].includes(t); }
+function isBulletBlocked(t) { return [1,2,4,5,6,11,12,13].includes(t); }
+function isTallTile(t) { return [1,2,12,13].includes(t); } // วัตถุสูงที่ต้องลด opacity เมื่อผู้เล่นอยู่ด้านหลัง/ใกล้ๆ
+
+function generateMap(mapId) {
+  const m = MAPS[mapId] || MAPS[0];
+  const W = m.w, H = m.h;
+  const grid = Array.from({ length: H }, () => Array(W).fill(0));
+
+  // กำแพงขอบแมพกันตก
+  for (let x = 0; x < W; x++) { grid[0][x] = 1; grid[H-1][x] = 1; }
+  for (let y = 0; y < H; y++) { grid[y][0] = 1; grid[y][W-1] = 1; }
+
+  // ฟังก์ชันสุ่มแบบ deterministic เพื่อให้ทุกเครื่องได้แมพเหมือนกันเป๊ะ
+  let seed = (mapId + 1) * 9301 + 49297;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  const cx = Math.floor(W / 2), cy = Math.floor(H / 2);
+
+  if (mapId === 0) { // ป่าเขียว: ลำธารกลาง + สะพาน + ต้นไม้/พุ่มไม้
+    for (let y = 1; y < H - 1; y++) grid[y][cx] = 7;
+    grid[4][cx] = 8; grid[cy][cx] = 8; grid[H-5][cx] = 8;
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (Math.abs(x - cx) <= 1) continue;
+      const r = rnd();
+      if (r < 0.12) grid[y][x] = 2;
+      else if (r < 0.22) grid[y][x] = 3;
+      else if (r < 0.25) grid[y][x] = 6;
+    }
+  } else if (mapId === 1) { // ป่าลึก: ต้นไม้ใหญ่เยอะ + หนองน้ำ
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const r = rnd();
+      if (r < 0.16) grid[y][x] = 2;
+      else if (r < 0.28) grid[y][x] = 9;
+      else if (r < 0.34) grid[y][x] = 3;
+    }
+  } else if (mapId === 2) { // ป่าหิน: หิน + จุดสูงกลางแมพ
+    for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) grid[y][x] = 10;
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (grid[y][x] === 10) continue;
+      const r = rnd();
+      if (r < 0.16) grid[y][x] = 4;
+      else if (r < 0.20) grid[y][x] = 6;
+    }
+  } else if (mapId === 3) { // เมืองเล็ก 15x15
+    for (let y = 3; y < H - 3; y += 4) for (let x = 3; x < W - 3; x += 4) {
+      grid[y][x] = 1; grid[y][x+1] = 1;
+    }
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (grid[y][x] === 0 && rnd() < 0.1) grid[y][x] = rnd() < 0.5 ? 5 : 11;
+    }
+  } else if (mapId === 4) { // ถนนใหญ่ 24x24
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (Math.abs(y - cy) <= 2 || Math.abs(x - cx) <= 2) {
+        if (rnd() < 0.08) grid[y][x] = 11;
+      } else if (x % 4 === 0 && y % 4 === 0) {
+        grid[y][x] = 1; grid[y+1][x] = 1; grid[y][x+1] = 1;
+      }
+    }
+  } else if (mapId === 5) { // ตลาด 20x20
+    for (let y = 3; y < H - 3; y += 3) for (let x = 3; x < W - 3; x += 4) {
+      grid[y][x] = 12; grid[y][x+1] = 12;
+      if (rnd() < 0.45) grid[y+1][x+2] = 6; // ถังน้ำมันระเบิดได้เยอะ
+    }
+  } else if (mapId === 6) { // ลานโรงเรียน 15x15
+    for (let x = 3; x < W - 3; x++) { if (x !== cx) { grid[2][x] = 1; grid[H-3][x] = 1; } }
+    grid[5][4] = 2; grid[5][W-5] = 2; grid[H-6][4] = 2; grid[H-6][W-5] = 2;
+    grid[cy][4] = 5; grid[cy][W-5] = 5;
+  } else if (mapId === 7) { // โกดัง 20x20
+    for (let y = 3; y < H - 3; y += 3) {
+      for (let x = 3; x < W - 3; x++) {
+        if (x % 5 !== 0 && x !== cx) grid[y][x] = 13;
+      }
+    }
+  }
+
+  // เปิดทางเดินหลักกากบาทกลางแมพ + รอบขอบใน เพื่อรับประกันไม่มีทางตัน
+  for (let x = 2; x < W - 2; x++) {
+    if (mapId !== 6) {
+      if (grid[2][x] !== 7) grid[2][x] = 0;
+      if (grid[H-3][x] !== 7) grid[H-3][x] = 0;
+      if (grid[cy][x] !== 7 && grid[cy][x] !== 8 && grid[cy][x] !== 10) grid[cy][x] = 0;
+    }
+  }
+  for (let y = 2; y < H - 2; y++) {
+    if (grid[y][2] !== 7) grid[y][2] = 0;
+    if (grid[y][W-3] !== 7) grid[y][W-3] = 0;
+    if (grid[y][cx] !== 7 && grid[y][cx] !== 8 && grid[y][cx] !== 10) grid[y][cx] = 0;
+  }
+
+  // จุดร้านค้ากลางแผนที่
+  grid[cy][cx] = 14;
+
+  // จุดเกิด 10 จุดกระจายสมดุลรอบแมพ
+  const spawns = [
+    [2,2],[3,2],[W-3,2],[W-4,2],[2,H-3],[3,H-3],[W-3,H-3],[W-4,H-3],[cx,2],[cx,H-3]
+  ].map(([tx, ty]) => {
+    grid[ty][tx] = 0;
+    return { x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE };
+  });
+
+  return { id: mapId, name: m.name, theme: m.theme, w: W, h: H, grid, spawns, cx: (cx + 0.5) * TILE, cy: (cy + 0.5) * TILE };
+}
+
+// ภาพตัวอย่างย่อของ 8 แมพในล็อบบี้ (เก็บแคชเป็น DataURL)
+const MAP_PREVIEW_CACHE = new Map();
+function getMapPreviewURL(mapId) {
+  if (MAP_PREVIEW_CACHE.has(mapId)) return MAP_PREVIEW_CACHE.get(mapId);
+  const map = generateMap(mapId);
+  const scale = 4;
+  const c = makeCanvas(map.w * scale, map.h * scale);
+  const gctx = c.getContext('2d');
+  gctx.imageSmoothingEnabled = false;
+  const tileCols = {
+    0: map.theme === 'forest' ? '#4caf50' : (map.theme === 'city' ? '#546e7a' : '#78909c'),
+    1: '#37474f', 2: '#1b5e20', 3: '#66bb6a', 4: '#90a4ae',
+    5: '#8d6e63', 6: '#e53935', 7: '#0288d1', 8: '#a1887f',
+    9: '#558b2f', 10: '#bcaaa4', 11: '#ef5350', 12: '#fb8c00',
+    13: '#455a64', 14: '#ffca28'
+  };
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      gctx.fillStyle = tileCols[map.grid[y][x]] || '#4caf50';
+      gctx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+  const url = c.toDataURL();
+  MAP_PREVIEW_CACHE.set(mapId, url);
+  return url;
+}
+
+/* ============================================================================
+   (4) ไอเทม 24 ชนิด และระบบโจทย์คณิต ป.5 (24 Items & Grade 5 Math)
+   ============================================================================ */
+// price > 0 เฉพาะระดับทั่วไป/ไม่ธรรมดา (หายากมากและตำนานซื้อไม่ได้ ต้องแย่งจากกล่อง)
+const ITEMS = [
+  // โจมตี (10 ชนิด)
+  { id: 'dmg2',     name: 'ดาเมจคู่',  cat: 'atk',  rarity: 'common',    price: 40, sym: '⚔️', desc: 'ดาเมจแรงขึ้น' },
+  { id: 'rapid',    name: 'ยิงรัว',     cat: 'atk',  rarity: 'common',    price: 45, sym: '⚡', desc: 'ยิงเร็วขึ้น' },
+  { id: 'spread',   name: 'ลูกกระจาย', cat: 'atk',  rarity: 'uncommon',  price: 65, sym: '🔱', desc: 'ยิง 3 ทิศ' },
+  { id: 'pierce',   name: 'ทะลุ',      cat: 'atk',  rarity: 'uncommon',  price: 65, sym: '🏹', desc: 'กระสุนทะลุศัตรู' },
+  { id: 'explode',  name: 'ระเบิด',    cat: 'atk',  rarity: 'rare',      price: 0,  sym: '💣', desc: 'ระเบิดวงกว้าง' },
+  { id: 'laser',    name: 'เลเซอร์',    cat: 'atk',  rarity: 'epic',      price: 0,  sym: '🔴', desc: 'ยิงตรงไกลทะลุ' },
+  { id: 'fire',     name: 'กระสุนไฟ',  cat: 'atk',  rarity: 'uncommon',  price: 70, sym: '🔥', desc: 'เผาต่อเนื่อง' },
+  { id: 'ice',      name: 'น้ำแข็ง',    cat: 'atk',  rarity: 'uncommon',  price: 70, sym: '❄️', desc: 'ศัตรูเดินช้า' },
+  { id: 'shock',    name: 'ไฟฟ้า',     cat: 'atk',  rarity: 'rare',      price: 0,  sym: '🌩️', desc: 'ช็อตกระโดด' },
+  { id: 'homing',   name: 'ไล่ตาม',    cat: 'atk',  rarity: 'epic',      price: 0,  sym: '🎯', desc: 'กระสุนตามเป้า' },
+  // ป้องกัน (6 ชนิด)
+  { id: 'shield',   name: 'โล่',       cat: 'def',  rarity: 'common',    price: 40, sym: '🛡️', desc: 'ดูดซับดาเมจ' },
+  { id: 'armor',    name: 'เกราะ',     cat: 'def',  rarity: 'uncommon',  price: 65, sym: '🦺', desc: 'ลดดาเมจ 50%' },
+  { id: 'reflect',  name: 'สะท้อน',    cat: 'def',  rarity: 'rare',      price: 0,  sym: '🪞', desc: 'สะท้อนกระสุน' },
+  { id: 'immortal', name: 'อมตะ',      cat: 'def',  rarity: 'legendary', price: 0,  sym: '👑', desc: 'ไม่เจ็บ 10 วิ' },
+  { id: 'regen',    name: 'ฟื้นเลือด',  cat: 'def',  rarity: 'common',    price: 45, sym: '💚', desc: 'ฟื้นต่อเนื่อง' },
+  { id: 'vamp',     name: 'ดูดเลือด',   cat: 'def',  rarity: 'rare',      price: 0,  sym: '🩸', desc: 'ฟื้นตามดาเมจ' },
+  // เคลื่อนที่/พิเศษ (8 ชนิด)
+  { id: 'boots',    name: 'รองเท้า',   cat: 'util', rarity: 'common',    price: 35, sym: '👟', desc: 'วิ่งเร็วขึ้น' },
+  { id: 'dash',     name: 'พุ่ง',       cat: 'util', rarity: 'uncommon',  price: 60, sym: '💨', desc: 'พุ่งทุก 2 วิ' },
+  { id: 'magnet',   name: 'แม่เหล็ก',  cat: 'util', rarity: 'common',    price: 35, sym: '🧲', desc: 'ดูดกล่องไกลขึ้น' },
+  { id: 'radar',    name: 'เรดาร์',     cat: 'util', rarity: 'uncommon',  price: 55, sym: '📡', desc: 'เห็นศัตรูทั้งแมพ' },
+  { id: 'stealth',  name: 'ล่องหน',    cat: 'util', rarity: 'rare',      price: 0,  sym: '👻', desc: 'ซ่อนจากซอมบี้' },
+  { id: 'coin2',    name: 'เหรียญคู่',  cat: 'util', rarity: 'uncommon',  price: 60, sym: '🪙', desc: 'ได้เหรียญ ×2' },
+  { id: 'brain',    name: 'สมองไว',    cat: 'util', rarity: 'common',    price: 30, sym: '🧠', desc: '+5 วิตอบโจทย์' },
+  { id: 'exp2',     name: 'EXP คู่',   cat: 'util', rarity: 'uncommon',  price: 55, sym: '⭐', desc: 'ได้ EXP ×2' }
+];
+const ITEM_MAP = Object.fromEntries(ITEMS.map(it => [it.id, it]));
+
+function initItemSprites() {
+  for (const it of ITEMS) {
+    const spr = buildItemIcon(it.id, RARITIES[it.rarity].color);
+    ITEM_SPRITES[it.id] = spr;
+    ITEM_DATA_URLS[it.id] = spr.toDataURL();
+  }
+}
+
+function pickRandomRarity() {
+  const totalW = RARITY_KEYS.reduce((s, k) => s + RARITIES[k].weight, 0);
+  let r = Math.random() * totalW;
+  for (const k of RARITY_KEYS) {
+    r -= RARITIES[k].weight;
+    if (r <= 0) return k;
+  }
+  return 'common';
+}
+
+function pickItemForRarity(rarity) {
+  const pool = ITEMS.filter(x => x.rarity === rarity);
+  return pool.length ? pick(pool) : pick(ITEMS);
+}
+
+// สุ่มโจทย์คณิต ป.5 (+ − × ÷ เท่านั้น, เน้นคูณ ~50%, หาร ~20%, บวกลบ ~30%, เลขสวยคิดในใจได้ ไม่ซ้ำในรอบ)
+const usedQuestions = new Set();
+function ri(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateMathQuestion(rarity) {
+  let q = '', ans = 0, tries = 0;
+  while (tries++ < 40) {
+    const roll = Math.random();
+    if (rarity === 'common') {
+      // ทั่วไป (12 วิ): แม่สูตรคูณ 2–12 หรือคูณไม่เกิน 20, หารลงตัว, บวกลบ 2 หลัก
+      if (roll < 0.55) {
+        const a = Math.random() < 0.65 ? ri(3, 12) : ri(3, 9);
+        const b = a <= 9 ? ri(4, 18) : ri(3, 12);
+        q = `${a} × ${b}`; ans = a * b;
+      } else if (roll < 0.75) {
+        const b = ri(3, 12), c = ri(4, 12);
+        q = `${b * c} ÷ ${b}`; ans = c;
+      } else if (roll < 0.88) {
+        const a = ri(25, 89), b = ri(15, 68);
+        q = `${a} + ${b}`; ans = a + b;
+      } else {
+        const a = ri(55, 99), b = ri(14, a - 12);
+        q = `${a} − ${b}`; ans = a - b;
+      }
+    } else if (rarity === 'uncommon') {
+      // ไม่ธรรมดา (15 วิ): คูณ 1 หลัก × 2 หลักเลขสวย / ลงท้าย 0,5, หารลงตัว, บวกลบเลขกลม
+      if (roll < 0.55) {
+        if (Math.random() < 0.6) {
+          const a = pick([4, 5, 6, 8, 9, 12]);
+          const b = pick([15, 20, 25, 30, 35, 40, 45, 50]);
+          q = `${a} × ${b}`; ans = a * b;
+        } else {
+          const a = ri(3, 9), b = ri(12, 29);
+          q = `${a} × ${b}`; ans = a * b;
+        }
+      } else if (roll < 0.80) {
+        const b = pick([4, 5, 6, 8, 9, 10, 12]), c = ri(10, 25);
+        q = `${b * c} ÷ ${b}`; ans = c;
+      } else if (roll < 0.90) {
+        const a = ri(24, 80) * 5, b = ri(12, 48) * 5;
+        q = `${a} + ${b}`; ans = a + b;
+      } else {
+        const a = ri(45, 95) * 5, b = ri(15, 40) * 5;
+        q = `${a} − ${b}`; ans = a - b;
+      }
+    } else if (rarity === 'rare') {
+      // หายาก (20 วิ): 2 ขั้นตอนเลขคิดในใจได้
+      if (roll < 0.65) {
+        const a = pick([6, 8, 10, 12, 15, 20, 25]);
+        const b = ri(4, 9);
+        const c = pick([10, 15, 20, 24, 25, 30, 35, 40, 45, 50]);
+        if (Math.random() < 0.5 && a * b > c + 10) {
+          q = `${a} × ${b} − ${c}`; ans = a * b - c;
+        } else {
+          q = `${a} × ${b} + ${c}`; ans = a * b + c;
+        }
+      } else {
+        const d = pick([4, 5, 6, 8, 9, 10, 12]);
+        const k = ri(8, 25);
+        const add = ri(3, 12) * 5;
+        q = `${d * k} ÷ ${d} + ${add}`; ans = k + add;
+      }
+    } else if (rarity === 'epic') {
+      // หายากมาก (25 วิ): วงเล็บที่บวกลบได้เลขลงตัว หรือคูณ 2 ก้อนเลขง่าย
+      if (roll < 0.6) {
+        if (Math.random() < 0.55) {
+          const d = pick([2, 4, 5, 10]);
+          const k = pick([10, 15, 20, 25, 30, 40, 50]);
+          const sum = d * k;
+          const a = ri(2, Math.floor(sum / 5) - 2) * 5;
+          const b = sum - a;
+          const m = ri(2, 6);
+          q = `(${a} + ${b}) ÷ ${d} × ${m}`; ans = k * m;
+        } else {
+          const diff = pick([20, 30, 40, 50, 60]);
+          const b = pick([15, 20, 25, 30, 35, 45]);
+          const a = b + diff;
+          const m = ri(3, 8);
+          const c = pick([10, 20, 25, 30, 40, 50]);
+          q = `(${a} − ${b}) × ${m} + ${c}`; ans = diff * m + c;
+        }
+      } else {
+        const a = pick([12, 15, 20, 25, 30]), b = ri(4, 9);
+        const c = pick([5, 6, 8, 10, 12]), d = ri(3, 7);
+        if (Math.random() < 0.5 && a * b > c * d + 10) {
+          q = `${a} × ${b} − ${c} × ${d}`; ans = a * b - c * d;
+        } else {
+          q = `${a} × ${b} + ${c} × ${d}`; ans = a * b + c * d;
+        }
+      }
+    } else {
+      // ตำนาน (35 วิ): คูณเลขลงตัว หรือ 3 ขั้นตอนผสมคิดในใจได้
+      if (roll < 0.5) {
+        const [a, b] = pick([
+          [120, 15], [150, 12], [140, 15], [160, 15], [120, 25],
+          [25, 16], [25, 24], [25, 32], [125, 8], [125, 12],
+          [75, 12], [75, 16], [60, 25], [80, 15], [110, 15]
+        ]);
+        const c = pick([50, 100, 150, 200, 250, 300]);
+        if (Math.random() < 0.5 && a * b > c + 50) {
+          q = `${a} × ${b} − ${c}`; ans = a * b - c;
+        } else {
+          q = `${a} × ${b} + ${c}`; ans = a * b + c;
+        }
+      } else if (roll < 0.8) {
+        const [a, b] = pick([
+          [25, 12], [25, 16], [25, 20], [15, 20], [120, 5],
+          [150, 4], [45, 10], [35, 20], [60, 15]
+        ]);
+        const d = pick([4, 5, 6, 8, 9]);
+        const k = pick([10, 15, 20, 25, 30, 40, 50]);
+        q = `${a} × ${b} + ${d * k} ÷ ${d}`; ans = a * b + k;
+      } else {
+        const sum = pick([100, 150, 200, 250, 300]);
+        const a = ri(1, Math.floor(sum / 25) - 1) * 25;
+        const b = sum - a;
+        const m = ri(4, 9);
+        const c = pick([50, 100, 150, 200, 250]);
+        q = `(${a} + ${b}) × ${m} − ${c}`; ans = sum * m - c;
+      }
+    }
+    if (ans > 0 && Number.isInteger(ans) && !usedQuestions.has(q)) {
+      usedQuestions.add(q);
+      break;
+    }
+  }
+  // สร้างตัวเลือกหลอก 3 ข้อที่ใกล้เคียงสมเหตุสมผลตามขนาดคำตอบ
+  const opts = new Set([ans]);
+  const deltas = ans >= 500
+    ? [-100, -50, -40, -30, -20, -10, 10, 20, 30, 40, 50, 100]
+    : ans >= 100
+      ? [-25, -20, -15, -10, -5, -4, 4, 5, 10, 15, 20, 25]
+      : [-12, -10, -8, -5, -4, -2, -1, 1, 2, 4, 5, 8, 10, 12];
+  let guard = 0;
+  while (opts.size < 4 && guard++ < 60) {
+    const d = deltas[Math.floor(Math.random() * deltas.length)];
+    const cand = ans + d;
+    if (cand > 0) opts.add(cand);
+  }
+  while (opts.size < 4) opts.add(ans + opts.size * (ans >= 100 ? 10 : 5));
+  const arr = Array.from(opts).sort(() => Math.random() - 0.5);
+  return { q, ans, opts: arr };
+}
+
+/* ============================================================================
+   (5) เครือข่าย Supabase Realtime + BroadcastChannel Fallback
+   ============================================================================ */
+let SUPABASE_URL = localStorage.getItem('zc_sb_url') || SCHOOL_URL;
+let SUPABASE_ANON_KEY = localStorage.getItem('zc_sb_key') || SCHOOL_KEY;
+let sbClient = null;
+
+function initSupabase() {
+  sbClient = null;
+  if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
+    try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }); }
+    catch (e) { console.warn('Supabase init failed, using BroadcastChannel', e); }
+  }
+}
+
+// ตัวกรองคำหยาบพื้นฐานไทย/อังกฤษ
+const BAD_WORDS = ['ควย','เหี้ย','สัส','มึง','เย็ด','fuck','shit','bitch','asshole'];
+function filterProfanity(txt) {
+  let s = String(txt || '').slice(0, 60);
+  for (const w of BAD_WORDS) {
+    const re = new RegExp(w, 'gi');
+    s = s.replace(re, '***');
+  }
+  return s;
+}
+
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ไม่ใช้ O,0,I,1
+  let c = '';
+  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+
+const Net = {
+  myId: 'p_' + Math.random().toString(36).slice(2, 8),
+  mode: 'offline', // 'offline' | 'online'
+  isHost: true,
+  roomCode: '',
+  channel: null,
+  bc: null,
+  lobbyCh: null,
+  lobbyBc: null,
+  openRooms: new Map(),
+  lastChatAt: 0,
+  announceTimer: null,
+
+  // เริ่มฟังรายการห้องกลาง zc-lobby
+  startLobbyBrowser(onUpdate) {
+    this.stopLobbyBrowser();
+    this.openRooms.clear();
+    const handleRoomMsg = (data) => {
+      if (!data || !/^[A-Z0-9]{4}$/.test(String(data.code))) return;
+      if (data.bye) { this.openRooms.delete(data.code); }
+      else { this.openRooms.set(data.code, { ...data, ts: Date.now() }); }
+      onUpdate(this.getActiveRooms());
+    };
+    if (sbClient) {
+      this.lobbyCh = sbClient.channel('zc-lobby')
+        .on('broadcast', { event: 'room' }, ({ payload }) => handleRoomMsg(payload))
+        .subscribe();
+    } else if ('BroadcastChannel' in window) {
+      this.lobbyBc = new BroadcastChannel('zc-lobby');
+      this.lobbyBc.onmessage = (e) => handleRoomMsg(e.data);
+      this.lobbyBc.postMessage({ ping: true });
+    }
+    this._lobbyCleanInt = setInterval(() => {
+      const now = Date.now();
+      for (const [k, v] of this.openRooms) if (now - v.ts > 10000) this.openRooms.delete(k);
+      onUpdate(this.getActiveRooms());
+    }, 3000);
+  },
+  stopLobbyBrowser() {
+    if (this.lobbyCh) { sbClient.removeChannel(this.lobbyCh); this.lobbyCh = null; }
+    if (this.lobbyBc) { this.lobbyBc.close(); this.lobbyBc = null; }
+    clearInterval(this._lobbyCleanInt);
+  },
+  getActiveRooms() {
+    const now = Date.now();
+    return Array.from(this.openRooms.values()).filter(r => now - r.ts <= 10000);
+  },
+
+  announceRoom(info) {
+    if (this.mode !== 'online' || !this.isHost || !this.roomCode) return;
+    if (sbClient) {
+      if (!this._pubCh) this._pubCh = sbClient.channel('zc-lobby').subscribe();
+      this._pubCh.send({ type: 'broadcast', event: 'room', payload: info });
+    } else if ('BroadcastChannel' in window) {
+      if (!this._pubBc) {
+        this._pubBc = new BroadcastChannel('zc-lobby');
+        this._pubBc.onmessage = (e) => { if (e.data && e.data.ping) this._pubBc.postMessage(getRoomSummary()); };
+      }
+      this._pubBc.postMessage(info);
+    }
+  },
+
+  joinChannel(code, onMsg) {
+    this.leaveChannel();
+    this.roomCode = code;
+    if (this.mode === 'offline') return;
+    const chName = 'zc-' + code;
+    if (sbClient) {
+      this.channel = sbClient.channel(chName, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'msg' }, ({ payload }) => onMsg(payload))
+        .subscribe();
+    } else if ('BroadcastChannel' in window) {
+      this.bc = new BroadcastChannel(chName);
+      this.bc.onmessage = (e) => { if (e.data && e.data.from !== this.myId) onMsg(e.data); };
+    }
+  },
+  send(type, data) {
+    if (this.mode === 'offline') return;
+    const payload = { type, from: this.myId, ...data };
+    if (this.channel) this.channel.send({ type: 'broadcast', event: 'msg', payload });
+    if (this.bc) this.bc.postMessage(payload);
+  },
+  leaveChannel() {
+    clearInterval(this._joinTimer);
+    if (!this.isHost && this.mode === 'online' && this.roomCode && (this.channel || this.bc)) this.send('leave', {});
+    if (this.isHost && this.roomCode && this.mode === 'online') {
+      this.send('bye', { hostLeft: true });
+      this.announceRoom({ code: this.roomCode, bye: true });
+    }
+    if (this.channel) { sbClient.removeChannel(this.channel); this.channel = null; }
+    if (this.bc) { this.bc.close(); this.bc = null; }
+    if (this._pubCh) { sbClient.removeChannel(this._pubCh); this._pubCh = null; }
+    if (this._pubBc) { this._pubBc.close(); this._pubBc = null; }
+    clearInterval(this.announceTimer);
+  }
+};
+
+/* ============================================================================
+   (6) ระบบบอทและซอมบี้ (Bots & Zombies AI)
+   ============================================================================ */
+const ZOMBIE_TYPES = {
+  slow:    { name:'ซอมช้า',    hp: 220, spd: 58,  dmg: 55,  coin: 10, exp: 18, r: 16 },
+  fast:    { name:'ซอมไว',     hp: 140, spd: 118, dmg: 45,  coin: 12, exp: 20, r: 14 },
+  giant:   { name:'ซอมยักษ์',  hp: 620, spd: 46,  dmg: 115, coin: 28, exp: 45, r: 22 },
+  longarm: { name:'ซอมแขนยาว', hp: 280, spd: 74,  dmg: 80,  coin: 18, exp: 28, r: 18, range: 54 },
+  boss:    { name:'ซอมบอส',    hp: 1800,spd: 62,  dmg: 150, coin: 80, exp: 120, r: 26 }
+};
+
+function spawnZombie(G) {
+  const maxZ = G.map.w >= 24 ? 26 : (G.map.w >= 20 ? 20 : 14);
+  if (G.zombies.length >= maxZ) return;
+  const elapsed = ROUND_TIME - G.timeLeft;
+  const waveScale = 1 + elapsed / 240; // ยิ่งเวลาผ่านยิ่งแรงขึ้น
+
+  // สุ่มชนิดซอมบี้
+  let zType = 'slow';
+  const r = Math.random();
+  if (elapsed > 120 && r < 0.06 && !G.zombies.some(z => z.type === 'boss')) zType = 'boss';
+  else if (r < 0.25) zType = 'fast';
+  else if (r < 0.42) zType = 'longarm';
+  else if (r < 0.55) zType = 'giant';
+
+  // เกิดใกล้ขอบแมพ ไม่เกิดทับผู้เล่น
+  const W = G.map.w, H = G.map.h;
+  for (let tries = 0; tries < 15; tries++) {
+    const edge = Math.floor(Math.random() * 4);
+    let tx = edge === 0 ? 1 : edge === 1 ? W - 2 : ri(2, W - 3);
+    let ty = edge === 2 ? 1 : edge === 3 ? H - 2 : ri(2, H - 3);
+    if (isSolidTile(G.map.grid[ty][tx])) continue;
+    const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
+    if (G.players.some(p => p.alive && Math.hypot(p.x - x, p.y - y) < 180)) continue;
+    const spec = ZOMBIE_TYPES[zType];
+    G.zombies.push({
+      id: ++G.uid, type: zType, x, y, r: spec.r,
+      hp: Math.round(spec.hp * waveScale), maxHp: Math.round(spec.hp * waveScale),
+      spd: spec.spd, dmg: Math.round(spec.dmg * waveScale),
+      coin: spec.coin, exp: spec.exp, atkCd: 0, frame: 0, animT: 0, side: Math.random() < 0.5 ? 1 : -1, stuckT: 0, age: 0,
+      slowT: 0, burnT: 0, burnBy: null, hitFlash: 0
+    });
+    break;
+  }
+}
+
+function updateBotAI(G, p, dt) {
+  if (!p.alive || p.quizzing) {
+    // บอทกำลังตอบโจทย์คณิต
+    if (p.quizzing && p.botQuizTimer > 0) {
+      p.botQuizTimer -= dt;
+      if (p.botQuizTimer <= 0) {
+        const acc = G.botDiff === 'hard' ? 0.72 : (G.botDiff === 'mid' ? 0.6 : 0.5);
+        finishQuiz(G, p, Math.random() < acc);
+      }
+    }
+    return;
+  }
+
+  const diffMult = G.botDiff === 'hard' ? 1.05 : (G.botDiff === 'mid' ? 0.92 : 0.78);
+  p.aiTimer = (p.aiTimer || 0) - dt;
+
+  // หาเป้าหมาย: กล่องสุ่มใกล้สุด -> ศัตรู/ซอมบี้ใกล้สุด
+  let targetX = p.aiTx || p.x, targetY = p.aiTy || p.y;
+  let nearestCrate = null, bestCD = 320;
+  for (const c of G.crates) {
+    if (c.lockedBy || (p.crateCd[c.id] && p.crateCd[c.id] > G.now)) continue;
+    const d = Math.hypot(c.x - p.x, c.y - p.y);
+    if (d < bestCD) { bestCD = d; nearestCrate = c; }
+  }
+
+  if (nearestCrate) {
+    targetX = nearestCrate.x; targetY = nearestCrate.y;
+  } else if (p.aiTimer <= 0) {
+    p.aiTimer = 1.5 + Math.random() * 2;
+    targetX = ri(2, G.map.w - 3) * TILE + 24;
+    targetY = ri(2, G.map.h - 3) * TILE + 24;
+    p.aiTx = targetX; p.aiTy = targetY;
+  }
+
+  // เคลื่อนที่พร้อมหลบสิ่งกีดขวางง่ายๆ
+  let dx = targetX - p.x, dy = targetY - p.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 14) {
+    dx /= dist; dy /= dist;
+    const nx = p.x + dx * 28, ny = p.y + dy * 28;
+    if (hitsWall(G, nx, ny, p.r)) {
+      // เลี้ยวหลบ 90 องศา
+      const tmp = dx; dx = -dy; dy = tmp;
+    }
+    p.vx = dx * diffMult; p.vy = dy * diffMult;
+  } else { p.vx = 0; p.vy = 0; }
+
+  // ยิงศัตรู/ซอมบี้ในระยะ
+  const enemy = findAutoTarget(G, p);
+  p.firing = !!enemy && Math.random() < (G.botDiff === 'hard' ? 0.9 : 0.7);
+}
+
+/* ============================================================================
+   (7) ตรรกะเกม (Core Game Logic - Host Authoritative)
+   ============================================================================ */
+let G = null; // สถานะเกมปัจจุบัน
+let Lobby = {
+  mode: 1, botDiff: 'mid', mapId: 0,
+  players: [] // { id, name, charId, team, isHost }
+};
+let activeQuiz = null; // โจทย์ที่ผู้เล่นเรากำลังตอบอยู่
+
+function getTeamCount(mode) {
+  if (mode === 1) return 10;
+  if (mode === 2) return 5;
+  if (mode === 3) return 4; // 3 ทีมละ 3 + บอทเดี่ยว 1
+  return 2; // โหมด 5 คน: แดง vs น้ำเงิน
+}
+function getTeamCap(mode, teamIdx) {
+  if (mode === 1) return 1;
+  if (mode === 2) return 2;
+  if (mode === 3) return teamIdx === 3 ? 1 : 3;
+  return 5;
+}
+function createPlayerObj(id, name, charId, team, isBot, spawn, studentLv = 1, shield = 0) {
+  const sLv = Math.max(1, parseInt(studentLv, 10) || 1);
+  const initMaxHp = hpForLevel(sLv);
+  return {
+    id, name: trimThaiName(name, 6), charId: charId % 6, team, isBot,
+    x: spawn.x, y: spawn.y, tx: spawn.x, ty: spawn.y,
+    vx: 0, vy: 0, dir: 'down', r: 15,
+    hp: initMaxHp, maxHp: initMaxHp, shield: isBot ? 0 : shield,
+    studentLv: sLv, lv: 1, exp: 0, lives: MAX_LIVES, alive: true, respawnT: 0, invulnT: 3,
+    coins: 0, kills: 0, correct: 0, score: 0,
+    buffs: [], // [{ id, rarity, timeLeft }]
+    inv: [],   // ไอเทมที่เก็บไว้รอกดใช้ [{ id, rarity }]
+    firing: false, fireCd: 0, dashCd: 0,
+    quizzing: false, shopping: false, quizCrateId: null, botQuizTimer: 0, crateCd: {},
+    slowT: 0, burnT: 0, burnBy: null, hitFlash: 0,
+    frame: 0, animT: 0, shootAnim: 0,
+    lastAct: 0, left: false, quizDeadline: 0
+  };
+}
+
+function hasBuff(p, id) { return p.buffs.find(b => b.id === id); }
+function addBuff(p, itemId, rarity) {
+  const ex = p.buffs.find(b => b.id === itemId);
+  if (ex) { ex.timeLeft = BUFF_DURATION; ex.rarity = rarity; }
+  else {
+    if (p.buffs.length >= 3) p.buffs.shift();
+    p.buffs.push({ id: itemId, rarity, timeLeft: BUFF_DURATION });
+  }
+  if (itemId === 'shield') p.shield = Math.max(p.shield, Math.round(250 * RARITIES[rarity].mult));
+}
+
+const INV_MAX = 4;
+// ได้ไอเทม: บอทใช้ทันที / คนเก็บเข้าช่อง (เต็มคืน false)
+function giveItem(p, itemId, rarity) {
+  if (p.isBot) { addBuff(p, itemId, rarity); return true; }
+  if (p.inv.length >= INV_MAX) return false;
+  p.inv.push({ id: itemId, rarity });
+  return true;
+}
+function doUse(G, p, slot) {
+  if (!p || !p.alive || p.quizzing || p.shopping) return;
+  const it = p.inv[slot];
+  if (!it) return;
+  p.inv.splice(slot, 1);
+  addBuff(p, it.id, it.rarity);
+  addFloatText(G, p.x, p.y - 40, 'ใช้ ' + ITEM_MAP[it.id].name + '!', '#ffee58');
+  if (p.id === Net.myId) SFX.coin();
+}
+function useInvSlot(slot) {
+  if (!G || !G.running) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me || !me.inv[slot]) return;
+  if (Net.mode === 'online' && !Net.isHost) Net.send('use', { slot });
+  else doUse(G, me, slot);
+}
+
+function startNewGame(fromNet = null) {
+  applySchoolItems();
+  usedQuestions.clear();
+  resultSavedThisRound = false;
+  const map = generateMap(fromNet ? fromNet.mapId : Lobby.mapId);
+  const mode = fromNet ? fromNet.mode : Lobby.mode;
+  const botDiff = fromNet ? fromNet.botDiff : Lobby.botDiff;
+
+  G = {
+    running: true, startedAt: Date.now(), now: 0, timeLeft: ROUND_TIME,
+    mode, botDiff, map, uid: 1,
+    players: [], zombies: [], bullets: [], crates: [], particles: [], texts: [],
+    crateSpawnT: 1, zombieSpawnT: 2, snapT: 0,
+    cam: { x: map.cx, y: map.cy },
+    destroyed: [], // ถังน้ำมันที่ระเบิดแล้ว (ส่งให้เพื่อนด้วย)
+    tileAlpha: new Map() // เก็บความโปร่งใสแบบเนียนของสิ่งกีดขวางสูง
+  };
+
+  if (Net.isHost || Net.mode === 'offline') {
+    // จัดผู้เล่นคนจริง + เติมบอทให้ครบ 10 คนเสมอ
+    const teamCounts = Array(10).fill(0);
+    const assignTeam = (pref) => {
+      const tc = getTeamCount(mode);
+      if (pref >= 0 && pref < tc && teamCounts[pref] < getTeamCap(mode, pref)) {
+        teamCounts[pref]++; return pref;
+      }
+      for (let t = 0; t < tc; t++) {
+        if (teamCounts[t] < getTeamCap(mode, t)) { teamCounts[t]++; return t; }
+      }
+      return 0;
+    };
+
+    const usedNames = new Set();
+    for (const lp of Lobby.players) {
+      const t = assignTeam(lp.team);
+      const sp = map.spawns[G.players.length % map.spawns.length];
+      G.players.push(createPlayerObj(lp.id, lp.name, lp.charId, t, false, sp, lp.studentLv || 1, lp.id === Net.myId ? startShield : (lp.shield || 0)));
+      usedNames.add(lp.name);
+    }
+    // บอทใช้เลเวลเฉลี่ยของคนจริง เพื่อให้สู้กันสมดุล
+    const humanLvs = G.players.map(x => x.studentLv || 1);
+    const botLv = Math.max(1, Math.round(humanLvs.reduce((a, b) => a + b, 0) / Math.max(1, humanLvs.length)));
+    let botIdx = 0;
+    while (G.players.length < 10) {
+      const t = assignTeam(-1);
+      let bName = BOT_NAMES[botIdx % BOT_NAMES.length];
+      if (usedNames.has(bName)) bName = 'บอท' + (botIdx + 1);
+      usedNames.add(bName);
+      const sp = map.spawns[G.players.length % map.spawns.length];
+      G.players.push(createPlayerObj('bot_' + (++botIdx), bName, botIdx % 6, t, true, sp, botLv));
+    }
+
+    // เสกกล่องสุ่มเริ่มต้นตามขนาดแมพ
+    const initCrates = map.w >= 24 ? 8 : (map.w >= 20 ? 6 : 5);
+    for (let i = 0; i < initCrates; i++) spawnCrate(G);
+    for (let i = 0; i < 6; i++) spawnZombie(G);
+  }
+
+  // เปิดหน้าจอเกม + นับถอยหลัง 3 วิ
+  showScreen(null);
+  document.getElementById('hud').classList.add('active');
+  document.getElementById('touch-controls').classList.add('active');
+  document.getElementById('spec-banner').style.display = 'none';
+
+  const me = G.players.find(p => p.id === Net.myId);
+  if (me) { G.cam.x = me.x; G.cam.y = me.y; }
+
+  runCountdown();
+}
+
+function runCountdown() {
+  const el = document.getElementById('scr-count');
+  el.classList.add('active');
+  let n = 3;
+  el.textContent = n;
+  SFX.click();
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { el.textContent = n; SFX.click(); }
+    else if (n === 0) { el.textContent = 'ลุย!'; SFX.levelUp(); }
+    else { clearInterval(iv); el.classList.remove('active'); }
+  }, 750);
+}
+
+// เข้าร่วมกลางเกม (ไม่ตัดบอทออก สูงสุด 14 คน)
+function addMidGamePlayer(id, name, charId, studentLv = 1, shield = 0) {
+  if (!G || G.players.length >= MAX_PLAYERS_HARD) return;
+  if (G.players.some(p => p.id === id)) return;
+  const tc = getTeamCount(G.mode);
+  let bestTeam = 0, minHumans = 99;
+  for (let t = 0; t < tc; t++) {
+    const h = G.players.filter(p => !p.isBot && p.team === t).length;
+    if (h < minHumans) { minHumans = h; bestTeam = t; }
+  }
+  const sp = G.map.spawns[Math.floor(Math.random() * G.map.spawns.length)];
+  const np = createPlayerObj(id, name, charId, bestTeam, false, sp, studentLv, shield);
+  np.invulnT = 3;
+  np.lastAct = G.now;
+  G.players.push(np);
+  showHudToast(`${np.name} เข้าร่วมกลางเกม!`);
+}
+
+function spawnCrate(G) {
+  const maxC = G.map.w >= 24 ? 10 : (G.map.w >= 20 ? 8 : 6);
+  if (G.crates.length >= maxC) return;
+  for (let i = 0; i < 20; i++) {
+    const tx = ri(2, G.map.w - 3), ty = ri(2, G.map.h - 3);
+    if (isSolidTile(G.map.grid[ty][tx]) || G.map.grid[ty][tx] === 14) continue;
+    const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
+    if (G.crates.some(c => Math.hypot(c.x - x, c.y - y) < 80)) continue;
+    const rarity = pickRandomRarity();
+    const item = pickItemForRarity(rarity);
+    G.crates.push({ id: ++G.uid, x, y, rarity, itemId: item.id, lockedBy: null, pulse: 0 });
+    break;
+  }
+}
+
+function hitsWall(G, x, y, r) {
+  const pts = [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]];
+  for (const [px, py] of pts) {
+    const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+    if (tx < 0 || ty < 0 || tx >= G.map.w || ty >= G.map.h) return true;
+    if (isSolidTile(G.map.grid[ty][tx])) return true;
+  }
+  return false;
+}
+
+function findAutoTarget(G, p) {
+  const onHigh = G.map.grid[Math.floor(p.y/TILE)]?.[Math.floor(p.x/TILE)] === 10;
+  const maxRange = (hasBuff(p, 'laser') ? 380 : 260) + (onHigh ? 70 : 0);
+  let best = null, bestD = maxRange;
+  // เล็งผู้เล่นฝ่ายตรงข้ามก่อนซอมบี้
+  for (const o of G.players) {
+    if (!o.alive || o.id === p.id || o.team === p.team || o.quizzing) continue;
+    if (hasBuff(o, 'stealth') && Math.hypot(o.x - p.x, o.y - p.y) > 95) continue;
+    const d = Math.hypot(o.x - p.x, o.y - p.y);
+    if (d < bestD) { bestD = d; best = o; }
+  }
+  if (best) return best;
+  for (const z of G.zombies) {
+    const d = Math.hypot(z.x - p.x, z.y - p.y);
+    if (d < bestD) { bestD = d; best = z; }
+  }
+  return best;
+}
+
+// ชนิดกระสุนตามไอเทม (ใช้วาดให้ต่างกัน และส่งให้เพื่อนออนไลน์)
+function bulletKind(b) {
+  return b.laser ? 1 : b.pierce ? 2 : b.explode ? 3 : b.fire ? 4 : b.ice ? 5 : b.shock ? 6 : b.homing ? 7 : 0;
+}
+function fireWeapon(G, p) {
+  const rapid = hasBuff(p, 'rapid');
+  p.fireCd = rapid ? 0.16 : 0.34;
+  p.shootAnim = 0.15;
+
+  let ang = p.dir === 'right' ? 0 : p.dir === 'left' ? Math.PI : p.dir === 'up' ? -Math.PI/2 : Math.PI/2;
+  const target = findAutoTarget(G, p);
+  if (target) {
+    ang = Math.atan2(target.y - p.y, target.x - p.x);
+    if (Math.abs(Math.cos(ang)) > Math.abs(Math.sin(ang))) p.dir = Math.cos(ang) > 0 ? 'right' : 'left';
+    else p.dir = Math.sin(ang) > 0 ? 'down' : 'up';
+  }
+
+  let dmg = BASE_ATK + (p.lv - 1) * 6;
+  const bDmg = hasBuff(p, 'dmg2');
+  if (bDmg) dmg = Math.round(dmg * RARITIES[bDmg.rarity].mult);
+  const hasAtkBuff = p.buffs.some(b => ITEM_MAP[b.id].cat === 'atk');
+
+  const angles = hasBuff(p, 'spread') ? [ang - 0.22, ang, ang + 0.22] : [ang];
+  const isLaser = !!hasBuff(p, 'laser');
+  const spd = isLaser ? 620 : 410;
+
+  for (const a of angles) {
+    G.bullets.push({
+      id: ++G.uid, ownerId: p.id, team: p.team,
+      x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16,
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+      dmg, hasAtkBuff,
+      life: isLaser ? 0.65 : 0.72,
+      pierce: !!hasBuff(p, 'pierce') || isLaser,
+      explode: !!hasBuff(p, 'explode'),
+      fire: !!hasBuff(p, 'fire'),
+      ice: !!hasBuff(p, 'ice'),
+      shock: !!hasBuff(p, 'shock'),
+      homing: !!hasBuff(p, 'homing'),
+      laser: isLaser,
+      hitIds: new Set()
+    });
+  }
+  if (p.id === Net.myId) SFX.shoot();
+}
+
+function gainExp(G, p, amount) {
+  if (hasBuff(p, 'exp2')) amount *= 2;
+  p.exp += amount;
+  while (p.lv < MAX_LEVEL && p.exp >= p.lv * 100) {
+    p.exp -= p.lv * 100;
+    p.lv++;
+    const effLv = (p.studentLv || 1) + (p.lv - 1);
+    p.maxHp = hpForLevel(effLv);
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.3));
+    addFloatText(G, p.x, p.y - 28, 'เลเวลอัป!', '#ffca28');
+    if (p.id === Net.myId) SFX.levelUp();
+  }
+}
+
+function damagePlayer(G, target, rawDmg, attacker, isZombie = false) {
+  if (!target.alive || target.invulnT > 0 || hasBuff(target, 'immortal')) return;
+  // ขณะเปิดร้านเลือกซื้อของ: ลดดาเมจเหลือแค่ทีละ 1-2 หน่วย
+  if (target.shopping) {
+    rawDmg = 1 + Math.floor(Math.random() * 2);
+  } else if (target.quizzing) {
+    // ระหว่างตอบโจทย์: กระสุนผู้เล่นเป็น 0 ดาเมจ, ซอมบี้ตีเข้าครึ่งเดียว
+    if (!isZombie) return;
+    rawDmg = Math.round(rawDmg * 0.5);
+  }
+  let dmg = rawDmg;
+  if (!target.shopping && hasBuff(target, 'armor')) dmg = Math.round(dmg * 0.5);
+  if (!target.shopping && target.shield > 0) {
+    const absorb = Math.min(target.shield, dmg);
+    target.shield -= absorb;
+    dmg -= absorb;
+  }
+  if (dmg <= 0) return;
+
+  target.hp -= dmg;
+  target.hitFlash = 0.14;
+  addFloatText(G, target.x, target.y - 18, '-' + dmg, '#ff5252');
+  if (target.id === Net.myId) SFX.hit();
+
+  if (target.hp <= 0) {
+    target.hp = 0;
+    target.alive = false;
+    target.lives--;
+    if (target.quizzing) finishQuiz(G, target, false);
+    // สุ่มเสียบัฟครึ่งหนึ่ง เลเวลไม่ลด
+    if (target.buffs.length > 0) target.buffs.splice(0, Math.ceil(target.buffs.length / 2));
+
+    if (attacker && attacker.id !== target.id) {
+      attacker.kills++;
+      attacker.score += 50;
+      const cGain = hasBuff(attacker, 'coin2') ? 40 : 20;
+      attacker.coins += cGain;
+      gainExp(G, attacker, 65);
+      showHudToast(`${COLORS[attacker.team].name} กำจัด ${target.name}!`);
+    }
+    if (target.lives > 0) {
+      target.respawnT = 3;
+    } else if (target.id === Net.myId) {
+      document.getElementById('spec-banner').style.display = 'block';
+    }
+    if (target.id === Net.myId) SFX.dead();
+    spawnParticles(G, target.x, target.y, COLORS[target.team].hex, 12);
+  }
+}
+
+function explodeAt(G, x, y, radius, dmg, owner) {
+  spawnParticles(G, x, y, '#ff9800', 14);
+  SFX.explode();
+  for (const z of G.zombies.slice()) {
+    if (Math.hypot(z.x - x, z.y - y) <= radius) hitZombie(G, z, dmg, owner);
+  }
+  for (const p of G.players) {
+    if (!p.alive || (owner && p.team === owner.team)) continue;
+    if (Math.hypot(p.x - x, p.y - y) <= radius) damagePlayer(G, p, Math.round(dmg * 0.6), owner, false);
+  }
+}
+
+function hitZombie(G, z, dmg, owner) {
+  z.hp -= dmg;
+  z.hitFlash = 0.12;
+  addFloatText(G, z.x, z.y - 16, '-' + dmg, '#fff176');
+  if (owner && hasBuff(owner, 'vamp')) owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dmg * 0.25));
+  if (z.hp <= 0) {
+    const idx = G.zombies.indexOf(z);
+    if (idx >= 0) G.zombies.splice(idx, 1);
+    if (owner) {
+      owner.kills++;
+      owner.score += 20;
+      owner.coins += hasBuff(owner, 'coin2') ? z.coin * 2 : z.coin;
+      gainExp(G, owner, z.exp);
+    }
+    spawnParticles(G, z.x, z.y, '#66bb6a', 8);
+  }
+}
+
+function markLeft(G, p) {
+  if (p.left) return;
+  p.left = true;
+  if (p.quizzing) finishQuiz(G, p, false);
+  p.alive = false; p.lives = 0; p.buffs = []; p.inv = []; p.vx = 0; p.vy = 0; p.firing = false;
+  showHudToast(`${p.name} ออกจากเกม`);
+}
+
+function doDash(G, p) {
+  if (!p.alive || p.quizzing || !hasBuff(p, 'dash') || p.dashCd > 0) return false;
+  p.dashCd = 2;
+  const a = p.dir === 'right' ? 0 : p.dir === 'left' ? Math.PI : p.dir === 'up' ? -Math.PI / 2 : Math.PI / 2;
+  let bx = p.x, by = p.y;
+  for (let k = 1; k <= 4; k++) { // พุ่งทีละช่วง หยุดก่อนกำแพง ไม่ทะลุ
+    const nx = p.x + Math.cos(a) * 24 * k, ny = p.y + Math.sin(a) * 24 * k;
+    if (hitsWall(G, nx, ny, p.r)) break;
+    bx = nx; by = ny;
+  }
+  p.x = bx; p.y = by;
+  if (p.id === Net.myId) SFX.click();
+  return true;
+}
+
+function startQuiz(G, p, crate) {
+  crate.lockedBy = p.id;
+  p.quizzing = true;
+  p.quizCrateId = crate.id;
+  p.vx = 0; p.vy = 0; p.firing = false;
+  if (!p.isBot && p.id !== Net.myId) p.quizDeadline = G.now + (RARITIES[crate.rarity].time + 20);
+
+  if (p.isBot) {
+    p.botQuizTimer = 3 + Math.random() * 6;
+  } else if (p.id === Net.myId) {
+    openMathModal(crate);
+  }
+}
+
+function finishQuiz(G, p, isCorrect) {
+  const cIdx = G.crates.findIndex(c => c.id === p.quizCrateId);
+  const crate = cIdx >= 0 ? G.crates[cIdx] : null;
+  p.quizzing = false;
+  p.quizCrateId = null;
+
+  if (p.id === Net.myId) closeMathModal();
+
+  if (isCorrect && crate) {
+    const rInfo = RARITIES[crate.rarity];
+    if (!giveItem(p, crate.itemId, crate.rarity) && p.id === Net.myId) showToast('ช่องเก็บไอเทมเต็ม!');
+    p.correct++;
+    const coins = hasBuff(p, 'coin2') ? rInfo.coin * 2 : rInfo.coin;
+    p.coins += coins;
+    p.score += rInfo.score;
+    gainExp(G, p, rInfo.exp);
+    G.crates.splice(cIdx, 1);
+    showHudToast(`${COLORS[p.team].name} ได้ ${ITEM_MAP[crate.itemId].name}!`);
+    if (p.id === Net.myId) SFX.coin();
+  } else if (crate) {
+    crate.lockedBy = null;
+    p.crateCd[crate.id] = G.now + 3; // ค้าง 3 วิ ห้ามแตะกล่องเดิมซ้ำ
+    if (p.id === Net.myId) SFX.wrong();
+  }
+}
+
+function addFloatText(G, x, y, txt, color) {
+  if (G.texts.length > 24) G.texts.shift();
+  G.texts.push({ x, y, txt, color, life: 0.9 });
+}
+function spawnParticles(G, x, y, color, n) {
+  for (let i = 0; i < n && G.particles.length < 70; i++) {
+    const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 110;
+    G.particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, color, life: 0.35 + Math.random()*0.25 });
+  }
+}
+
+function updateGame(dt) {
+  if (!G || !G.running) return;
+  G.now += dt;
+
+  // ถ้าเป็น client ออนไลน์ ให้ interpolate ตำแหน่งและส่ง input ไป host
+  if (Net.mode === 'online' && !Net.isHost) {
+    for (const p of G.players) {
+      p.x += (p.tx - p.x) * Math.min(1, dt * 12);
+      p.y += (p.ty - p.y) * Math.min(1, dt * 12);
+    }
+    G.snapT += dt;
+    if (G.snapT >= 0.08) { G.snapT = 0; sendAct(false); }
+    updateCamera(dt);
+    return;
+  }
+
+  // Host simulation
+  G.timeLeft = Math.max(0, G.timeLeft - dt);
+
+  // เกิดกล่องสุ่มและซอมบี้ต่อเนื่อง
+  G.crateSpawnT -= dt;
+  if (G.crateSpawnT <= 0) { G.crateSpawnT = 8 + Math.random() * 4; spawnCrate(G); }
+  G.zombieSpawnT -= dt;
+  if (G.zombieSpawnT <= 0) { G.zombieSpawnT = 3.2; spawnZombie(G); }
+
+  // อัปเดตผู้เล่นทุกคน
+  for (const p of G.players) {
+    if (p.hitFlash > 0) p.hitFlash -= dt;
+    if (p.shootAnim > 0) p.shootAnim -= dt;
+    if (p.invulnT > 0) p.invulnT -= dt;
+    if (p.fireCd > 0) p.fireCd -= dt;
+    if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.slowT > 0) p.slowT -= dt;
+
+    if (!p.isBot && p.id !== Net.myId && !p.left && G.now - p.lastAct > 12) markLeft(G, p);
+    if (p.quizzing && !p.isBot && p.id !== Net.myId && G.now > p.quizDeadline) finishQuiz(G, p, false);
+
+    if (!p.alive) {
+      if (p.lives > 0) {
+        p.respawnT -= dt;
+        if (p.respawnT <= 0) {
+          const sp = G.map.spawns[p.team % G.map.spawns.length];
+          p.x = sp.x; p.y = sp.y; p.hp = p.maxHp; p.alive = true; p.invulnT = 3;
+        }
+      }
+      continue;
+    }
+
+    // อัปเดตบัฟ 10 วิ
+    for (let i = p.buffs.length - 1; i >= 0; i--) {
+      const b = p.buffs[i];
+      b.timeLeft -= dt;
+      if (b.id === 'regen') p.hp = Math.min(p.maxHp, p.hp + 45 * dt);
+      if (b.timeLeft <= 0) p.buffs.splice(i, 1);
+    }
+
+    // เผาไหม้ต่อเนื่อง
+    if (p.burnT > 0) {
+      p.burnT -= dt;
+      if (Math.random() < dt * 2) damagePlayer(G, p, 22, p.burnBy, false);
+    }
+
+    if (p.id === Net.myId) {
+      const inp = getLocalInput();
+      p.shopping = isShopping;
+      if (!p.quizzing && !p.shopping) { p.vx = inp.vx; p.vy = inp.vy; p.firing = inp.fire; }
+      else { p.vx = 0; p.vy = 0; p.firing = false; }
+    } else if (p.isBot) {
+      updateBotAI(G, p, dt);
+    }
+
+    // เคลื่อนที่
+    if (!p.quizzing && (p.vx !== 0 || p.vy !== 0)) {
+      let spd = 148 + (p.lv - 1) * 3;
+      if (hasBuff(p, 'boots')) spd *= 1.38;
+      if (p.slowT > 0) spd *= 0.6;
+      const curTile = G.map.grid[Math.floor(p.y / TILE)]?.[Math.floor(p.x / TILE)];
+      if (curTile === 9) spd *= 0.62; // หนองน้ำชะลอความเร็ว
+
+      const nx = p.x + p.vx * spd * dt;
+      const ny = p.y + p.vy * spd * dt;
+      if (!hitsWall(G, nx, p.y, p.r)) p.x = nx;
+      if (!hitsWall(G, p.x, ny, p.r)) p.y = ny;
+
+      if (Math.abs(p.vx) > Math.abs(p.vy)) p.dir = p.vx > 0 ? 'right' : 'left';
+      else p.dir = p.vy > 0 ? 'down' : 'up';
+      p.animT += dt;
+      if (p.animT > 0.16) { p.animT = 0; p.frame = (p.frame + 1) % 2; }
+    }
+
+    // ยิง
+    if (p.firing && !p.quizzing && p.fireCd <= 0) fireWeapon(G, p);
+
+    // เดินทับกล่องสุ่มเพื่อเก็บทันที (ห้ามเปิดโจทย์ซ้อนถ้ากำลังเปิดร้านค้าอยู่)
+    if (!p.quizzing && !p.shopping) {
+      const pickupR = hasBuff(p, 'magnet') ? 76 : 30;
+      for (const c of G.crates) {
+        if (c.lockedBy || (p.crateCd[c.id] && p.crateCd[c.id] > G.now)) continue;
+        if (Math.hypot(c.x - p.x, c.y - p.y) <= pickupR) {
+          startQuiz(G, p, c);
+          break;
+        }
+      }
+    }
+  }
+
+  // อัปเดตซอมบี้
+  for (let i = G.zombies.length - 1; i >= 0; i--) {
+    const z = G.zombies[i];
+    if (z.hitFlash > 0) z.hitFlash -= dt;
+    if (z.atkCd > 0) z.atkCd -= dt;
+    if (z.slowT > 0) z.slowT -= dt;
+    if (z.burnT > 0) {
+      z.burnT -= dt;
+      if (Math.random() < dt * 2) hitZombie(G, z, 28, z.burnBy);
+      if (z.hp <= 0) continue;
+    }
+
+    // หาผู้เล่นใกล้สุด (ข้ามคนที่ล่องหน)
+    let target = null, bestD = 9999;
+    for (const p of G.players) {
+      if (!p.alive || hasBuff(p, 'stealth')) continue;
+      const d = Math.hypot(p.x - z.x, p.y - z.y);
+      if (d < bestD) { bestD = d; target = p; }
+    }
+    if (target) {
+      const atkRange = ZOMBIE_TYPES[z.type].range || (z.r + target.r + 6);
+      if (bestD > atkRange) {
+        const spd = z.spd * (z.slowT > 0 ? 0.55 : 1);
+        const dx = (target.x - z.x) / bestD, dy = (target.y - z.y) / bestD;
+        const nx = z.x + dx * spd * dt, ny = z.y + dy * spd * dt;
+        let moved = false;
+        if (!hitsWall(G, nx, z.y, z.r * 0.75)) { z.x = nx; moved = true; }
+        if (!hitsWall(G, z.x, ny, z.r * 0.75)) { z.y = ny; moved = true; }
+        if (!moved) { // ติดกำแพง: เดินเฉียงอ้อม แล้วถ้าติดนานเกินไปให้หายไป (จะเกิดใหม่เอง)
+          const mx = z.x - dy * z.side * spd * dt, my = z.y + dx * z.side * spd * dt;
+          if (!hitsWall(G, mx, z.y, z.r * 0.75)) z.x = mx;
+          if (!hitsWall(G, z.x, my, z.r * 0.75)) z.y = my;
+          z.stuckT += dt;
+          if (Math.random() < dt) z.side *= -1;
+          if (z.stuckT > 6) { G.zombies.splice(i, 1); continue; }
+        } else z.stuckT = Math.max(0, z.stuckT - dt * 2);
+        z.age += dt;
+        if (z.age > 45 && bestD > 260) { G.zombies.splice(i, 1); continue; }
+        z.animT += dt;
+        if (z.animT > 0.22) { z.animT = 0; z.frame = (z.frame + 1) % 2; }
+      } else if (z.atkCd <= 0) {
+        z.atkCd = 0.95;
+        damagePlayer(G, target, z.dmg, null, true);
+      }
+    }
+  }
+
+  // อัปเดตกระสุน
+  for (let i = G.bullets.length - 1; i >= 0; i--) {
+    const b = G.bullets[i];
+    b.life -= dt;
+    if (b.life <= 0) { G.bullets.splice(i, 1); continue; }
+
+    if (b.homing) {
+      const owner = G.players.find(p => p.id === b.ownerId);
+      if (owner) {
+        const tgt = findAutoTarget(G, owner);
+        if (tgt) {
+          const ta = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+          const spd = Math.hypot(b.vx, b.vy);
+          b.vx = b.vx * 0.88 + Math.cos(ta) * spd * 0.12;
+          b.vy = b.vy * 0.88 + Math.sin(ta) * spd * 0.12;
+        }
+      }
+    }
+
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const tx = Math.floor(b.x / TILE), ty = Math.floor(b.y / TILE);
+    const tile = G.map.grid[ty]?.[tx];
+    if (tile === undefined || isBulletBlocked(tile)) {
+      if (tile === 6) { // ถังน้ำมันระเบิด!
+        G.map.grid[ty][tx] = 0;
+        G.destroyed.push([tx, ty]);
+        const owner = G.players.find(p => p.id === b.ownerId);
+        explodeAt(G, (tx + 0.5) * TILE, (ty + 0.5) * TILE, 120, 180, owner);
+      }
+      G.bullets.splice(i, 1); continue;
+    }
+
+    const owner = G.players.find(p => p.id === b.ownerId);
+    let remove = false;
+
+    // ชนซอมบี้ (ทำดาเมจเต็ม 100%)
+    for (let j = G.zombies.length - 1; j >= 0; j--) {
+      const z = G.zombies[j];
+      if (!z || b.hitIds.has(z.id)) continue;
+      if (Math.hypot(z.x - b.x, z.y - b.y) <= z.r + 6) {
+        b.hitIds.add(z.id);
+        if (b.pierce) spawnParticles(G, z.x, z.y, '#4dd0e1', 7);
+        if (b.ice) z.slowT = 3;
+        if (b.fire) { z.burnT = 3; z.burnBy = owner; }
+        if (b.explode) explodeAt(G, b.x, b.y, 90, Math.round(b.dmg * 0.8), owner);
+        else hitZombie(G, z, b.dmg, owner);
+        if (b.shock) {
+          for (const z2 of G.zombies) {
+            if (z2.id !== z.id && Math.hypot(z2.x - z.x, z2.y - z.y) < 110) {
+              hitZombie(G, z2, Math.round(b.dmg * 0.6), owner); break;
+            }
+          }
+        }
+        if (!b.pierce) { remove = true; break; }
+      }
+    }
+    if (remove) { G.bullets.splice(i, 1); continue; }
+
+    // ชนผู้เล่นฝ่ายตรงข้าม (ไม่มี friendly fire)
+    for (const p of G.players) {
+      if (!p.alive || p.team === b.team || b.hitIds.has(p.id)) continue;
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= p.r + 6) {
+        if (hasBuff(p, 'reflect')) {
+          b.vx = -b.vx; b.vy = -b.vy; b.team = p.team; b.ownerId = p.id;
+          break;
+        }
+        b.hitIds.add(p.id);
+        if (b.pierce) spawnParticles(G, p.x, p.y, '#4dd0e1', 7);
+        // อาวุธเริ่มต้นทำดาเมจต่อผู้เล่นทีมอื่นแค่ 25% ต้องใช้ไอเทมโจมตีเพื่อให้สู้ได้จริง
+        const pvpDmg = b.hasAtkBuff ? b.dmg : Math.round(b.dmg * 0.25);
+        if (b.ice) p.slowT = 2.5;
+        if (b.fire) { p.burnT = 3; p.burnBy = owner; }
+        if (b.explode) explodeAt(G, b.x, b.y, 85, pvpDmg, owner);
+        else damagePlayer(G, p, pvpDmg, owner, false);
+        if (!b.pierce) { remove = true; break; }
+      }
+    }
+    if (remove) G.bullets.splice(i, 1);
+  }
+
+  // อัปเดตอนุภาคและข้อความลอย
+  for (let i = G.particles.length - 1; i >= 0; i--) {
+    const pt = G.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+    if (pt.life <= 0) G.particles.splice(i, 1);
+  }
+  for (let i = G.texts.length - 1; i >= 0; i--) {
+    const t = G.texts[i];
+    t.y -= 28 * dt; t.life -= dt;
+    if (t.life <= 0) G.texts.splice(i, 1);
+  }
+
+  // ตรวจเงื่อนไขจบรอบ: เหลือทีมเดียว หรือหมดเวลา 5 นาที
+  const aliveTeams = new Set(G.players.filter(p => p.lives > 0).map(p => p.team));
+  if (aliveTeams.size <= 1 || G.timeLeft <= 0) {
+    endGame(G);
+    return;
+  }
+
+  // ส่ง snapshot ออนไลน์ (~10Hz กะทัดรัด <4KB)
+  if (Net.mode === 'online' && Net.isHost) {
+    G.snapT += dt;
+    if (G.snapT >= 0.12) {
+      G.snapT = 0;
+      Net.send('snap', {
+        t: Math.round(G.timeLeft),
+        p: G.players.map(p => [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1, p.inv.map(i=>[i.id,i.rarity])]),
+        z: G.zombies.map(z => [z.id, z.type, Math.round(z.x), Math.round(z.y), z.hp, z.maxHp, z.frame]),
+        c: G.crates.map(c => [c.id, Math.round(c.x), Math.round(c.y), c.rarity, c.itemId, c.lockedBy ? 1 : 0]),
+        b: G.bullets.slice(0, 30).map(b => [Math.round(b.x), Math.round(b.y), b.team, bulletKind(b), Math.round(b.vx), Math.round(b.vy)]),
+        d: G.destroyed
+      });
+    }
+  }
+
+  updateCamera(dt);
+}
+
+function updateCamera(dt) {
+  const me = G.players.find(p => p.id === Net.myId) || G.players.find(p => p.alive) || G.players[0];
+  if (!me) return;
+  const lerp = Math.min(1, dt * 8);
+  G.cam.x += (me.x - G.cam.x) * lerp;
+  G.cam.y += (me.y - G.cam.y) * lerp;
+  const cw = canvas.width / dpr, ch = canvas.height / dpr;
+  const mw = G.map.w * TILE, mh = G.map.h * TILE;
+  G.cam.x = mw <= cw ? mw / 2 : Math.max(cw / 2, Math.min(mw - cw / 2, G.cam.x));
+  G.cam.y = mh <= ch ? mh / 2 : Math.max(ch / 2, Math.min(mh - ch / 2, G.cam.y));
+}
+
+function endGame(G) {
+  G.running = false;
+  setFireLock(false);
+  closeMathModal();
+  closeShop();
+  closeModal('modal-pause');
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('spec-banner').style.display = 'none';
+
+  // คำนวณแต้มรวมของแต่ละทีม
+  const teamScores = new Map();
+  for (const p of G.players) {
+    const cur = teamScores.get(p.team) || { team: p.team, score: 0, alive: 0 };
+    cur.score += p.score;
+    if (p.lives > 0) cur.alive++;
+    teamScores.set(p.team, cur);
+  }
+  const sortedTeams = Array.from(teamScores.values()).sort((a, b) => (b.alive > 0) - (a.alive > 0) || b.score - a.score);
+  const winTeam = sortedTeams[0]?.team ?? 0;
+
+  const ranked = [...G.players].sort((a, b) => (b.team === winTeam) - (a.team === winTeam) || b.score - a.score);
+  const me = G.players.find(p => p.id === Net.myId) || ranked[0];
+  const myRank = ranked.findIndex(p => p.id === me.id) + 1;
+  const isWin = me.team === winTeam;
+
+  // สูตรคะแนนให้อยู่ราว 300-1000 ต่อรอบ
+  const finalScore = Math.min(1000, Math.max(100, (isWin ? 200 : 0) + me.kills * 20 + me.correct * 30 + Math.round(me.score * 0.4)));
+
+  if (!resultSavedThisRound) {
+    resultSavedThisRound = true;
+    saveResult({ score: finalScore, coins: me.coins, kills: me.kills, correct: me.correct, rank: myRank, win: isWin });
+  }
+
+  document.getElementById('res-title').textContent = isWin ? '🏆 ชนะแล้ว! เก่งมาก!' : `🏁 ทีมสี${COLORS[winTeam].name} ชนะ!`;
+  document.getElementById('res-sub').textContent = `แผนที่: ${G.map.name} • โหมด ${G.mode} คน`;
+  document.getElementById('res-rank').textContent = '#' + myRank;
+  document.getElementById('res-kills').textContent = me.kills;
+  document.getElementById('res-correct').textContent = me.correct;
+  document.getElementById('res-coins').textContent = me.coins;
+  document.getElementById('res-score').textContent = finalScore;
+
+  const tbody = document.getElementById('res-tbody');
+  tbody.innerHTML = ranked.map((p, idx) => `
+    <tr style="${p.id===Net.myId?'background:rgba(255,202,40,0.18);font-weight:700;':''}">
+      <td>${idx+1}</td>
+      <td>${esc(p.name)}</td>
+      <td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COLORS[p.team].hex};"></span> ${COLORS[p.team].name}</td>
+      <td>${p.kills}</td>
+      <td>${p.correct}</td>
+      <td>${p.score}</td>
+    </tr>
+  `).join('');
+
+  showScreen('scr-result');
+  if (Net.isHost && Net.mode === 'online') Net.send('end', { winTeam });
+}
+
+/* ============================================================================
+   (8) ระบบวาด Canvas 2D (Pixel-Crisp Rendering, Y-Sort, Opacity Fade, Minimap)
+   ============================================================================ */
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let dpr = 1;
+
+function resizeCanvas() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function drawGame(dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const cw = canvas.width / dpr, ch = canvas.height / dpr;
+  ctx.fillStyle = '#11161f';
+  ctx.fillRect(0, 0, cw, ch);
+  if (!G) return;
+
+  const ox = Math.round(cw / 2 - G.cam.x);
+  const oy = Math.round(ch / 2 - G.cam.y);
+
+  // คำนวณขอบเขตการวาดเฉพาะที่อยู่ในกล้อง (Culling)
+  const x0 = Math.max(0, Math.floor((G.cam.x - cw / 2) / TILE) - 1);
+  const x1 = Math.min(G.map.w - 1, Math.ceil((G.cam.x + cw / 2) / TILE) + 1);
+  const y0 = Math.max(0, Math.floor((G.cam.y - ch / 2) / TILE) - 1);
+  const y1 = Math.min(G.map.h - 1, Math.ceil((G.cam.y + ch / 2) / TILE) + 1);
+
+  const me = G.players.find(p => p.id === Net.myId);
+  const drawList = []; // สำหรับ Y-sort วัตถุสูง + ตัวละคร + ซอมบี้ + กล่อง
+
+  // 1. วาดพื้นฉาก
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const t = G.map.grid[y][x];
+      const px = ox + x * TILE, py = oy + y * TILE;
+      let floorTile = G.map.theme === 'forest' ? ((x+y)%2===0 ? TILES.grass1 : TILES.grass2)
+        : (G.map.theme === 'city' ? TILES.road : TILES.floor);
+      if (t === 7) floorTile = TILES.water;
+      else if (t === 8) floorTile = TILES.bridge;
+      else if (t === 9) floorTile = TILES.swamp;
+      else if (t === 10) floorTile = TILES.high;
+      else if (t === 14) floorTile = TILES.shop;
+      ctx.drawImage(floorTile, px, py);
+
+      // เก็บสิ่งกีดขวางเข้า Y-sort
+      if ([1,2,3,4,5,6,11,12,13].includes(t)) {
+        drawList.push({ sortY: (y + 1) * TILE, kind: 'tile', t, tx: x, ty: y, px, py });
+      }
+    }
+  }
+
+  // 2. เก็บกล่องสุ่มเข้า Y-sort
+  for (const c of G.crates) {
+    if (c.x < x0*TILE - 40 || c.x > (x1+1)*TILE + 40) continue;
+    drawList.push({ sortY: c.y, kind: 'crate', c });
+  }
+
+  // 3. เก็บซอมบี้และผู้เล่นเข้า Y-sort
+  for (const z of G.zombies) {
+    if (z.x < x0*TILE - 48 || z.x > (x1+1)*TILE + 48) continue;
+    drawList.push({ sortY: z.y, kind: 'zombie', z });
+  }
+  for (const p of G.players) {
+    if (!p.alive && p.lives <= 0) continue;
+    drawList.push({ sortY: p.y, kind: 'player', p });
+  }
+
+  drawList.sort((a, b) => a.sortY - b.sortY);
+
+  // 4. วาดตามลำดับความลึก Y-sort
+  for (const item of drawList) {
+    if (item.kind === 'tile') {
+      const { t, tx, ty, px, py } = item;
+      const sprMap = { 1:TILES.wall, 2:TILES.tree, 3:TILES.bush, 4:TILES.rock, 5:TILES.crate, 6:TILES.barrel, 11:TILES.car, 12:TILES.stall, 13:TILES.shelf };
+      const spr = sprMap[t];
+      if (!spr) continue;
+
+      // ลดความโปร่งใสวัตถุสูงเหลือ ~0.35 เมื่อผู้เล่นเราอยู่ด้านหลัง/ใกล้ๆ (transition เนียน)
+      let targetAlpha = 1;
+      if (me && me.alive && (isTallTile(t) || t === 3)) {
+        const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE;
+        const dx = Math.abs(me.x - cx), dy = cy - me.y;
+        if (dx < TILE * 1.15 && dy > -TILE * 0.4 && dy < TILE * 1.35) targetAlpha = 0.34;
+      }
+      const key = `${tx}_${ty}`;
+      const curA = G.tileAlpha.get(key) ?? 1;
+      const nextA = curA + (targetAlpha - curA) * Math.min(1, dt * 10);
+      G.tileAlpha.set(key, nextA);
+
+      ctx.save();
+      ctx.globalAlpha = nextA;
+      ctx.drawImage(spr, px, py);
+      ctx.restore();
+    } else if (item.kind === 'crate') {
+      const c = item.c;
+      const cx = Math.round(ox + c.x), cy = Math.round(oy + c.y);
+      const bob = Math.round(Math.sin(G.now * 5 + c.id) * 3);
+      // แสงเรืองตามความหายาก
+      ctx.save();
+      ctx.globalAlpha = 0.35 + Math.sin(G.now * 6) * 0.12;
+      ctx.fillStyle = RARITIES[c.rarity].color;
+      ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.drawImage(CRATE_SPRITES[c.rarity], cx - 16, cy - 16 + bob);
+    } else if (item.kind === 'zombie') {
+      const z = item.z;
+      const zx = Math.round(ox + z.x), zy = Math.round(oy + z.y);
+      const spr = getZombieSprite(z.type, z.frame, z.atkCd > 0.6 ? 'atk' : 'walk');
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(zx, zy + z.r * 0.6, z.r * 0.8, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(spr, zx - spr.width / 2, zy - spr.height / 2 - 4);
+      if (z.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.fillRect(zx - 12, zy - 16, 24, 24);
+      }
+      // แถบเลือดซอมบี้
+      const bw = z.type === 'boss' ? 46 : 28;
+      ctx.fillStyle = '#111'; ctx.fillRect(zx - bw/2, zy - spr.height/2 - 10, bw, 5);
+      ctx.fillStyle = '#ef5350'; ctx.fillRect(zx - bw/2 + 1, zy - spr.height/2 - 9, (bw - 2) * Math.max(0, z.hp / z.maxHp), 3);
+    } else if (item.kind === 'player') {
+      const p = item.p;
+      const px = Math.round(ox + p.x), py = Math.round(oy + p.y);
+      const col = COLORS[p.team];
+
+      ctx.save();
+      if (hasBuff(p, 'stealth')) ctx.globalAlpha = p.id === Net.myId ? 0.5 : 0.18;
+
+      // วงสีทีมใต้เท้า (ชัดเจนแม้จอเล็ก)
+      ctx.fillStyle = col.hex;
+      ctx.globalAlpha *= 0.45;
+      ctx.beginPath(); ctx.ellipse(px, py + 14, 17, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = hasBuff(p, 'stealth') ? (p.id === Net.myId ? 0.5 : 0.18) : 1;
+      ctx.strokeStyle = p.id === Net.myId ? '#ffffff' : col.light;
+      ctx.lineWidth = p.id === Net.myId ? 2.5 : 1.5;
+      ctx.beginPath(); ctx.ellipse(px, py + 14, 17, 8, 0, 0, Math.PI * 2); ctx.stroke();
+
+      const action = !p.alive ? 'dead' : (p.shootAnim > 0 ? 'shoot' : 'walk');
+      const spr = getCharSprite(p.charId, p.team, p.dir, p.frame, action);
+      ctx.drawImage(spr, px - 24, py - 28);
+
+      if (p.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillRect(px - 14, py - 20, 28, 28);
+      }
+
+      // โล่ฟ้าใสระหว่างตอบโจทย์ / โล่เกิดใหม่ / อมตะ
+      if (p.quizzing || p.invulnT > 0 || hasBuff(p, 'immortal')) {
+        ctx.strokeStyle = hasBuff(p, 'immortal') ? '#ffca28' : '#29b6f6';
+        ctx.fillStyle = hasBuff(p, 'immortal') ? 'rgba(255,202,40,0.22)' : 'rgba(41,182,246,0.24)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py - 2, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // แถบเลือดบนหัว (ยาวขึ้นตามเลเวล มีเพดานเหมาะสมไม่บังจอ) + ชื่อสั้น + เลเวล + หัวใจ 3 ดวง
+      if (p.alive) {
+        const effLv = (p.studentLv || 1) + (p.lv - 1);
+        const bw = Math.min(72, 34 + (effLv - 1) * 4);
+        const bx = Math.round(px - bw / 2), by = py - 38;
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+        ctx.fillStyle = col.hex; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, p.hp / p.maxHp)), 5);
+
+        ctx.font = '700 11px Mali, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(`${p.name} Lv.${effLv}`, px + 1, by - 4);
+        ctx.fillStyle = '#fff'; ctx.fillText(`${p.name} Lv.${effLv}`, px, by - 5);
+
+        // หัวใจเล็กใต้ชื่อ
+        ctx.font = '9px sans-serif';
+        ctx.fillText('❤️'.repeat(Math.max(0, p.lives)), px, by - 15);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 5. วาดกระสุน
+  for (const b of G.bullets) {
+    const bx = Math.round(ox + b.x), by = Math.round(oy + b.y);
+    const k = b.kind !== undefined ? b.kind : bulletKind(b);
+    const ang = Math.atan2(b.vy || 0, b.vx || 1);
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff';
+    const tail = (len, col) => { ctx.fillStyle = col; ctx.globalAlpha = 0.45; ctx.fillRect(-len, -2, len, 4); ctx.globalAlpha = 1; };
+    if (k === 1) { // เลเซอร์
+      ctx.fillStyle = '#ff5252'; ctx.fillRect(-26, -3, 34, 6); ctx.fillStyle = '#fff'; ctx.fillRect(-22, -1, 28, 2);
+    } else if (k === 2) { // ทะลุ: ลูกศรยาวสีฟ้า
+      ctx.fillStyle = '#4dd0e1'; ctx.fillRect(-20, -2.5, 24, 5);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-18, -1, 20, 2);
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -6); ctx.lineTo(2, 6); ctx.closePath(); ctx.fillStyle = '#00e5ff'; ctx.fill(); ctx.stroke();
+    } else if (k === 3) { // ระเบิด: ลูกใหญ่สีส้มเข้ม
+      ctx.fillStyle = '#bf360c'; ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffab00'; ctx.beginPath(); ctx.arc(2, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (k === 4) { // ไฟ: หางไฟ
+      tail(18, '#ff6d00'); ctx.fillStyle = '#ff9100'; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffee58'; ctx.beginPath(); ctx.arc(1, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (k === 5) { // น้ำแข็ง: เพชรสีฟ้าอ่อน
+      ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(0, -6); ctx.lineTo(-8, 0); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (k === 6) { // ไฟฟ้า: สายฟ้าสีเหลือง
+      ctx.strokeStyle = '#fff176'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(-3, 3); ctx.lineTo(2, -3); ctx.lineTo(10, 2); ctx.stroke();
+    } else if (k === 7) { // ไล่ตาม: สีชมพู
+      tail(12, '#f48fb1'); ctx.fillStyle = '#ec407a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = COLORS[b.team].light; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 6. วาดอนุภาคและข้อความลอย
+  for (const pt of G.particles) {
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(Math.round(ox + pt.x), Math.round(oy + pt.y), 4, 4);
+  }
+  ctx.font = '700 13px Mali, sans-serif';
+  ctx.textAlign = 'center';
+  for (const t of G.texts) {
+    ctx.fillStyle = '#000'; ctx.fillText(t.txt, Math.round(ox + t.x) + 1, Math.round(oy + t.y) + 1);
+    ctx.fillStyle = t.color; ctx.fillText(t.txt, Math.round(ox + t.x), Math.round(oy + t.y));
+  }
+
+  drawMinimap();
+  updateHUD();
+}
+
+function drawMinimap() {
+  const mc = document.getElementById('minimap');
+  const mctx = mc.getContext('2d');
+  mctx.clearRect(0, 0, mc.width, mc.height);
+  const sx = mc.width / (G.map.w * TILE), sy = mc.height / (G.map.h * TILE);
+  const me = G.players.find(p => p.id === Net.myId);
+  const hasRadar = me && hasBuff(me, 'radar');
+
+  // กล่องสุ่ม
+  for (const c of G.crates) {
+    mctx.fillStyle = RARITIES[c.rarity].color;
+    mctx.fillRect(c.x * sx - 1.5, c.y * sy - 1.5, 3, 3);
+  }
+  // ผู้เล่น
+  for (const p of G.players) {
+    if (!p.alive) continue;
+    if (!hasRadar && me && p.team !== me.team && hasBuff(p, 'stealth')) continue;
+    mctx.fillStyle = COLORS[p.team].hex;
+    mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, p.id === Net.myId ? 3.5 : 2.3, 0, Math.PI * 2); mctx.fill();
+    if (p.id === Net.myId) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1; mctx.stroke(); }
+  }
+}
+
+let lastHudUpdate = 0;
+function updateHUD() {
+  const now = performance.now();
+  if (now - lastHudUpdate < 120) return;
+  lastHudUpdate = now;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (me) {
+    const effLv = (me.studentLv || 1) + (me.lv - 1);
+    document.getElementById('hud-name-lv').textContent = `${me.name} Lv.${effLv}`;
+    document.getElementById('hud-hearts').textContent = '❤️'.repeat(Math.max(0, me.lives)) + '🖤'.repeat(Math.max(0, MAX_LIVES - me.lives));
+    document.getElementById('hud-hp-fill').style.width = `${Math.max(0, (me.hp / me.maxHp) * 100)}%`;
+    document.getElementById('hud-sh-fill').style.width = `${Math.min(100, (me.shield / me.maxHp) * 100)}%`;
+    document.getElementById('hud-exp-fill').style.width = `${Math.min(100, (me.exp / (me.lv * 100)) * 100)}%`;
+    document.getElementById('hud-hp-txt').textContent = `${Math.ceil(me.hp)}/${me.maxHp}`;
+    document.getElementById('hud-coins').textContent = me.coins;
+
+    // ไอเทมที่ถือ (สูงสุด 3 ชิ้นพร้อมนับถอยหลัง 10 วิ ใช้ <img> DataURL แสดงผล 100%)
+    const bRow = document.getElementById('hud-buffs');
+    bRow.innerHTML = me.buffs.map(b => `
+      <div class="buff-wrap">
+        <div class="buff-slot" style="border-color:${RARITIES[b.rarity].color};">
+          <img src="${ITEM_DATA_URLS[b.id]}" alt="${b.id}">
+          <span class="buff-timer">${Math.ceil(b.timeLeft)}</span>
+        </div>
+        <span class="buff-name">${esc(ITEM_MAP[b.id].name)}</span>
+      </div>
+    `).join('');
+    const invEl = document.getElementById('hud-inv');
+    const invKey = me.inv.map(i => i.id + i.rarity).join(',');
+    if (invEl._k !== invKey) {
+      invEl._k = invKey;
+      let h = '';
+      for (let i = 0; i < INV_MAX; i++) {
+        const it = me.inv[i];
+        h += it
+          ? `<div class="inv-slot" data-slot="${i}" style="border-color:${RARITIES[it.rarity].color};"><span class="inv-key">${i + 1}</span><img src="${ITEM_DATA_URLS[it.id]}" alt="${it.id}"><span class="inv-name">${esc(ITEM_MAP[it.id].name)}</span></div>`
+          : `<div class="inv-slot empty" data-slot="${i}"><span class="inv-key">${i + 1}</span></div>`;
+      }
+      invEl.innerHTML = h;
+    }
+    document.getElementById('btn-dash').style.display = hasBuff(me, 'dash') ? 'flex' : 'none';
+  }
+
+  // เวลา
+  const m = Math.floor(G.timeLeft / 60), s = Math.floor(G.timeLeft % 60);
+  document.getElementById('hud-timer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+  // แต้มทีมแบบสีต่อสี
+  const tMap = new Map();
+  for (const p of G.players) tMap.set(p.team, (tMap.get(p.team) || 0) + p.score);
+  const topTeams = Array.from(tMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  document.getElementById('hud-scores').innerHTML = topTeams.map(([t, sc]) =>
+    `<span class="score-pill" style="background:${COLORS[t].hex};">${COLORS[t].name} ${sc}</span>`
+  ).join('');
+}
+
+/* ============================================================================
+   (9) เสียง WebAudio (Synthesized Sound Effects - Muteable)
+   ============================================================================ */
+let soundOn = true;
+let audioCtx = null;
+let masterGain = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 2.5;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state !== 'running') audioCtx.resume();
+  return audioCtx;
+}
+let silentEl = null;
+function startSilentLoop() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (silentEl) { if (silentEl.paused) silentEl.play().catch(() => {}); return; }
+    const n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(buf, 44).fill(128);
+    silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+    silentEl.loop = true; silentEl.volume = 0.01; silentEl.setAttribute('playsinline', '');
+    silentEl.play().catch(() => {});
+  } catch (e) {}
+}
+let audioUnlocked = false;
+function unlockAudio() {
+  try {
+    startSilentLoop();
+    ensureAudio();
+    if (!audioUnlocked) {
+      const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();
+      src.buffer = b; src.connect(audioCtx.destination); src.start(0);
+      audioUnlocked = true;
+    }
+  } catch (e) {}
+}
+['touchend', 'pointerup', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (audioCtx && audioCtx.state !== 'running') audioCtx.resume(); if (silentEl) silentEl.play().catch(() => {}); } });
+let lastShootSfx = 0;
+function playTone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
+  if (!soundOn) return;
+  try {
+    ensureAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+const SFX = {
+  click:   () => playTone(520, 0.06, 'sine', 0.08),
+  shoot:   () => { const t = performance.now(); if (t - lastShootSfx < 110) return; lastShootSfx = t; playTone(420, 0.08, 'square', 0.05, -200); },
+  hit:     () => playTone(160, 0.09, 'sawtooth', 0.07, -80),
+  explode: () => playTone(95,  0.22, 'sawtooth', 0.12, -55),
+  coin:    () => { playTone(740, 0.08, 'sine', 0.09); setTimeout(() => playTone(980, 0.12, 'sine', 0.09), 70); },
+  wrong:   () => playTone(180, 0.22, 'sawtooth', 0.09, -70),
+  levelUp: () => { playTone(523, 0.09, 'triangle', 0.1); setTimeout(() => playTone(659, 0.09, 'triangle', 0.1), 90); setTimeout(() => playTone(784, 0.16, 'triangle', 0.1), 180); },
+  dead:    () => playTone(260, 0.3,  'sawtooth', 0.1, -180)
+};
+
+/* ---- เพลงพื้นหลัง (สังเคราะห์เอง วนซ้ำ เล่นเฉพาะตอนอยู่ในเกม) ---- */
+const MUSIC_BPM = 132;
+// MIDI: ทำนอง 32 สเต็ป (0 = เว้น) / เบส 8 ตัวต่อ 2 จังหวะ
+const MUS_MEL = [69,0,72,0,76,0,72,0, 74,0,77,0,81,0,77,0, 76,0,72,0,69,0,72,0, 71,0,74,0,76,0,0,0,
+                 69,0,72,0,76,0,81,0, 79,0,77,0,76,0,74,0, 72,0,76,0,79,0,76,0, 74,0,71,0,69,0,0,0];
+const MUS_BASS = [45,45,45,45, 41,41,41,41, 48,48,48,48, 43,43,43,43, 45,45,45,45, 41,41,43,43, 48,48,48,48, 43,43,40,40];
+let musStep = 0, musNext = 0, musTimer = null;
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+function musNote(freq, t, dur, type, vol) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.02);
+}
+function musicTick() {
+  if (!soundOn || !G || !G.running || document.hidden || !audioCtx || audioCtx.state !== 'running') { musNext = 0; return; }
+  const sd = 60 / MUSIC_BPM / 2; // ความยาว 1 สเต็ป (โน้ตเขบ็ต)
+  if (!musNext || musNext < audioCtx.currentTime - 0.5) musNext = audioCtx.currentTime + 0.05;
+  while (musNext < audioCtx.currentTime + 0.35) {
+    const i = musStep % 64;
+    const m = MUS_MEL[i];
+    if (m) musNote(midiHz(m), musNext, sd * 1.7, 'square', 0.022);
+    if (i % 2 === 0) musNote(midiHz(MUS_BASS[(i >> 1) % 32] - 12 + 12), musNext, sd * 1.8, 'triangle', 0.07);
+    if (i % 4 === 2) musNote(7000, musNext, 0.03, 'square', 0.006);
+    musStep++; musNext += sd;
+  }
+}
+function startMusic() { if (!musTimer) musTimer = setInterval(musicTick, 120); }
+startMusic();
+
+function toggleSound() {
+  soundOn = !soundOn;
+  const lbl = soundOn ? '🔊 เสียง' : '🔇 ปิดเสียง';
+  document.getElementById('btn-menu-sound').textContent = lbl;
+  document.getElementById('btn-hud-sound').textContent = soundOn ? '🔊' : '🔇';
+}
+
+/* ============================================================================
+   (10) UI, โจทย์คณิต, ร้านค้า, ล็อบบี้ และการควบคุมมือถือ Multi-touch
+   ============================================================================ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+let hudToastTimer = null;
+function showHudToast(msg) {
+  const el = document.getElementById('hud-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(hudToastTimer);
+  hudToastTimer = setTimeout(() => { el.classList.remove('show'); }, 2600);
+}
+
+// --- หน้าต่างโจทย์คณิต ป.5 ---
+function openMathModal(crate) {
+  if (!G || !crate) return;
+  closeShop();
+  const me = G.players.find(p => p.id === Net.myId);
+  const rInfo = RARITIES[crate.rarity] || RARITIES.common;
+  const item = ITEM_MAP[crate.itemId] || ITEMS[0];
+  const qObj = generateMathQuestion(crate.rarity);
+  const brainBonus = (me && hasBuff(me, 'brain')) ? 5 : 0;
+  let timeLeft = rInfo.time + answerTimeBonus + brainBonus;
+
+  const badge = document.getElementById('math-rarity-badge');
+  badge.textContent = rInfo.name;
+  badge.style.background = rInfo.color;
+  badge.style.color = '#fff';
+  document.getElementById('math-item-name').textContent = `ลุ้นรับ: ${item.sym} ${item.name} (+${rInfo.coin} 🪙)`;
+  document.getElementById('math-q').textContent = `${qObj.q} = ?`;
+  document.getElementById('math-timer').textContent = timeLeft;
+
+  const optsEl = document.getElementById('math-opts');
+  optsEl.innerHTML = '';
+  const submit = (ok) => {
+    if (!activeQuiz) return;
+    clearInterval(activeQuiz.timerInt);
+    activeQuiz = null;
+    if (Net.mode === 'online' && !Net.isHost) {
+      Net.send('quiz_ans', { ok });
+      closeMathModal();
+      if (ok) SFX.coin(); else SFX.wrong();
+    } else if (G && me) {
+      finishQuiz(G, me, ok);
+    }
+  };
+
+  for (const val of qObj.opts) {
+    const btn = document.createElement('button');
+    btn.className = 'math-opt-btn';
+    btn.textContent = val;
+    btn.onclick = () => submit(val === qObj.ans);
+    optsEl.appendChild(btn);
+  }
+
+  if (activeQuiz && activeQuiz.timerInt) clearInterval(activeQuiz.timerInt);
+  const timerInt = setInterval(() => {
+    timeLeft--;
+    document.getElementById('math-timer').textContent = Math.max(0, timeLeft);
+    if (timeLeft <= 0) submit(false);
+  }, 1000);
+
+  activeQuiz = { crateId: crate.id, qObj, timerInt };
+  document.getElementById('math-modal').classList.add('active');
+  SFX.click();
+}
+
+function closeMathModal() {
+  if (activeQuiz && activeQuiz.timerInt) clearInterval(activeQuiz.timerInt);
+  activeQuiz = null;
+  document.getElementById('math-modal').classList.remove('active');
+}
+
+// --- ร้านค้า (ตารางเล็กกะทัดรัด ซื้อได้เฉพาะทั่วไป/ไม่ธรรมดา + ลดดาเมจเหลือ 1-2) ---
+let shopCdUntil = 0, shopTimer = null;
+function closeShop() {
+  const was = isShopping;
+  isShopping = false;
+  clearTimeout(shopTimer);
+  if (G) {
+    const me = G.players.find(p => p.id === Net.myId);
+    if (me) me.shopping = false;
+    if (was) shopCdUntil = G.now + 12; // ปิดร้านแล้วต้องรอ 12 วิ ถึงเปิดใหม่ได้ (กันเปิดร้านหลบตลอด)
+  }
+  closeModal('modal-shop');
+}
+
+function openShop() {
+  if (!G || activeQuiz) return; // ห้ามเปิดร้านซ้อนหน้าโจทย์คณิต
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me || !me.alive || me.quizzing) return;
+  if (G.now < shopCdUntil) { showToast('เปิดร้านใหม่ได้อีก ' + Math.ceil(shopCdUntil - G.now) + ' วิ'); return; }
+  isShopping = true;
+  clearTimeout(shopTimer);
+  shopTimer = setTimeout(() => { if (isShopping) { closeShop(); showToast('หมดเวลาเลือกซื้อ (เปิดร้านได้ครั้งละ 10 วิ)'); } }, 10000);
+  me.shopping = true;
+  renderShopTable(me);
+  document.getElementById('modal-shop').classList.add('active');
+}
+
+function renderShopTable(me) {
+  document.getElementById('shop-coins').textContent = me.coins;
+  const tbody = document.getElementById('shop-tbody');
+  tbody.innerHTML = '';
+  for (const it of ITEMS.filter(x => x.price > 0)) {
+    const rCol = RARITIES[it.rarity].color;
+    const canBuy = me.coins >= it.price;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div class="shop-icon-wrap">
+          <img src="${ITEM_DATA_URLS[it.id]}" style="border-color:${rCol};" alt="${it.name}">
+          <span style="font-size:15px;">${it.sym}</span>
+        </div>
+      </td>
+      <td>
+        <div style="font-weight:700;color:#fff;">${it.name} <span style="font-size:10px;padding:1px 5px;border-radius:6px;background:${rCol};color:#fff;">${RARITIES[it.rarity].name}</span></div>
+        <div style="font-size:11px;color:var(--muted);">${it.desc}</div>
+      </td>
+      <td style="text-align:right;">
+        <button class="shop-buy-btn" ${canBuy ? '' : 'disabled'}>🪙 ${it.price}</button>
+      </td>
+    `;
+    const btn = tr.querySelector('.shop-buy-btn');
+    btn.onclick = () => {
+      if (me.coins < it.price) { showToast('เหรียญไม่พอ!'); SFX.wrong(); return; }
+      if (me.inv.length >= INV_MAX) { showToast('ช่องเก็บไอเทมเต็ม!'); SFX.wrong(); return; }
+      if (Net.mode === 'online' && !Net.isHost) {
+        Net.send('buy', { itemId: it.id });
+        me.coins -= it.price;
+      } else {
+        me.coins -= it.price;
+        giveItem(me, it.id, it.rarity);
+        SFX.coin();
+      }
+      renderShopTable(me);
+      showToast(`ซื้อ ${it.name} แล้ว แตะที่ขอบขวาเพื่อใช้`);
+    };
+    tbody.appendChild(tr);
+  }
+}
+
+// --- ล็อบบี้และข้อความเครือข่าย ---
+function getRoomSummary() {
+  const modeNames = { 1:'1 คน', 2:'2 คน', 3:'3 คน', 5:'5 คน' };
+  const inGame = G && G.running;
+  const humans = inGame ? G.players.filter(p => !p.isBot) : Lobby.players;
+  const total = inGame ? G.players.length : Math.max(10, Lobby.players.length);
+  return {
+    code: Net.roomCode,
+    hostName: Lobby.players[0]?.name || 'โฮสต์',
+    mode: modeNames[Lobby.mode] || '1 คน',
+    mapName: MAPS[Lobby.mapId]?.name || 'ป่าเขียว',
+    humans: humans.length,
+    total,
+    status: inGame ? 'กำลังเล่น' : 'รอเริ่ม',
+    list: humans.slice(0, 6).map(p => ({ n: p.name, c: COLORS[p.team]?.hex || '#fff' }))
+  };
+}
+
+function enterLobby(mode, isHost, code) {
+  Net.mode = mode; Net.isHost = isHost;
+  applySchoolItems();
+  const myName = trimThaiName(document.getElementById('inp-name').value || 'ผู้เล่น', 6);
+  Lobby.players = [{ id: Net.myId, name: myName, charId: 0, team: 0, studentLv: studentInfo.level, shield: startShield, isHost }];
+
+  if (mode === 'online') {
+    Net.joinChannel(code, handleNetMsg);
+    if (isHost) {
+      clearInterval(Net.announceTimer);
+      Net.announceTimer = setInterval(() => Net.announceRoom(getRoomSummary()), 2500);
+      Net.announceRoom(getRoomSummary());
+    } else {
+      const sendJoin = () => Net.send('join_req', { name: myName, charId: 0, studentLv: studentInfo.level, shield: startShield });
+      Net._joinTries = 0;
+      clearInterval(Net._joinTimer);
+      setTimeout(sendJoin, 600);
+      Net._joinTimer = setInterval(() => {
+        if (++Net._joinTries > 8) { clearInterval(Net._joinTimer); showToast('เข้าห้องไม่ได้ (ไม่พบห้องหรือห้องเต็ม)'); leaveToMenu(); return; }
+        sendJoin();
+      }, 1500);
+    }
+  } else {
+    Net.roomCode = 'BOTS';
+  }
+
+  document.getElementById('lobby-code').textContent = Net.roomCode;
+  document.getElementById('lobby-net-badge').textContent = mode === 'online' ? (sbClient ? 'Supabase Online' : 'ออนไลน์ 2 แท็บ') : 'ออฟไลน์';
+  document.getElementById('btn-start-game').style.display = isHost ? 'inline-flex' : 'none';
+  document.getElementById('sel-mode').disabled = !isHost;
+  document.getElementById('sel-bot').disabled = !isHost;
+  document.getElementById('chat-box').innerHTML = '';
+
+  renderLobbyUI();
+  showScreen('scr-lobby');
+}
+
+function handleNetMsg(msg) {
+  if (msg.type === 'bye' && msg.hostLeft) {
+    showToast('ห้องปิดแล้ว');
+    leaveToMenu();
+    return;
+  }
+  if (msg.type === 'chat') {
+    appendChat(trimThaiName(msg.name, 6), msg.team, filterProfanity(msg.text));
+    return;
+  }
+  if (Net.isHost) {
+    if (msg.type === 'join_req') {
+      if (G && G.running) {
+        // เข้าร่วมกลางเกม
+        if (G.players.length < MAX_PLAYERS_HARD) {
+          addMidGamePlayer(msg.from, msg.name, msg.charId || 0, Math.min(60, +msg.studentLv || 1), Math.min(1200, +msg.shield || 0));
+          Net.send('mid_welcome', { to: msg.from, mode: G.mode, botDiff: G.botDiff, mapId: G.map.id });
+        }
+      } else {
+        if (!Lobby.players.some(p => p.id === msg.from) && Lobby.players.length < 10) {
+          Lobby.players.push({ id: msg.from, name: trimThaiName(msg.name, 6), charId: msg.charId || 0, team: Lobby.players.length % getTeamCount(Lobby.mode), studentLv: Math.min(60, +msg.studentLv || 1), shield: Math.min(1200, +msg.shield || 0), isHost: false });
+        }
+        Net.send('lobby_sync', { Lobby });
+        renderLobbyUI();
+      }
+    } else if (msg.type === 'leave') {
+      if (G && G.running) { const gp = G.players.find(x => x.id === msg.from); if (gp) markLeft(G, gp); }
+      else {
+        Lobby.players = Lobby.players.filter(x => x.id !== msg.from || x.isHost);
+        Net.send('lobby_sync', { Lobby });
+        renderLobbyUI();
+      }
+    } else if (msg.type === 'lobby_upd') {
+      const p = Lobby.players.find(x => x.id === msg.from);
+      if (p) { if (msg.charId !== undefined) p.charId = msg.charId; if (msg.team !== undefined) p.team = msg.team; }
+      Net.send('lobby_sync', { Lobby });
+      renderLobbyUI();
+    } else if (msg.type === 'act' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p) {
+        p.lastAct = G.now;
+        if (msg.dash) doDash(G, p);
+        p.shopping = !!msg.shopping;
+        if (!p.quizzing && !p.shopping) { p.vx = msg.vx; p.vy = msg.vy; p.firing = msg.fire; }
+        else { p.vx = 0; p.vy = 0; p.firing = false; }
+      }
+    } else if (msg.type === 'quiz_ans' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p && p.quizzing) finishQuiz(G, p, msg.ok);
+    } else if (msg.type === 'buy' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      const it = ITEM_MAP[msg.itemId];
+      if (p && it && it.price > 0 && p.coins >= it.price && p.inv.length < INV_MAX) { p.coins -= it.price; giveItem(p, it.id, it.rarity); }
+    } else if (msg.type === 'use' && G && G.running) {
+      const p = G.players.find(x => x.id === msg.from);
+      if (p && !p.isBot) doUse(G, p, msg.slot | 0);
+    }
+  } else {
+    if (msg.type === 'lobby_sync') {
+      clearInterval(Net._joinTimer);
+      Lobby = msg.Lobby;
+      renderLobbyUI();
+    } else if (msg.type === 'start' || (msg.type === 'mid_welcome' && msg.to === Net.myId)) {
+      clearInterval(Net._joinTimer);
+      if (msg.type === 'mid_welcome' && G && G.running) return;
+      startNewGame(msg);
+    } else if (msg.type === 'snap' && G && G.running) {
+      G.timeLeft = msg.t;
+      if (msg.d) for (const dd of msg.d) { if (G.map.grid[dd[1]]) G.map.grid[dd[1]][dd[0]] = 0; }
+      for (const pd of msg.p) {
+        let p = G.players.find(x => x.id === pd[0]);
+        if (!p) {
+          p = createPlayerObj(pd[0], pd[1], pd[2], pd[3], false, { x: pd[4], y: pd[5] });
+          G.players.push(p);
+        }
+        p.tx = pd[4]; p.ty = pd[5]; p.hp = pd[6]; p.maxHp = pd[7]; p.lv = pd[8];
+        p.lives = pd[9]; p.alive = !!pd[10]; p.coins = pd[11]; p.kills = pd[12];
+        p.correct = pd[13]; p.score = pd[14];
+        const wasQ = p.quizzing; p.quizzing = !!pd[15];
+        p.dir = pd[16]; p.frame = pd[17];
+        p.buffs = pd[18].map(b => ({ id: b[0], rarity: b[1], timeLeft: b[2] }));
+        p.studentLv = pd[19] || 1;
+        p.inv = (pd[20] || []).map(i => ({ id: i[0], rarity: i[1] }));
+        if (p.id === Net.myId && wasQ && !p.quizzing && activeQuiz) closeMathModal();
+        if (p.id === Net.myId && p.quizzing && !wasQ && !activeQuiz) {
+          const c = G.crates.find(cr => Math.hypot(cr.x - p.x, cr.y - p.y) < 90) || G.crates[0];
+          if (c) openMathModal(c);
+        }
+      }
+      G.zombies = msg.z.map(zd => ({ id: zd[0], type: zd[1], x: zd[2], y: zd[3], hp: zd[4], maxHp: zd[5], frame: zd[6], r: ZOMBIE_TYPES[zd[1]].r, atkCd: 0, hitFlash: 0 }));
+      G.crates = msg.c.map(cd => ({ id: cd[0], x: cd[1], y: cd[2], rarity: cd[3], itemId: cd[4], lockedBy: cd[5] ? 'x' : null }));
+      G.bullets = msg.b.map(bd => ({ x: bd[0], y: bd[1], team: bd[2], kind: bd[3], vx: bd[4] || 0, vy: bd[5] || 0 }));
+    } else if (msg.type === 'end' && G && G.running) {
+      endGame(G);
+    }
+  }
+}
+
+function renderLobbyUI() {
+  const me = Lobby.players.find(p => p.id === Net.myId) || Lobby.players[0];
+  document.getElementById('lobby-pcount').textContent = Lobby.players.length;
+  document.getElementById('sel-mode').value = Lobby.mode;
+  document.getElementById('sel-bot').value = Lobby.botDiff;
+
+  // ตัวเลือกทีม
+  const selTeam = document.getElementById('sel-team');
+  const tc = getTeamCount(Lobby.mode);
+  selTeam.innerHTML = '';
+  for (let i = 0; i < tc; i++) {
+    const opt = document.createElement('option');
+    opt.value = i; opt.textContent = `สี${COLORS[i].name}`;
+    if (me && me.team === i) opt.selected = true;
+    selTeam.appendChild(opt);
+  }
+
+  // ตัวละคร 6 แบบ (ใช้ <img> จาก toDataURL() แสดงผล 100% และเปลี่ยนสีตามทีมทันที)
+  const cGrid = document.getElementById('char-grid');
+  cGrid.innerHTML = '';
+  const curTeam = me ? me.team : 0;
+  for (let i = 0; i < 6; i++) {
+    const div = document.createElement('div');
+    div.className = 'char-item' + (me && me.charId === i ? ' selected' : '');
+    div.innerHTML = `<img src="${getCharDataURL(i, curTeam)}" alt="${CHAR_NAMES[i]}"><div>${CHAR_NAMES[i]}</div>`;
+    div.onclick = () => {
+      if (me) me.charId = i;
+      if (Net.isHost) Net.send('lobby_sync', { Lobby });
+      else Net.send('lobby_upd', { charId: i });
+      renderLobbyUI(); SFX.click();
+    };
+    cGrid.appendChild(div);
+  }
+
+  // 8 แมพพร้อมภาพตัวอย่างย่อพิกเซลอาร์ต (ใช้ <img> จาก toDataURL() แสดงผล 100%)
+  const mGrid = document.getElementById('map-grid');
+  mGrid.innerHTML = '';
+  for (const m of MAPS) {
+    const div = document.createElement('div');
+    div.className = 'map-item' + (Lobby.mapId === m.id ? ' selected' : '');
+    div.innerHTML = `<img src="${getMapPreviewURL(m.id)}" alt="${m.name}"><div style="font-weight:700;margin-top:3px;">${m.name}</div><div style="font-size:10px;color:var(--muted);">${m.w}×${m.h}</div>`;
+    div.onclick = () => {
+      if (!Net.isHost) return;
+      Lobby.mapId = m.id;
+      Net.send('lobby_sync', { Lobby });
+      renderLobbyUI(); SFX.click();
+    };
+    mGrid.appendChild(div);
+  }
+
+  // รายชื่อผู้เล่นในห้อง
+  document.getElementById('lobby-players').innerHTML = Lobby.players.map(p =>
+    `<span class="badge" style="background:${(COLORS[p.team] || COLORS[0]).hex};color:#fff;text-shadow:0 1px 2px #000;">${p.isHost?'👑 ':''}${esc(p.name)} (${esc(CHAR_NAMES[p.charId] || '')})</span>`
+  ).join('');
+}
+
+function appendChat(name, team, text) {
+  const box = document.getElementById('chat-box');
+  const div = document.createElement('div');
+  div.innerHTML = `<strong style="color:${COLORS[team]?.light || '#fff'};">${esc(name)}:</strong> ${esc(text)}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function leaveToMenu() {
+  setFireLock(false);
+  G = null;
+  closeMathModal();
+  closeShop();
+  closeModal('modal-pause');
+  Net.leaveChannel();
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('touch-controls').classList.remove('active');
+  document.getElementById('spec-banner').style.display = 'none';
+  showScreen('scr-menu');
+}
+
+// --- การควบคุมมือถือ Multi-touch (จอยสติ๊ก + ปุ่มยิงซ้าย/ขวา) และคีย์บอร์ด ---
+const keys = {};
+const joy = { id: null, vx: 0, vy: 0 };
+const fireTouches = new Set();
+let fireLock = false;
+function setFireLock(v) {
+  fireLock = !!v;
+  for (const id of ['btn-fire-left', 'btn-fire-right']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.classList.toggle('locked', fireLock);
+    el.textContent = fireLock ? '🔒' : 'ยิง';
+  }
+}
+let mouseFire = false;
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
+  if (/^Digit[1-4]$/.test(e.code) && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) useInvSlot(+e.code.slice(5) - 1);
+});
+document.getElementById('hud-inv').addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
+  const sl = e.target.closest('.inv-slot'); if (sl) { e.preventDefault(); useInvSlot(+sl.dataset.slot); }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+canvas.addEventListener('mousedown', () => { mouseFire = true; });
+window.addEventListener('mouseup', () => { mouseFire = false; });
+
+function pressDash() {
+  if (!G) return;
+  const me = G.players.find(p => p.id === Net.myId);
+  if (!me) return;
+  if (Net.mode === 'online' && !Net.isHost) {
+    if (hasBuff(me, 'dash')) { pendingDash = true; sendAct(true); }
+  } else doDash(G, me);
+}
+
+function initTouchControls() {
+  const jz = document.getElementById('joy-zone');
+  const jk = document.getElementById('joy-knob');
+  const tc = document.getElementById('touch-controls');
+
+  const updateJoy = (t) => {
+    const rect = jz.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.28;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    jk.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.vx = dx / maxR; joy.vy = dy / maxR;
+  };
+  const resetJoy = () => { joy.id = null; joy.vx = 0; joy.vy = 0; jk.style.transform = 'translate(0,0)'; };
+
+  // ---- จอสัมผัส: ใช้ touch events ติดตามนิ้วแต่ละนิ้วแยกกัน (กดเดิน+ยิงพร้อมกันได้ ไม่ว่านิ้วไหนแตะก่อน) ----
+  const active = new Map(); // touch.identifier -> { kind: 'joy' | 'fire', el }
+  const refreshPressed = () => {
+    for (const id of ['btn-fire-left', 'btn-fire-right']) {
+      const el = document.getElementById(id);
+      let on = false;
+      for (const a of active.values()) if (a.kind === 'fire' && a.el === el) on = true;
+      el.classList.toggle('pressed', on);
+    }
+  };
+  const releaseAll = () => {
+    active.clear(); fireTouches.clear(); setFireLock(false); resetJoy(); refreshPressed();
+  };
+  document.addEventListener('touchstart', e => {
+    if (!tc.classList.contains('active')) return;
+    let used = false;
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (!el || !el.closest) continue;
+      const fire = el.closest('.fire-btn');
+      if (el.closest('#joy-zone') && !fire && ![...active.values()].some(a => a.kind === 'joy')) {
+        joy.id = 'touch'; active.set(t.identifier, { kind: 'joy' }); updateJoy(t); used = true;
+      } else if (fire) {
+        if (fireLock) setFireLock(false);
+        fireTouches.add('t' + t.identifier); active.set(t.identifier, { kind: 'fire', el: fire, y0: t.clientY }); used = true;
+      } else if (el.closest('.inv-slot')) {
+        useInvSlot(+el.closest('.inv-slot').dataset.slot); used = true;
+      } else if (el.closest('#btn-dash')) {
+        pressDash(); used = true;
+      }
+    }
+    if (used) { refreshPressed(); e.preventDefault(); }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    let used = false;
+    for (const t of e.changedTouches) {
+      const a = active.get(t.identifier);
+      if (!a) continue;
+      used = true;
+      if (a.kind === 'joy') updateJoy(t);
+      else if (a.kind === 'fire' && !fireLock && a.y0 - t.clientY > 60) setFireLock(true);
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      const a = active.get(t.identifier);
+      if (!a) continue;
+      active.delete(t.identifier);
+      if (a.kind === 'joy') resetJoy(); else fireTouches.delete('t' + t.identifier);
+    }
+    refreshPressed();
+  };
+  document.addEventListener('touchend', endTouch, { passive: false });
+  document.addEventListener('touchcancel', endTouch, { passive: false });
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  // ---- เมาส์/ปากกาบนคอมพิวเตอร์ (ไม่ใช้กับนิ้ว) ----
+  jz.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); updateJoy(e); });
+  jz.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) updateJoy(e); });
+  const endJoy = e => { if (e.pointerType !== 'touch' && e.pointerId === joy.id) resetJoy(); };
+  jz.addEventListener('pointerup', endJoy);
+  jz.addEventListener('pointercancel', endJoy);
+  for (const id of ['btn-fire-left', 'btn-fire-right']) {
+    const btn = document.getElementById(id);
+    btn.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); if (fireLock) setFireLock(false); btn._y0 = e.clientY; fireTouches.add(e.pointerId); btn.classList.add('pressed'); btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && fireTouches.has(e.pointerId) && !fireLock && btn._y0 - e.clientY > 60) setFireLock(true); });
+    const endF = e => { if (e.pointerType === 'touch') return; fireTouches.delete(e.pointerId); btn.classList.remove('pressed'); };
+    btn.addEventListener('pointerup', endF);
+    btn.addEventListener('pointercancel', endF);
+  }
+  document.getElementById('btn-dash').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); pressDash(); });
+}
+
+// ส่งคำสั่งผู้เล่นไปหาเจ้าของห้อง เฉพาะเมื่อค่าเปลี่ยน (หรือทุก 0.4 วิ เป็นสัญญาณยังอยู่) ลดจำนวนข้อความ
+const lastActSent = { vx: 9, vy: 9, fire: null, shop: null, t: 0 };
+let pendingDash = false;
+function sendAct(force) {
+  const inp = getLocalInput();
+  const vx = Math.round(inp.vx * 10) / 10, vy = Math.round(inp.vy * 10) / 10;
+  const now = performance.now();
+  const changed = vx !== lastActSent.vx || vy !== lastActSent.vy || inp.fire !== lastActSent.fire || isShopping !== lastActSent.shop || pendingDash;
+  if (!force && !changed && now - lastActSent.t < 400) return;
+  lastActSent.vx = vx; lastActSent.vy = vy; lastActSent.fire = inp.fire; lastActSent.shop = isShopping; lastActSent.t = now;
+  Net.send('act', { vx, vy, fire: inp.fire, shopping: isShopping, dash: pendingDash });
+  pendingDash = false;
+}
+
+function getLocalInput() {
+  let vx = joy.vx, vy = joy.vy;
+  if (keys.KeyW || keys.ArrowUp) vy -= 1;
+  if (keys.KeyS || keys.ArrowDown) vy += 1;
+  if (keys.KeyA || keys.ArrowLeft) vx -= 1;
+  if (keys.KeyD || keys.ArrowRight) vx += 1;
+  const len = Math.hypot(vx, vy);
+  if (len > 1) { vx /= len; vy /= len; }
+  if (fireLock && G) { const me = G.players.find(p => p.id === Net.myId); if (me && !me.alive) setFireLock(false); }
+  const fire = fireLock || fireTouches.size > 0 || !!keys.Space || mouseFire;
+  return { vx, vy, fire };
+}
+
+// --- ผูกปุ่ม UI ทั้งหมด ---
+function bindUI() {
+  document.getElementById('btn-menu-sound').onclick = toggleSound;
+  document.getElementById('btn-hud-sound').onclick = toggleSound;
+  document.getElementById('btn-play-offline').onclick = () => { SFX.click(); enterLobby('offline', true, 'BOTS'); };
+  document.getElementById('btn-create-room').onclick = () => { SFX.click(); enterLobby('online', true, genRoomCode()); };
+  document.getElementById('btn-join-code').onclick = () => {
+    const code = document.getElementById('inp-join-code').value.trim().toUpperCase();
+    if (code.length !== 4) { showToast('กรุณาใส่รหัสห้อง 4 ตัวอักษร'); return; }
+    SFX.click(); enterLobby('online', false, code);
+  };
+  document.getElementById('btn-browse-rooms').onclick = () => {
+    SFX.click();
+    document.getElementById('modal-rooms').classList.add('active');
+    const renderRooms = (rooms) => {
+      const el = document.getElementById('rooms-list');
+      if (!rooms.length) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;">ยังไม่มีห้องที่เปิดอยู่ ลองสร้างห้องใหม่เลย!</div>'; return; }
+      el.innerHTML = rooms.map(r => {
+        const full = (+r.total || 0) >= MAX_PLAYERS_HARD;
+        const dots = (r.list || []).map(x => `<span style="color:${safeColor(x.c)};font-weight:700;margin-right:4px;">●${esc(x.n)}</span>`).join('');
+        return `<div class="room-row">
+          <div>
+            <div><strong>${esc(r.code)}</strong> • ${esc(r.hostName)} <span class="badge">${esc(r.status)}</span></div>
+            <div style="font-size:12px;color:var(--muted);">${esc(r.mode)} • ${esc(r.mapName)} • คน ${+r.humans || 0} (รวม ${+r.total || 0}/${MAX_PLAYERS_HARD})</div>
+            <div style="font-size:11px;margin-top:2px;">${dots}</div>
+          </div>
+          <button class="btn btn-green btn-sm" ${full?'disabled':''} onclick="joinFromBrowser('${r.code}')">${full?'เต็ม':'เข้าร่วม'}</button>
+        </div>`;
+      }).join('');
+    };
+    Net.startLobbyBrowser(renderRooms);
+  };
+  window.closeRooms = () => { Net.stopLobbyBrowser(); closeModal('modal-rooms'); };
+  window.joinFromBrowser = (code) => {
+    closeRooms();
+    enterLobby('online', false, code);
+  };
+
+  document.getElementById('btn-copy-code').onclick = () => {
+    const txt = `มาเล่นเกม "ซอมสี" ด้วยกัน! รหัสห้อง: ${Net.roomCode} ลิงก์: ${location.href}`;
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('📋 คัดลอกรหัสห้องแล้ว!');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast('📋 คัดลอกรหัสห้องแล้ว!')).catch(fallback);
+    } else fallback();
+  };
+
+  document.getElementById('btn-leave-lobby').onclick = leaveToMenu;
+  document.getElementById('sel-mode').onchange = e => { Lobby.mode = +e.target.value; Net.send('lobby_sync', { Lobby }); renderLobbyUI(); };
+  document.getElementById('sel-bot').onchange = e => { Lobby.botDiff = e.target.value; Net.send('lobby_sync', { Lobby }); };
+  document.getElementById('sel-team').onchange = e => {
+    const me = Lobby.players.find(p => p.id === Net.myId);
+    if (me) me.team = +e.target.value;
+    if (Net.isHost) Net.send('lobby_sync', { Lobby });
+    else Net.send('lobby_upd', { team: +e.target.value });
+    renderLobbyUI();
+  };
+
+  const sendChat = () => {
+    const now = Date.now();
+    if (now - Net.lastChatAt < 1500) return;
+    const inp = document.getElementById('inp-chat');
+    const txt = filterProfanity(inp.value.trim());
+    if (!txt) return;
+    Net.lastChatAt = now; inp.value = '';
+    const me = Lobby.players.find(p => p.id === Net.myId) || { name: 'ผู้เล่น', team: 0 };
+    appendChat(me.name, me.team, txt);
+    Net.send('chat', { name: me.name, team: me.team, text: txt });
+  };
+  document.getElementById('btn-send-chat').onclick = sendChat;
+  document.getElementById('inp-chat').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+
+  document.getElementById('btn-start-game').onclick = () => {
+    SFX.click();
+    if (Net.mode === 'online') Net.send('start', { mode: Lobby.mode, botDiff: Lobby.botDiff, mapId: Lobby.mapId });
+    startNewGame();
+  };
+
+  document.getElementById('btn-shop').onclick = openShop;
+  document.getElementById('btn-pause').onclick = () => document.getElementById('modal-pause').classList.add('active');
+  document.getElementById('btn-quit-game').onclick = leaveToMenu;
+  document.getElementById('btn-play-again').onclick = () => {
+    if (Net.mode === 'offline') startNewGame();
+    else if (Net.isHost) { Net.send('start', { mode: Lobby.mode, botDiff: Lobby.botDiff, mapId: Lobby.mapId }); startNewGame(); }
+    else showScreen('scr-lobby');
+  };
+  document.getElementById('btn-back-menu').onclick = leaveToMenu;
+
+  document.getElementById('btn-open-cfg').onclick = () => {
+    document.getElementById('cfg-url').value = SUPABASE_URL;
+    document.getElementById('cfg-key').value = SUPABASE_ANON_KEY;
+    document.getElementById('modal-cfg').classList.add('active');
+  };
+  document.getElementById('btn-save-cfg').onclick = () => {
+    SUPABASE_URL = document.getElementById('cfg-url').value.trim();
+    SUPABASE_ANON_KEY = document.getElementById('cfg-key').value.trim();
+    localStorage.setItem('zc_sb_url', SUPABASE_URL);
+    localStorage.setItem('zc_sb_key', SUPABASE_ANON_KEY);
+    initSupabase();
+    closeModal('modal-cfg');
+    showToast('บันทึกการตั้งค่าแล้ว!');
+  };
+}
+
+// --- ลูปหลักของเกม ---
+let lastTime = 0;
+function gameLoop(ts) {
+  const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+  lastTime = ts;
+  if (G && G.running) updateGame(dt);
+  drawGame(dt);
+  requestAnimationFrame(gameLoop);
+}
+
+window.addEventListener('pagehide', () => { try { Net.leaveChannel(); } catch (e) {} });
+
+// กัน iPad/Safari ซูมเมื่อจิ้มรัวหรือใช้หลายนิ้ว (Safari ไม่สนใจ user-scalable=no)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+let lastTouchEndAt = 0;
+const CTRL_SEL = '.joy-zone,.fire-btn,#btn-dash,.inv-slot,input,textarea,select,button';
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  const inGame = G && G.running;
+  // ไม่ยุ่งกับจอยสติ๊ก/ปุ่มยิง/ปุ่มพุ่ง เพื่อให้กดหลายนิ้วพร้อมกันได้
+  if (inGame && now - lastTouchEndAt < 350 && !(e.target.closest && e.target.closest(CTRL_SEL))) e.preventDefault();
+  lastTouchEndAt = now;
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (e.scale && e.scale !== 1 && !(e.target.closest && e.target.closest(CTRL_SEL))) e.preventDefault(); // กัน Safari รุ่นเก่าซูมด้วยการถ่างนิ้ว
+}, { passive: false });
+document.addEventListener('dblclick', e => { if (G && G.running) e.preventDefault(); });
+
+window.onload = () => {
+  initSchoolIntegration();
+  initSupabase();
+  initTiles();
+  initCrateSprites();
+  initItemSprites();
+  initTouchControls();
+  bindUI();
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

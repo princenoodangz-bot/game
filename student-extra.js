@@ -6,9 +6,9 @@
   const LEVEL_DEFAULT = { tierEvery: 5, baseEnergy: 5, energyStep: 1, maxTier: 4, xpStep: 0.25, diffStep: 0.10, regenAmount: 2, regenMinutes: 5 };
   const RARITY = {
     common: { th: 'ธรรมดา', ring: 'ring-slate-300', bg: 'from-slate-100 to-white', text: 'text-slate-600' },
-    rare: { th: 'หายาก', ring: 'ring-sky-400', bg: 'from-sky-100 to-white', text: 'text-sky-600' },
-    epic: { th: 'มหากาพย์', ring: 'ring-purple-500', bg: 'from-purple-100 to-white', text: 'text-purple-600' },
-    legendary: { th: 'ตำนาน', ring: 'ring-amber-400', bg: 'from-amber-100 to-yellow-50', text: 'text-amber-600' }
+    rare: { th: 'สำคัญ', ring: 'ring-sky-400', bg: 'from-sky-100 to-white', text: 'text-sky-600' },
+    epic: { th: 'ชั้นสูง', ring: 'ring-purple-500', bg: 'from-purple-100 to-white', text: 'text-purple-600' },
+    legendary: { th: 'แรไอเทม', ring: 'ring-amber-400', bg: 'from-amber-100 to-yellow-50', text: 'text-amber-600' }
   };
   const DEFAULT_BOXES = [
     { id: 'bronze', name: 'กล่องทองแดง', price: 200, odds: { common: 70, rare: 25, epic: 4.5, legendary: 0.5 } },
@@ -134,7 +134,7 @@
     const deal = window.sqWeeklyDeal(shopItems);
     banner.innerHTML = `
       ${G.enabled ? `<button onclick="sqOpenGacha()" class="w-full rounded-2xl p-3 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 text-white shadow-lg flex items-center gap-3 active:scale-95 transition">
-        <span class="text-4xl">🎁</span><span class="text-left flex-1"><span class="block font-black text-base">กล่องสุ่มอาวุธ & ไอเทม</span><span class="block text-[11px] text-white/90">กล่องยิ่งแพง โอกาสได้ของตำนานยิ่งสูง!</span></span><span class="text-2xl">›</span></button>` : ''}
+        <span class="text-4xl">🎁</span><span class="text-left flex-1"><span class="block font-black text-base">กล่องสุ่มอาวุธ & ไอเทม</span><span class="block text-[11px] text-white/90">กล่องยิ่งแพง โอกาสได้แรไอเทมยิ่งสูง!</span></span><span class="text-2xl">›</span></button>` : ''}
       ${deal ? `<div class="rounded-2xl p-2.5 bg-rose-50 border-2 border-rose-200 flex items-center gap-2 text-rose-600">
         <span class="text-2xl">🏷️</span><span class="flex-1 text-xs font-bold">ไอเทมประจำสัปดาห์ ลด ${deal.discount}%</span><span class="text-[10px] font-bold bg-white px-2 py-1 rounded-full">⏰ ${timeLeft(deal.ends)}</span></div>` : ''}`;
   };
@@ -146,8 +146,9 @@
   function rarityOf(it) {
     if (it.rarity && RARITY[it.rarity]) return it.rarity;
     const p = Number(it.price_coins) || 0;
-    return p < 300 ? 'common' : p < 800 ? 'rare' : p < 1500 ? 'epic' : 'legendary';
+    return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
+  window.sqRarityOf = rarityOf; window.sqRarityInfo = RARITY;
   function rollRarity(odds) {
     const keys = ['legendary', 'epic', 'rare', 'common'];
     const total = keys.reduce((a, k) => a + (Number(odds[k]) || 0), 0) || 100;
@@ -213,13 +214,21 @@
       if (window.sqPatchFilter) items = window.sqPatchFilter('items', items || []);
       if (!items || !items.length) throw new Error('ยังไม่มีไอเทมในระบบ');
       const owned = new Set((inv || []).map(x => String(x.item_id)));
+      // ตัวละคร (อวตาร) ไม่อยู่ในกล่องสุ่ม ซื้อในร้านเท่านั้น
+      const prizeItems = items.filter(it => it.item_type !== 'avatar');
+      if (!prizeItems.length) throw new Error('ยังไม่มีไอเทมที่สุ่มได้');
       let rarity = rollRarity(b.odds);
-      let pool = items.filter(it => rarityOf(it) === rarity);
+      let pool = prizeItems.filter(it => rarityOf(it) === rarity);
       // ถ้าระดับนั้นไม่มีของ ให้ลดระดับลงจนเจอ
       const order = ['legendary', 'epic', 'rare', 'common'];
-      for (let k = order.indexOf(rarity); !pool.length && k < order.length; k++) { rarity = order[k]; pool = items.filter(it => rarityOf(it) === rarity); }
-      if (!pool.length) { pool = items; rarity = rarityOf(pool[0]); }
-      const prize = pool[Math.floor(Math.random() * pool.length)];
+      for (let k = order.indexOf(rarity); !pool.length && k < order.length; k++) { rarity = order[k]; pool = prizeItems.filter(it => rarityOf(it) === rarity); }
+      if (!pool.length) { pool = prizeItems; rarity = rarityOf(pool[0]); }
+      // สุ่มถ่วงน้ำหนักรายชิ้น (ตั้งในแอดมิน ค่าเริ่มต้น 1)
+      const W = (S.gacha && S.gacha.weights) || {};
+      const wOf = it => { const w = Number(W[it.id]); return isNaN(w) || W[it.id] === '' || W[it.id] == null ? 1 : Math.max(0, w); };
+      let tw = pool.reduce((a, it) => a + wOf(it), 0), roll = Math.random() * tw, prize = pool[pool.length - 1];
+      if (tw <= 0) prize = pool[Math.floor(Math.random() * pool.length)];
+      else for (const it of pool) { roll -= wOf(it); if (roll < 0) { prize = it; break; } }
       const dup = owned.has(String(prize.id));
       const refund = dup ? Math.floor(price / 2) : 0;
       const newCoins = (st.coins || 0) - price + refund;

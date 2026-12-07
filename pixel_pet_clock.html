@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <script src="maintenance.js"></script>
+<script src="presence.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>สัตว์เลี้ยงพิกเซลตั้งเวลา</title>
@@ -1053,7 +1054,7 @@
           }
         } catch (_) {}
         const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
-        const earnedCoins = Math.floor(score / coinDivisor);
+        const earnedCoins = Math.floor(score / coinDivisor * (typeof sqCoinMul === 'function' ? sqCoinMul() : 1));
 
         const { data: st, error: stErr } = await supabaseClient
           .from('students').select('coins, xp, xp_math').eq('id', studentId).single();

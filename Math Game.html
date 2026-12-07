@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <script src="maintenance.js"></script>
+<script src="presence.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ลูกโป่งรวมร้อย (Math Game ป.5)</title>
@@ -929,7 +930,7 @@
                 } catch (_) { /* ใช้ค่าเริ่มต้น */ }
 
                 const earnedXP = Math.round(score * xpMultiplier * sqLevelInfo().xpMul);
-                const earnedCoins = Math.floor(score / coinDivisor);
+                const earnedCoins = Math.floor(score / coinDivisor * (typeof sqCoinMul === 'function' ? sqCoinMul() : 1));
 
                 const { data: st, error: stErr } = await supabaseClient
                     .from('students')

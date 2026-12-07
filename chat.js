@@ -80,7 +80,7 @@
     $('sqc-form').style.display = view === 'online' ? 'none' : 'flex';
     if (view === 'online') {
       const list = onlineList();
-      body.innerHTML = list.length ? list.map((p) => `<button type="button" class="who" data-id="${esc(p.id)}"><span class="av">${avatar(p.avatar)}</span><span style="flex:1"><b>${esc(p.name)}</b><br><small style="opacity:.6">${esc(p.cls || '')} • แตะเพื่อคุย</small></span><span class="g"></span></button>`).join('')
+      body.innerHTML = list.length ? list.map((p) => `<button type="button" class="who" data-id="${esc(p.id)}"><span class="av">${avatar(p.avatar)}</span><span style="flex:1"><b>${esc(p.name)}</b><br><small style="opacity:.75">${esc(p.at || '🟢 ออนไลน์')} • แตะเพื่อคุย</small></span><span class="g"></span></button>`).join('')
         : '<div class="note">ยังไม่มีเพื่อนออนไลน์</div>';
       body.querySelectorAll('.who').forEach((w) => w.onclick = () => { const p = online[w.dataset.id]; names[w.dataset.id] = p ? p.name : ''; view = dmRoom(me.id, w.dataset.id); render(); });
       return;
@@ -141,6 +141,30 @@
     } catch (e) { /* ยังไม่ได้รัน sql/04_chat.sql — ใช้แชทสดอย่างเดียว */ }
   }
 
+
+  // ป้ายไฟวิ่ง: ประกาศคนเข้าเกม/เข้าระบบ
+  let tq = [], tbusy = false;
+  function ticker(text) {
+    if (!text) return;
+    tq.push(String(text).slice(0, 80)); if (tq.length > 6) tq.shift();
+    if (!tbusy) nextTick();
+  }
+  function nextTick() {
+    let bar = $('sq-ticker');
+    if (!bar) {
+      const s = document.createElement('style');
+      s.textContent = '#sq-ticker{position:fixed;left:0;right:0;top:0;z-index:1300;height:28px;overflow:hidden;background:linear-gradient(90deg,#1e1b4b,#4c1d95);color:#fde68a;font-weight:800;font-size:14px;line-height:28px;white-space:nowrap;border-bottom:2px solid #fbbf24;display:none}#sq-ticker span{display:inline-block;padding-left:100%;animation:sqtick var(--d,10s) linear forwards;text-shadow:0 0 6px rgba(251,191,36,.7)}@keyframes sqtick{to{transform:translateX(-100%)}}';
+      document.head.appendChild(s);
+      bar = document.createElement('div'); bar.id = 'sq-ticker'; document.body.appendChild(bar);
+    }
+    const t = tq.shift();
+    if (!t) { tbusy = false; bar.style.display = 'none'; return; }
+    tbusy = true; bar.style.display = 'block';
+    const dur = Math.max(7, Math.min(16, 6 + t.length * .22));
+    bar.innerHTML = '<span></span>'; const sp = bar.firstChild; sp.textContent = '📢 ' + t; sp.style.setProperty('--d', dur + 's');
+    setTimeout(nextTick, dur * 1000 + 200);
+  }
+
   function connect() {
     ch = db().channel('sq-chat-main', { config: { broadcast: { self: false }, presence: { key: String(me.id) } } });
     ch.on('presence', { event: 'sync' }, () => {
@@ -149,8 +173,13 @@
       render();
     });
     ch.on('broadcast', { event: 'msg' }, ({ payload }) => addMsg(payload));
+    ch.on('broadcast', { event: 'announce' }, ({ payload }) => ticker(payload && payload.text));
     ch.subscribe(async (s) => {
-      if (s === 'SUBSCRIBED') await ch.track({ id: String(me.id), name: myName(), avatar: me.avatar_image || '🧒', cls: me.class_room || '' });
+      if (s === 'SUBSCRIBED') {
+        await ch.track({ id: String(me.id), name: myName(), avatar: me.avatar_image || '🧒', cls: me.class_room || '', at: '🏠 หน้าหลัก' });
+        try { if (!sessionStorage.getItem('sq_login_ann')) { sessionStorage.setItem('sq_login_ann', '1'); ch.send({ type: 'broadcast', event: 'announce', payload: { text: '👋 ' + myName() + ' เข้าสู่ระบบ' } }); } } catch (e) { }
+      }
+      try { if (!sessionStorage.getItem('sq_login_ann')) { sessionStorage.setItem('sq_login_ann', '1'); ch.send({ type: 'broadcast', event: 'announce', payload: { text: '👋 ' + myName() + ' เข้าสู่ระบบ' } }); } } catch (e) { }
     });
   }
 
