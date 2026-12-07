@@ -33,18 +33,48 @@ function sqItemApplies(item, gameId) {
 // ---------------------------------------------------------------
 const SQ_CLASS_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45];
 const SQ_BONUS_CAP = 80; // โบนัส EXP / เหรียญ รวมจากสาย + ไอเทม ไม่เกิน +80%
+// ผลแบบใหม่ (ใช้ได้ทุกเกม/ทุกหน้า ไม่ผูกกับเกมใดเกมหนึ่ง) cap = เพดานรวมจากสาย + ไอเทม (%)
+const SQ_FX = {
+    ENERGY_SAVE: { cap: 50, icon: '⚡', th: 'ประหยัดพลังงาน', txt: v => 'ใช้พลังงานต่อเกมน้อยลง ' + v + '%' },
+    ENERGY_REGEN: { cap: 100, icon: '🔋', th: 'ฟื้นพลังงานเร็ว', txt: v => 'พลังงานฟื้นเร็วขึ้น ' + v + '%' },
+    LUCK_COIN: { cap: 50, icon: '🍀', th: 'โชคลาภ', txt: v => 'มีโอกาส ' + v + '% ที่เหรียญจากเกมคูณ 2' },
+    LUCK_EXP: { cap: 50, icon: '✨', th: 'โชค EXP', txt: v => 'มีโอกาส ' + v + '% ที่ EXP จากเกมคูณ 2' },
+    GACHA_LUCK: { cap: 60, icon: '🎰', th: 'โชคกล่องสุ่ม', txt: v => 'เพิ่มโอกาสได้ของระดับสูงจากกล่องสุ่ม ' + v + '%' },
+    GACHA_DISC: { cap: 40, icon: '🏷️', th: 'ส่วนลดกล่องสุ่ม', txt: v => 'กล่องสุ่มถูกลง ' + v + '%' },
+    SHOP_DISC: { cap: 30, icon: '🛒', th: 'ส่วนลดร้านค้า', txt: v => 'ของในร้านถูกลง ' + v + '%' }
+};
+// คำอธิบายผลของไอเทมเป็นภาษาไทย (ใช้โชว์ในร้านค้า)
+function sqFxText(raw) {
+    const p = sqParseEffect(raw), f = SQ_FX[p.code];
+    if (f && p.value > 0) return f.icon + ' ' + f.txt(p.value);
+    return '';
+}
+// เปอร์เซ็นต์รวมของผลหนึ่งอย่าง = ไอเทมที่สวมใส่ + โบนัสสายตัวละคร (ไม่เกินเพดาน)
+function sqBonusPct(code, st) {
+    let pct = 0;
+    try {
+        st = st || JSON.parse(localStorage.getItem('schoolquest_student'));
+        pct += (sqClassBonus(st).fx || {})[code] || 0;
+        ((st && st.equipped_items) || []).forEach(it => {
+            const p = sqParseEffect(it.effect);
+            if (p.code === code && p.value > 0 && sqItemApplies(it)) pct += p.value;
+        });
+    } catch (e) { }
+    const cap = (SQ_FX[code] && SQ_FX[code].cap) || 100;
+    return Math.max(0, Math.min(cap, pct));
+}
 const SQ_CLASSES = {
-    'นักรบ': { exp: 2, shield: 10 },
-    'หมอสมุนไพร': { exp: 2, shield: 5 },
-    'นักเวลา': { coin: 2, time: 10 },
-    'นักล่าสมบัติ': { coin: 3 },
-    'จอมเวท': { exp: 3 },
-    'นักธนู': { exp: 1.5, coin: 1.5 },
-    'นักประดิษฐ์': { exp: 1, time: 5, shield: 20 },
-    'จอมยุทธ์มังกร': { exp: 2.5, coin: 2.5, shield: 10, time: 20 }
+    'นักรบ': { exp: 2, shield: 10, ENERGY_SAVE: 2 },
+    'หมอสมุนไพร': { exp: 2, shield: 5, ENERGY_REGEN: 5 },
+    'นักเวลา': { coin: 2, time: 10, ENERGY_REGEN: 4 },
+    'นักล่าสมบัติ': { coin: 3, LUCK_COIN: 2, GACHA_LUCK: 3 },
+    'จอมเวท': { exp: 3, LUCK_EXP: 2.5 },
+    'นักธนู': { exp: 1.5, coin: 1.5, SHOP_DISC: 1.5 },
+    'นักประดิษฐ์': { exp: 1, time: 5, shield: 20, ENERGY_SAVE: 3 },
+    'จอมยุทธ์มังกร': { exp: 2.5, coin: 2.5, shield: 10, time: 20, ENERGY_SAVE: 1.5, LUCK_COIN: 1.5, GACHA_LUCK: 2, SHOP_DISC: 1 }
 };
 function sqClassBonus(st) {
-    const out = { exp: 0, coin: 0, shield: false, time: false, tier: 0, cls: '' };
+    const out = { exp: 0, coin: 0, shield: false, time: false, tier: 0, cls: '', fx: {} };
     try {
         st = st || JSON.parse(localStorage.getItem('schoolquest_student'));
         const cls = st && st.character_class, def = SQ_CLASSES[cls];
@@ -55,6 +85,7 @@ function sqClassBonus(st) {
         out.exp = (def.exp || 0) * tier; out.coin = (def.coin || 0) * tier;
         out.shield = !!def.shield && lv >= def.shield;
         out.time = !!def.time && lv >= def.time;
+        Object.keys(SQ_FX).forEach(k => { if (def[k]) out.fx[k] = def[k] * tier; });
     } catch (e) { }
     return out;
 }
@@ -68,7 +99,11 @@ function sqCoinMul() {
             if (p.code === 'COIN_BONUS' && p.value > 0 && sqItemApplies(it)) pct += p.value;
         });
     } catch (e) { }
-    return 1 + Math.min(SQ_BONUS_CAP, pct) / 100;
+    let mul = 1 + Math.min(SQ_BONUS_CAP, pct) / 100;
+    // โชคลาภ: มีโอกาสที่เหรียญคูณ 2
+    window.sqLuckyCoin = Math.random() * 100 < sqBonusPct('LUCK_COIN');
+    if (window.sqLuckyCoin) mul *= 2;
+    return mul;
 }
 function applyItems(gameId, effects) {
     let student = null;
@@ -183,8 +218,10 @@ async function sqAwardRewards(client, studentId, realGameId, score, subjectField
         const { data: g } = await client.from('games').select('reward_xp_multiplier, reward_coin_divisor').eq('id', realGameId).maybeSingle();
         if (g) { xpMultiplier = Number(g.reward_xp_multiplier) || 1; coinDivisor = Number(g.reward_coin_divisor) || 10; }
     } catch (e) { }
-    const earnedXP = Math.round((Number(score) || 0) * xpMultiplier * sqLevelInfo().xpMul);
+    const luckyXp = Math.random() * 100 < sqBonusPct('LUCK_EXP');
+    const earnedXP = Math.round((Number(score) || 0) * xpMultiplier * sqLevelInfo().xpMul * (luckyXp ? 2 : 1));
     const earnedCoins = Math.floor((Number(score) || 0) / coinDivisor * sqCoinMul());
+    const luckyCoin = !!window.sqLuckyCoin;
     const { data: st, error } = await client.from('students').select('*').eq('id', studentId).single();
     if (error) throw error;
     const upd = { xp: (st.xp || 0) + earnedXP, coins: (st.coins || 0) + earnedCoins };
@@ -195,5 +232,5 @@ async function sqAwardRewards(client, studentId, realGameId, score, subjectField
         const local = JSON.parse(localStorage.getItem('schoolquest_student') || 'null');
         if (local && local.id === studentId) localStorage.setItem('schoolquest_student', JSON.stringify(Object.assign(local, upd)));
     } catch (e) { }
-    return { xp: earnedXP, coins: earnedCoins };
+    return { xp: earnedXP, coins: earnedCoins, luckyXp, luckyCoin };
 }

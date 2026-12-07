@@ -9,11 +9,22 @@
     HP_50: ALL_TIME.filter(x => x !== 'tactics'),
     EXP_BONUS: ALL_TIME
   };
+  // ผลแบบใหม่ที่ใช้ได้ทุกเกม (ไม่ต้องเลือกเกม) ต้องใส่ค่าเป็น %
+  const GLOBAL = { COIN_BONUS: 1, ENERGY_SAVE: 1, ENERGY_REGEN: 1, LUCK_COIN: 1, LUCK_EXP: 1, GACHA_LUCK: 1, GACHA_DISC: 1, SHOP_DISC: 1 };
+  const VALUED = Object.assign({ EXP_BONUS: 1 }, GLOBAL);
   const FX = [
     ['', '— ไม่มีความสามารถพิเศษ —', ''],
     ['TIME_20', '⏱️ ช่วยเรื่องเวลา', 'แต่ละเกมแปลต่างกัน: เพิ่มเวลา / ช้าลง 20% / แสดงใบ้'],
     ['HP_50', '❤️ ช่วยชีวิต', 'เพิ่มหัวใจ / โล่ / ตอบผิดได้ฟรี / โบนัสต่อข้อ ตามเกม'],
-    ['EXP_BONUS', '⭐ โบนัส EXP', 'เพิ่ม EXP ที่ได้ตอนจบเกม (ใส่เปอร์เซ็นต์)']
+    ['EXP_BONUS', '⭐ โบนัส EXP', 'เพิ่ม EXP ที่ได้ตอนจบเกม (ใส่เปอร์เซ็นต์)'],
+    ['COIN_BONUS', '🪙 โบนัสเหรียญ', 'เพิ่มเหรียญที่ได้ตอนจบเกม (ใส่เปอร์เซ็นต์ เพดานรวม 80%)'],
+    ['ENERGY_SAVE', '⚡ ประหยัดพลังงาน', 'ลดพลังงานที่ใช้ต่อเกม (เปอร์เซ็นต์ เพดานรวม 50%)'],
+    ['ENERGY_REGEN', '🔋 ฟื้นพลังงานเร็ว', 'พลังงานฟื้นเร็วขึ้น (เปอร์เซ็นต์ เพดานรวม 100%)'],
+    ['LUCK_COIN', '🍀 โชคลาภ', 'มีโอกาสที่เหรียญจากเกมคูณ 2 (เปอร์เซ็นต์ เพดานรวม 50%)'],
+    ['LUCK_EXP', '✨ โชค EXP', 'มีโอกาสที่ EXP จากเกมคูณ 2 (เปอร์เซ็นต์ เพดานรวม 50%) ใช้กับเกมที่ให้รางวัลผ่านศูนย์กลาง'],
+    ['GACHA_LUCK', '🎰 โชคกล่องสุ่ม', 'เพิ่มโอกาสได้ของระดับสูงจากกล่องสุ่ม (เปอร์เซ็นต์ เพดานรวม 60%)'],
+    ['GACHA_DISC', '🏷️ ส่วนลดกล่องสุ่ม', 'กล่องสุ่มถูกลง (เปอร์เซ็นต์ เพดานรวม 40%)'],
+    ['SHOP_DISC', '🛒 ส่วนลดร้านค้า', 'ของในร้านถูกลง (เปอร์เซ็นต์ เพดานรวม 30%)']
   ];
   let games = [], built = false;
   const $ = id => document.getElementById(id);
@@ -26,7 +37,8 @@
   }
   function compose() {
     const code = $('ifx-code').value, val = Number($('ifx-val').value) || 0;
-    $('ifx-valwrap').style.display = code === 'EXP_BONUS' ? 'block' : 'none';
+    $('ifx-valwrap').style.display = VALUED[code] ? 'block' : 'none';
+    const gbox = $('ifx-games'); if (gbox) { gbox.style.display = GLOBAL[code] ? 'none' : ''; if (gbox.previousElementSibling) gbox.previousElementSibling.style.display = GLOBAL[code] ? 'none' : ''; }
     const ok = SUPPORT[code] || [];
     document.querySelectorAll('#ifx-games input').forEach(cb => {
       const sup = !code || ok.includes(norm(cb.value));
@@ -36,8 +48,8 @@
     $('ifx-hint').textContent = (FX.find(f => f[0] === code) || [])[2] || '';
     const picked = Array.from(document.querySelectorAll('#ifx-games input:checked')).map(x => x.value);
     let s = code;
-    if (code === 'EXP_BONUS') s += ':' + (val || 10);
-    if (code && picked.length) s += '@' + picked.join(',');
+    if (VALUED[code]) s += ':' + (val || 10);
+    if (code && picked.length && !GLOBAL[code]) s += '@' + picked.join(',');
     $('item-effect').value = s;
     if ($('item-target-game')) $('item-target-game').value = '';
   }

@@ -40,7 +40,11 @@
   function levelCfg() { return Object.assign({}, LEVEL_DEFAULT, S.level || {}); }
 
   // สายฟ้าฟื้นเอง: เพิ่มครั้งละกี่หน่วย ทุกกี่นาที
-  window.sqEnergyRegen = function () { const L = levelCfg(); return { amt: Math.max(1, Number(L.regenAmount) || 2), min: Math.max(1, Number(L.regenMinutes) || 5) }; };
+  window.sqEnergyRegen = function () {
+    const L = levelCfg(); let min = Math.max(1, Number(L.regenMinutes) || 5);
+    try { if (typeof sqBonusPct === 'function') min = Math.max(1, Math.round(min * 100 / (100 + sqBonusPct('ENERGY_REGEN')))); } catch (e) { }
+    return { amt: Math.max(1, Number(L.regenAmount) || 2), min };
+  };
 
   // สายฟ้าต่อเกมตามเลเวล (หน้า dashboard เรียกใช้)
   window.sqEnergyCostFromSettings = function (xp) {
@@ -48,7 +52,9 @@
     let x = Number(xp) || 0, lv = 1, need = 500, acc = 0;
     while (x >= acc + need) { acc += need; lv++; need = Math.floor(need * 1.2); }
     const tier = Math.min(L.maxTier, Math.floor((lv - 1) / Math.max(1, L.tierEvery)));
-    return Math.max(0, Math.round(L.baseEnergy + tier * L.energyStep));
+    const base = Math.max(0, Math.round(L.baseEnergy + tier * L.energyStep));
+    try { if (base > 0 && typeof sqBonusPct === 'function') return Math.max(1, Math.round(base * (100 - sqBonusPct('ENERGY_SAVE')) / 100)); } catch (e) { }
+    return base;
   };
 
 
@@ -106,9 +112,10 @@
     return { ids: new Set(picks), discount: W.discount || 20, ends: new Date(ws.getTime() + 7 * 864e5) };
   };
   window.sqPrice = function (item, deal) {
-    const base = Number(item.price_coins) || 0;
-    if (deal && deal.ids.has(String(item.id))) return Math.max(0, Math.round(base * (100 - deal.discount) / 100));
-    return base;
+    let price = Number(item.price_coins) || 0;
+    if (deal && deal.ids.has(String(item.id))) price = Math.max(0, Math.round(price * (100 - deal.discount) / 100));
+    try { if (price > 0 && typeof sqBonusPct === 'function') price = Math.max(1, Math.round(price * (100 - sqBonusPct('SHOP_DISC')) / 100)); } catch (e) { }
+    return price;
   };
 
   // ---------------------------------------------------------------
@@ -149,7 +156,20 @@
     return p < 1500 ? 'common' : p < 4500 ? 'rare' : p < 13000 ? 'epic' : 'legendary';
   }
   window.sqRarityOf = rarityOf; window.sqRarityInfo = RARITY;
+  // โชคกล่องสุ่ม: ขยายน้ำหนักของระดับที่สูงขึ้น (สำคัญ x1, ชั้นสูง x2, แรไอเทม x3 ของค่าโชค)
+  function luckOdds(odds) {
+    let L = 0; try { if (typeof sqBonusPct === 'function') L = sqBonusPct('GACHA_LUCK') / 100; } catch (e) { }
+    const f = { common: 1, rare: 1 + L, epic: 1 + 2 * L, legendary: 1 + 3 * L }, o = {};
+    Object.keys(f).forEach(k => { o[k] = (Number(odds[k]) || 0) * f[k]; });
+    return o;
+  }
+  function boxPrice(b) {
+    let p = Number(b.price) || 0;
+    try { if (p > 0 && typeof sqBonusPct === 'function') p = Math.max(1, Math.round(p * (100 - sqBonusPct('GACHA_DISC')) / 100)); } catch (e) { }
+    return p;
+  }
   function rollRarity(odds) {
+    odds = luckOdds(odds);
     const keys = ['legendary', 'epic', 'rare', 'common'];
     const total = keys.reduce((a, k) => a + (Number(odds[k]) || 0), 0) || 100;
     let r = Math.random() * total;
@@ -182,7 +202,7 @@
           <div class="flex items-center gap-2 text-[11px]"><span class="w-16 font-bold ${RARITY[k].text}">${RARITY[k].th}</span>
             <span class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden"><span class="block h-full bg-gradient-to-r ${k === 'legendary' ? 'from-amber-400 to-yellow-300' : k === 'epic' ? 'from-purple-500 to-fuchsia-400' : k === 'rare' ? 'from-sky-500 to-cyan-400' : 'from-slate-400 to-slate-300'}" style="width:${Math.min(100, Number(b.odds[k]) || 0)}%"></span></span>
             <span class="w-10 text-right font-bold text-slate-600">${Number(b.odds[k]) || 0}%</span></div>`).join('')}</div>
-        <button onclick="sqOpenBox(${i})" class="mt-3 w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black shadow active:scale-95">เปิด · 🪙 ${Number(b.price).toLocaleString()}</button>
+        <button onclick="sqOpenBox(${i})" class="mt-3 w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black shadow active:scale-95">เปิด · 🪙 ${boxPrice(b).toLocaleString()}</button>
       </div>`).join('')}</div>
       <p class="text-[11px] text-slate-400 text-center mt-3">ถ้าได้ของที่มีอยู่แล้ว จะได้เหรียญคืนครึ่งหนึ่งของราคากล่อง</p>`;
   }
@@ -198,7 +218,7 @@
   window.sqOpenBox = async function (i) {
     if (opening) return;
     const st = me(); const b = boxes()[i]; if (!st || !b) return;
-    const price = Number(b.price) || 0;
+    const price = boxPrice(b);
     if ((st.coins || 0) < price) { alert(`🪙 เหรียญไม่พอ ต้องใช้ ${price.toLocaleString()} เหรียญ\nไปเล่นเกมเก็บเหรียญก่อนนะ`); return; }
     if (!confirm(`เปิด "${b.name}" ใช้ ${price.toLocaleString()} เหรียญ?`)) return;
     opening = true;

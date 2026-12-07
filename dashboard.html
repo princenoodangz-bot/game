@@ -1207,10 +1207,11 @@
                 container.innerHTML += `
                 <div class="bg-gradient-to-b ${RR.bg || 'from-white to-white'} rounded-2xl shadow-sm border border-slate-100 ${rk !== 'common' ? 'ring-2 ' + (RR.ring || '') : ''} ${rk === 'legendary' ? 'shadow-lg shadow-amber-200' : ''} p-3 flex flex-col items-center text-center relative overflow-hidden transition-transform hover:scale-105">
                     <span class="absolute top-2 left-2 bg-blue-50 text-blue-500 text-[8px] font-bold px-2 py-0.5 rounded-md">${typeName}</span>
-                    ${onSale ? `<span class="absolute top-2 right-2 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-md shadow">ลด ${weeklyDeal.discount}%</span>` : ''}
+                    ${onSale ? `<span class="absolute top-2 right-2 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-md shadow">ลด ${Math.round((1 - item._price / (Number(item.price_coins) || 1)) * 100)}%</span>` : ''}
                     <div class="h-24 w-full flex items-center justify-center mt-5 mb-2">${iconHtml}</div>
                     <h4 class="text-[12px] font-bold text-slate-800 line-clamp-1 w-full leading-tight">${item.item_name}</h4>
                     <p class="text-[9px] text-slate-400 mt-0.5 line-clamp-1 h-3 mb-1">${item.description || ''}</p>
+                    ${(window.sqFxText && window.sqFxText(item.item_effect)) ? `<p class="text-[9px] text-indigo-500 font-bold leading-tight mb-1">${window.sqFxText(item.item_effect)}</p>` : ''}
                     <span class="text-[9px] font-black ${RR.text || ''} mb-1">${RLABEL[rk][0]} ${RLABEL[rk][1]}</span>
                     ${buttonHtml}
                 </div>
@@ -2307,6 +2308,7 @@
                     if (cb.coin) parts.push('เหรียญ +' + cb.coin + '%');
                     if (cb.shield) parts.push('🛡️');
                     if (cb.time) parts.push('⏱️');
+                    if (typeof SQ_FX !== 'undefined') Object.keys(cb.fx || {}).forEach(k => { if (cb.fx[k]) parts.push(SQ_FX[k].icon + Math.round(cb.fx[k] * 10) / 10 + '%'); });
                     if (parts.length) cbTxt = ' · ' + parts.join(' ');
                 }
             } catch (e) { }
