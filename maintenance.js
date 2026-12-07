@@ -48,6 +48,104 @@
     '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
     ':': ['0', '1', '0', '0', '0', '1', '0']
   };
+  // ---------- ฉากการ์ตูนพิกเซลต่อสู้ (เปลี่ยนทุก 10 วิ) ----------
+  var SCENES = ['sword', 'bow', 'laser', 'magic', 'box', 'cat'];
+  var CHIBI = ['.hhhhh.', 'hsksksh', '.sssss.', '.bbbbb.', 'sbbbbbs', '.bbbbb.', '.l...l.', '.l...l.'];
+  var PALS = [
+    [{ h: '#3b2314', s: '#fcd7b0', b: '#3b82f6', l: '#1e3a8a' }, { h: '#7f1d1d', s: '#fcd7b0', b: '#ef4444', l: '#7f1d1d' }],
+    [{ h: '#facc15', s: '#fde0c2', b: '#10b981', l: '#065f46' }, { h: '#111827', s: '#fcd7b0', b: '#a855f7', l: '#581c87' }],
+    [{ h: '#f472b6', s: '#fde0c2', b: '#f59e0b', l: '#92400e' }, { h: '#38bdf8', s: '#fcd7b0', b: '#64748b', l: '#1e293b' }]
+  ];
+  var CAT = [['.......c.c', 't......ccc', 'tccccccckc', '.ccccccccc', '.c.c...c.c', '.c.c...c.c'], ['.......c.c', 't......ccc', 'tccccccckc', '.ccccccccc', 'c.c...c.c.', 'c.c...c.c.']];
+  var MOUSE = [['....m.', 'pmmmmk', '.mmmmm', '.m..m.'], ['....m.', 'pmmmmk', '.mmmmm', 'm..m..']];
+  var HEART = ['.r.r.', 'rrrrr', '.rrr.', '..r..'];
+  function spr(c, cell, g, x, y, flip, pal, tint) {
+    for (var r = 0; r < g.length; r++) for (var q = 0; q < g[r].length; q++) {
+      var ch = g[r][flip ? g[r].length - 1 - q : q]; if (ch === '.') continue;
+      c.fillStyle = tint || (ch === 'k' ? '#111827' : pal[ch] || '#fff');
+      c.fillRect(Math.round(x + q) * cell, Math.round(y + r) * cell, cell, cell);
+    }
+  }
+  function cr(c, cell, x, y, col, w, h) { c.fillStyle = col; c.fillRect(Math.round(x) * cell, Math.round(y) * cell, (w || 1) * cell, (h || 1) * cell); }
+  function burst(c, cell, cx, cy, a, cols) {
+    var prev = c.globalAlpha; c.globalAlpha = prev * Math.max(0, 1 - a * 0.9);
+    var D = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]], r = 1 + a * 4;
+    D.forEach(function (d, i) { cr(c, cell, cx + d[0] * r, cy + d[1] * r, cols[i % cols.length]); });
+    if (a < 0.45) { cr(c, cell, cx - 1, cy, '#fff', 3, 1); cr(c, cell, cx, cy - 1, '#fff', 1, 3); }
+    c.globalAlpha = prev;
+  }
+  function weapon(c, cell, k, x, dir, strike, shotArrow) {
+    var hx = dir > 0 ? x + 7 : x - 1, hy = 9, j;
+    if (k === 'sword') {
+      if (strike) { for (j = 1; j <= 4; j++) cr(c, cell, hx + dir * j, hy, '#e2e8f0'); cr(c, cell, hx + dir * 4, hy, '#fff'); cr(c, cell, hx, hy - 1, '#f59e0b', 1, 3); }
+      else { for (j = 1; j <= 4; j++) cr(c, cell, hx, hy - j, '#e2e8f0'); cr(c, cell, hx - 1, hy, '#f59e0b', 3, 1); }
+    } else if (k === 'box') {
+      var gx = hx + (strike ? dir * 2 : 0); cr(c, cell, dir > 0 ? gx : gx - 1, hy - 1, '#ef4444', 2, 2);
+      cr(c, cell, dir > 0 ? x - 2 : x + 7, hy, '#ef4444', 2, 2);
+    } else if (k === 'bow') {
+      cr(c, cell, hx + dir * 2, hy - 2, '#a16207'); cr(c, cell, hx + dir, hy - 1, '#a16207'); cr(c, cell, hx, hy, '#a16207');
+      cr(c, cell, hx + dir, hy + 1, '#a16207'); cr(c, cell, hx + dir * 2, hy + 2, '#a16207');
+      cr(c, cell, hx + dir * 2, hy - 1, '#e5e7eb', 1, 3);
+      if (shotArrow) { cr(c, cell, hx - (dir < 0 ? 0 : 0), hy, '#92400e'); cr(c, cell, hx + dir, hy, '#92400e'); cr(c, cell, hx + dir * 2, hy, '#fff'); }
+    } else if (k === 'laser') {
+      for (j = 0; j < 3; j++) cr(c, cell, hx + dir * j, hy, '#94a3b8'); cr(c, cell, hx, hy + 1, '#64748b');
+      if (strike) cr(c, cell, hx + dir * 3, hy, '#67e8f9');
+    } else if (k === 'magic') {
+      for (j = -4; j <= 3; j++) cr(c, cell, hx, hy + j, '#92400e');
+      cr(c, cell, hx - 1, hy - 6, strike ? '#fbbf24' : '#c084fc', 3, 2);
+    }
+  }
+  function drawFight(c, cell, k, tl, pal) {
+    var i = Math.floor(tl / 1.5), p = (tl % 1.5) / 1.5, aL = i % 2 === 0, dir = aL ? 1 : -1;
+    var melee = k === 'sword' || k === 'box', STR = 6, off, hs = melee ? 0.45 : 0.7, he = melee ? 0.72 : 0.95;
+    if (melee) off = p < 0.3 ? -p / 0.3 : p < 0.45 ? -1 + (p - 0.3) / 0.15 * (1 + STR) : p < 0.8 ? STR * (1 - (p - 0.45) / 0.35) : 0;
+    else off = p < 0.3 ? -p / 0.3 : p < 0.4 ? -1 + (p - 0.3) / 0.1 : 0;
+    var hit = p >= hs && p < he, rc = hit ? (p < hs + 0.08 ? 2 : 1) : 0;
+    var xL, xR;
+    // ผู้โจมตีขยับเข้าหาคู่ต่อสู้ ผู้ป้องกันถูกผลักถอยหลัง
+    if (aL) { xL = 6 + Math.round(off); xR = 26 + rc; } else { xR = 26 - Math.round(off); xL = 6 - rc; }
+    var strikeNow = melee ? (p >= 0.3 && p < 0.8) : (p >= 0.3 && p < 0.4), blink = hit && Math.floor(tl * 14) % 2 === 0;
+    var shotArrow = (k === 'bow') && p < 0.3;
+    spr(c, cell, CHIBI, xL, 5, false, pal[0], (!aL && blink) ? '#fff' : null);
+    spr(c, cell, CHIBI, xR, 5, true, pal[1], (aL && blink) ? '#fff' : null);
+    weapon(c, cell, k, xL, 1, aL && strikeNow, aL && shotArrow); weapon(c, cell, k, xR, -1, !aL && strikeNow, !aL && shotArrow);
+    // กระสุน
+    if (!melee && p >= 0.3 && p < 0.7) {
+      var f = (p - 0.3) / 0.4, hx = dir > 0 ? xL + 10 : xR - 4, ex = dir > 0 ? 25 : 13, bx = hx + (ex - hx) * f, j;
+      if (k === 'bow') { for (j = 0; j < 3; j++) cr(c, cell, bx + dir * j, 9, j === 2 ? '#fff' : '#92400e'); }
+      else if (k === 'laser') { cr(c, cell, bx - dir * 2, 9, '#0e7490'); cr(c, cell, bx - dir, 9, '#22d3ee'); cr(c, cell, bx, 9, '#fff'); cr(c, cell, bx + dir, 9, '#22d3ee'); }
+      else { cr(c, cell, bx, 8, '#fb923c', 2, 2); cr(c, cell, bx + (dir > 0 ? 0 : 0) + 0.5, 8.5, '#fde047'); cr(c, cell, bx - dir * 2, 9, '#ef4444'); cr(c, cell, bx - dir * 3, 9, '#7f1d1d'); }
+    }
+    if (hit) {
+      var a = (p - hs) / (he - hs), cx = melee ? (dir > 0 ? 25 : 13) : (dir > 0 ? 26 : 12);
+      burst(c, cell, cx, 9, a, k === 'laser' ? ['#22d3ee', '#fff'] : k === 'magic' ? ['#fb923c', '#fde047', '#ef4444'] : ['#fde047', '#fff', '#fb923c']);
+      var dx = aL ? xR : xL; // ดาวหมุนเหนือหัวผู้โดน
+      cr(c, cell, dx + 3 + Math.round(2 * Math.cos(tl * 12)), 3 + Math.round(Math.sin(tl * 12)), '#fde047');
+      cr(c, cell, dx + 3 - Math.round(2 * Math.cos(tl * 12)), 3 - Math.round(Math.sin(tl * 12)), '#fff');
+    }
+  }
+  function drawCat(c, cell, tl) {
+    var span = 39 + 22, mx = (tl * 10) % span - 6, fr = Math.floor(tl / 0.12) % 2;
+    var cx = mx - 12 - Math.round(2 * Math.sin(tl * 3)), hopM = -Math.abs(Math.round(1.5 * Math.sin(tl * 14))), hopC = -Math.abs(Math.round(1.5 * Math.sin(tl * 14 + 1.2)));
+    spr(c, cell, MOUSE[fr], mx, 9 + hopM, false, { m: '#cbd5e1', p: '#f9a8d4' });
+    spr(c, cell, CAT[fr], cx, 7 + hopC, false, { c: '#fb923c', t: '#f97316' });
+    if (fr) { cr(c, cell, cx - 2, 12, '#94a3b8'); cr(c, cell, cx - 4, 11, 'rgba(148,163,184,.6)'); }
+    var hp = (tl % 1.6) / 1.6, pa = c.globalAlpha; c.globalAlpha = pa * (1 - hp);
+    spr(c, cell, HEART, cx + 6, 3 - Math.round(hp * 3), false, { r: '#f472b6' }); c.globalAlpha = pa;
+  }
+  function pxScene(now) {
+    var P = px; if (!P || !P.sc) return;
+    var c = P.sc.getContext('2d'), cell = P.cell, slot = Math.floor(now / 10000), n;
+    if (P.slot !== slot) { P.slot = slot; do { n = Math.floor(Math.random() * SCENES.length); } while (n === P.scene); P.scene = n; P.pal = PALS[Math.floor(Math.random() * PALS.length)]; }
+    var tl = (now - slot * 10000) / 1000, k = SCENES[P.scene];
+    c.clearRect(0, 0, P.sc.width, P.sc.height);
+    c.globalAlpha = 1;
+    cr(c, cell, 0, 13, '#4f46e5', P.cols, 1); cr(c, cell, 0, 14, '#312e81', P.cols, 1);
+    for (var g = 0; g < P.cols; g += 4) cr(c, cell, ((g - Math.floor(tl * (k === 'cat' ? 10 : 0))) % P.cols + P.cols) % P.cols, 14, '#6366f1');
+    c.globalAlpha = Math.max(0, Math.min(1, tl / 0.25, (10 - tl) / 0.25));
+    if (k === 'cat') drawCat(c, cell, tl); else drawFight(c, cell, k, tl, P.pal);
+    c.globalAlpha = 1;
+  }
   var px = null; // สถานะแอนิเมชันพิกเซล
   function pxStop() { if (px && px.raf) cancelAnimationFrame(px.raf); px = null; }
   function pxBuild(host) {
@@ -56,9 +154,12 @@
     var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
     cv.style.cssText = 'width:' + cw + 'px;height:' + ch + 'px;image-rendering:pixelated;max-width:100%';
     host.appendChild(cv);
+    var sc = document.createElement('canvas'); sc.width = cw; sc.height = cell * 15;
+    sc.style.cssText = 'width:' + cw + 'px;height:' + (cell * 15) + 'px;image-rendering:pixelated;max-width:100%;display:block;margin:8px auto 0';
+    host.appendChild(sc);
     var stars = []; for (var i = 0; i < 30; i++) stars.push({ x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * 12), ph: Math.random() * 6.28, sp: 1 + Math.random() * 2 });
-    px = { cv: cv, ctx: cv.getContext('2d'), cell: cell, cols: cols, chars: [], lit: {}, parts: [], end: 0, start: 0, stars: stars, raf: 0, last: 0 };
-    var loop = function (t) { if (!px) return; pxDraw(t); px.raf = requestAnimationFrame(loop); };
+    px = { sc: sc, slot: -1, scene: -1, pal: PALS[0], cv: cv, ctx: cv.getContext('2d'), cell: cell, cols: cols, chars: [], lit: {}, parts: [], end: 0, start: 0, stars: stars, raf: 0, last: 0 };
+    var loop = function (t) { if (!px) return; pxDraw(t); pxScene(Date.now()); px.raf = requestAnimationFrame(loop); };
     px.raf = requestAnimationFrame(loop);
   }
   function pxOffsets(chars) { var o = [], x = 0; chars.forEach(function (c) { o.push(x); x += FONT[c][0].length + 1; }); return o; }
