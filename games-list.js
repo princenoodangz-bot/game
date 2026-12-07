@@ -34,4 +34,6 @@ const GAMES = [
     subject:'ภาษาไทย', grade:'ป.5', players:1, url:'วิ่งตะลุยด่านสะกดคำ 3 มิติ.html', cover:'covers/runner.svg', score:true },
   { title:'Heart Defender: ภารกิจพิทักษ์หัวใจ', desc:'ป้องกันหัวใจจากศัตรู',
     subject:'ทั่วไป', grade:'', players:1, url:'heart_defender_game.html', cover:'covers/heart.svg', score:true },
+  { title:'ซอมสี', desc:'เกมยิงพิกเซลคณิต ป.5',
+    subject:'คณิตศาสตร์', grade:'ป.5', players:1, url:'zomcolor.html', cover:'covers/default.svg', score:true },
 ];
