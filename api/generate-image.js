@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
     }
     if (!prompt || String(prompt).trim().length < 3) return res.status(400).json({ error: 'ไม่มีคำอธิบายรูป' });
 
-    const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1').trim().slice(0, 80);
+    const modelName = String(model || process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-flare').trim().slice(0, 80);
     const isDalle = /^dall-e/i.test(modelName); // dall-e ไม่รองรับพื้นหลังโปร่งใส/รูปต้นแบบ
     const common = isDalle ? {
       model: modelName,
