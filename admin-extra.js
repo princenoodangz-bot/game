@@ -589,6 +589,15 @@
         </div>
       </div>
     </div>
+    <div class="bg-white rounded-2xl border p-3 mt-3">
+      <label class="text-sm font-bold text-slate-700">🔑 คีย์ OpenAI (สำหรับสร้างรูป)</label>
+      <div class="mt-1 flex flex-wrap items-center gap-2">
+        <input id="ai-key" type="password" autocomplete="off" placeholder="วางคีย์ที่ขึ้นต้น sk-... แล้วกดบันทึก" class="flex-1 min-w-[200px] px-3 py-2 border rounded-xl text-sm">
+        <button id="ai-key-save" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-800 text-white">💾 บันทึกคีย์</button>
+        <button id="ai-key-status" class="px-3 py-2 rounded-xl text-sm font-bold bg-white border">🔍 ตรวจสถานะ</button>
+      </div>
+      <p id="ai-key-msg" class="text-[11px] mt-1 text-slate-400">ระบบไม่แสดงคีย์กลับ · เก็บในตารางลับของฐานข้อมูล (ต้องรัน sql/05_openai_key.sql หนึ่งครั้ง) · ถ้าใส่ใน Vercel ไว้แล้ว จะใช้ของ Vercel ก่อน · ช่องว่าง + บันทึก = ลบคีย์</p>
+    </div>
     <div class="flex flex-wrap items-center gap-2 mt-4 sticky top-0 bg-slate-50 py-2 z-10">
       ${[['item', '🎒 ไอเทม'], ['skin', '🧑 ตัวละคร/สกิน'], ['game', '🎮 ปกเกม'], ['scene', '🐉 ฉากดันเจี้ยน']].map(([k, l]) => `<button data-filter="${k}" class="px-3 py-2 rounded-xl text-sm font-bold ${aiFilter === k ? 'bg-sky-500 text-white' : 'bg-white border text-slate-600'}">${l} (${counts[k]})</button>`).join('')}
       <input id="ai-search" value="${esc(aiSearch)}" placeholder="ค้นหา..." class="px-3 py-2 border rounded-xl text-sm flex-1 min-w-[120px]">
@@ -630,6 +639,8 @@
     document.querySelectorAll('[data-setref]').forEach(b => b.onclick = async () => { const r = aiRows[+b.dataset.setref]; readForm(); S.ai.skin_refs = S.ai.skin_refs || {}; S.ai.skin_refs[r.sub] = r.image; await saveSettings(); });
     document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => generateSheet(b.dataset.sheet));
     if ($('ai-itemsheet')) $('ai-itemsheet').onclick = generateItemSheet;
+    if ($('ai-key-save')) $('ai-key-save').onclick = saveOpenAiKey;
+    if ($('ai-key-status')) $('ai-key-status').onclick = checkOpenAiKey;
     if ($('ai-seed')) $('ai-seed').onclick = importStarterPack;
 
     document.querySelectorAll('[data-ver]').forEach(sel => sel.onchange = () => {
@@ -758,6 +769,36 @@
       if (data) r.versions.unshift(data);
     } catch (e) { /* ยังไม่ได้รัน SQL: ไม่มีประวัติ แต่รูปใช้ได้แล้ว */ }
     r.status = '✅ เสร็จ';
+  }
+
+  // ---- คีย์ OpenAI: บันทึก/ตรวจสถานะ (ไม่แสดงตัวคีย์กลับ) ----
+  function keyMsg(t, bad) { const m = $('ai-key-msg'); if (m) { m.textContent = t; m.className = 'text-[11px] mt-1 ' + (bad ? 'text-rose-500 font-bold' : 'text-emerald-600 font-bold'); } }
+  async function saveOpenAiKey() {
+    const cred = getCred(); if (!cred) return;
+    const k = ($('ai-key').value || '').trim();
+    if (k && !/^sk-/.test(k) && !confirm('คีย์นี้ไม่ได้ขึ้นต้นด้วย sk- ต้องการบันทึกต่อไหม?')) return;
+    if (!k && !confirm('ช่องว่างจะเป็นการลบคีย์ที่เก็บในฐานข้อมูล ต้องการลบไหม?')) return;
+    try {
+      const { data, error } = await db().rpc('sq_set_openai_key', { p_user: cred.u, p_pass: cred.p, p_key: k });
+      if (error) throw error;
+      if (data !== true) { sessionStorage.removeItem('sq_admin_cred'); throw new Error('รหัสครูไม่ถูกต้อง'); }
+      $('ai-key').value = '';
+      keyMsg(k ? '✅ บันทึกคีย์แล้ว กด "ตรวจสถานะ" เพื่อยืนยัน' : '✅ ลบคีย์แล้ว');
+    } catch (e) {
+      keyMsg('❌ ' + (/function|schema cache|does not exist/i.test(e.message || '') ? 'ยังไม่ได้รัน sql/05_openai_key.sql ใน Supabase' : e.message), true);
+    }
+  }
+  async function checkOpenAiKey() {
+    const cred = getCred(); if (!cred) return;
+    try {
+      const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cred.u, password: cred.p, action: 'keystatus' }) });
+      const out = await resp.json().catch(() => ({ error: 'เซิร์ฟเวอร์ไม่ตอบ (' + resp.status + ')' }));
+      if (resp.status === 401) sessionStorage.removeItem('sq_admin_cred');
+      if (!resp.ok) throw new Error(out.error || 'ตรวจไม่ได้');
+      if (out.env) keyMsg('✅ มีคีย์ใน Vercel แล้ว พร้อมสร้างรูป');
+      else if (out.db) keyMsg('✅ มีคีย์ในฐานข้อมูลแล้ว พร้อมสร้างรูป');
+      else keyMsg('❌ ยังไม่มีคีย์ — วางคีย์ในช่องด้านบนแล้วกดบันทึก', true);
+    } catch (e) { keyMsg('❌ ' + e.message, true); }
   }
 
   // ---- นำเข้าชุดตัวละคร/ไอเทม/สัตว์เลี้ยง/พื้นหลัง/กล่องสุ่มเริ่มต้น (เพิ่มอย่างเดียว ไม่แก้ของเดิม) ----

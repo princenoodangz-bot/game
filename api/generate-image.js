@@ -15,10 +15,22 @@ async function isTeacher(username, password) {
   return Array.isArray(rows) && rows.length > 0;
 }
 
+// อ่านคีย์ OpenAI จากตารางลับใน Supabase (ตั้งจากหน้าแอดมิน) ผ่านฟังก์ชันที่ตรวจรหัสครู
+async function dbKey(username, password) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sq_get_openai_key`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user: username, p_pass: password })
+    });
+    if (!r.ok) return '';
+    const v = await r.json().catch(() => '');
+    return typeof v === 'string' ? v.trim() : '';
+  } catch (e) { return ''; }
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'ใช้ POST เท่านั้น' });
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return res.status(500).json({ error: 'ยังไม่ได้ใส่ OPENAI_API_KEY ใน Vercel' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
@@ -26,6 +38,11 @@ module.exports = async (req, res) => {
 
   try {
     if (!(await isTeacher(username, password))) return res.status(401).json({ error: 'รหัสครูไม่ถูกต้อง' });
+    const envKey = (process.env.OPENAI_API_KEY || '').trim();
+    // ตรวจสถานะคีย์ (ไม่ส่งตัวคีย์กลับ)
+    if (action === 'keystatus') return res.status(200).json({ env: !!envKey, db: !!(await dbKey(username, password)) });
+    const key = envKey || await dbKey(username, password);
+    if (!key) return res.status(500).json({ error: 'ยังไม่ได้ตั้งคีย์ OpenAI — ใส่ในช่อง "คีย์ OpenAI" ของแท็บสร้างรูป AI' });
     // ดึงรายชื่อโมเดลรูปภาพที่บัญชี OpenAI นี้ใช้ได้
     if (action === 'models') {
       const mr = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
