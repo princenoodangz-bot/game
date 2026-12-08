@@ -1640,6 +1640,8 @@ function getTeamCount(mode) {
   if (mode === 3) return 4; // 3 ทีมละ 3 + บอทเดี่ยว 1
   return 2; // โหมด 5 คน: แดง vs น้ำเงิน
 }
+// เล่นออนไลน์ด้วยกัน (ไม่ใช่โหมดเดี่ยว): คนจริงทุกคนอยู่ทีมเดียวกัน บอทอยู่ทีมอื่น
+function isGroupMode() { return Net.mode === 'online' && Lobby.mode !== 1; }
 function getTeamCap(mode, teamIdx) {
   if (mode === 1) return 1;
   if (mode === 2) return 2;
@@ -1736,7 +1738,8 @@ function startNewGame(fromNet = null) {
 
     const usedNames = new Set();
     for (const lp of Lobby.players) {
-      const t = assignTeam(lp.team);
+      const hostLp = Lobby.players.find(x => x.isHost) || Lobby.players[0];
+      const t = assignTeam(Net.mode === 'online' && mode !== 1 ? hostLp.team : lp.team);
       const sp = map.spawns[G.players.length % map.spawns.length];
       G.players.push(createPlayerObj(lp.id, lp.name, lp.charId, t, false, sp, lp.studentLv || 1, lp.id === Net.myId ? startShield : (lp.shield || 0)));
       usedNames.add(lp.name);
@@ -1796,6 +1799,8 @@ function addMidGamePlayer(id, name, charId, studentLv = 1, shield = 0) {
     const h = G.players.filter(p => !p.isBot && p.team === t).length;
     if (h < minHumans) { minHumans = h; bestTeam = t; }
   }
+  // เล่นออนไลน์ด้วยกัน: คนที่เข้ากลางเกมอยู่ทีมเดียวกับเพื่อนคนจริง
+  if (G.mode !== 1) { const buddy = G.players.find(p => !p.isBot && !p.left); if (buddy) bestTeam = buddy.team; }
   const sp = G.map.spawns[Math.floor(Math.random() * G.map.spawns.length)];
   const np = createPlayerObj(id, name, charId, bestTeam, false, sp, studentLv, shield);
   np.invulnT = 3;
@@ -2105,7 +2110,7 @@ function updateGame(dt) {
     }
     for (const b of G.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
     G.snapT += dt;
-    if (G.snapT >= 0.1) { G.snapT = 0; sendAct(false); }
+    if (G.snapT >= 0.15) { G.snapT = 0; sendAct(false); }
     updateCamera(dt);
     return;
   }
@@ -2349,7 +2354,7 @@ function updateGame(dt) {
   // ส่ง snapshot ออนไลน์ ~10Hz แบบย่อ (ตำแหน่ง/เลือด) และส่งข้อมูลเต็มทุก 1 วินาที เพื่อลดขนาดข้อมูล
   if (Net.mode === 'online' && Net.isHost) {
     G.snapT += dt;
-    if (G.snapT >= 0.1) {
+    if (G.snapT >= 0.125) {
       G.snapT = 0;
       const full = !G.lastFullAt || G.now - G.lastFullAt >= 1;
       if (full) G.lastFullAt = G.now;
@@ -3091,7 +3096,7 @@ function handleNetMsg(msg) {
         }
       } else {
         if (!Lobby.players.some(p => p.id === msg.from) && Lobby.players.length < 10) {
-          Lobby.players.push({ id: msg.from, name: trimThaiName(msg.name, 6), charId: msg.charId || 0, team: Lobby.players.length % getTeamCount(Lobby.mode), studentLv: Math.min(60, +msg.studentLv || 1), shield: Math.min(1200, +msg.shield || 0), isHost: false });
+          Lobby.players.push({ id: msg.from, name: trimThaiName(msg.name, 6), charId: msg.charId || 0, team: (isGroupMode() && Lobby.players.length) ? Lobby.players[0].team : Lobby.players.length % getTeamCount(Lobby.mode), studentLv: Math.min(60, +msg.studentLv || 1), shield: Math.min(1200, +msg.shield || 0), isHost: false });
         }
         Net.send('lobby_sync', { Lobby });
         renderLobbyUI();
@@ -3105,7 +3110,10 @@ function handleNetMsg(msg) {
       }
     } else if (msg.type === 'lobby_upd') {
       const p = Lobby.players.find(x => x.id === msg.from);
-      if (p) { if (msg.charId !== undefined) p.charId = msg.charId; if (msg.team !== undefined) p.team = msg.team; }
+      if (p) {
+        if (msg.charId !== undefined) p.charId = msg.charId;
+        if (msg.team !== undefined) { if (isGroupMode()) Lobby.players.forEach(x => { x.team = msg.team; }); else p.team = msg.team; }
+      }
       Net.send('lobby_sync', { Lobby });
       renderLobbyUI();
     } else if (msg.type === 'act' && G && G.running) {
@@ -3471,11 +3479,18 @@ function bindUI() {
   };
 
   document.getElementById('btn-leave-lobby').onclick = leaveToMenu;
-  document.getElementById('sel-mode').onchange = e => { Lobby.mode = +e.target.value; Net.send('lobby_sync', { Lobby }); renderLobbyUI(); };
+  document.getElementById('sel-mode').onchange = e => {
+    Lobby.mode = +e.target.value;
+    const tcN = getTeamCount(Lobby.mode);
+    if (isGroupMode() && Lobby.players.length) { const t0 = Lobby.players[0].team < tcN ? Lobby.players[0].team : 0; Lobby.players.forEach(x => { x.team = t0; }); }
+    else Lobby.players.forEach((x, i) => { if (x.team >= tcN) x.team = i % tcN; });
+    Net.send('lobby_sync', { Lobby }); renderLobbyUI();
+  };
   document.getElementById('sel-bot').onchange = e => { Lobby.botDiff = e.target.value; Net.send('lobby_sync', { Lobby }); };
   document.getElementById('sel-team').onchange = e => {
     const me = Lobby.players.find(p => p.id === Net.myId);
-    if (me) me.team = +e.target.value;
+    if (isGroupMode()) Lobby.players.forEach(x => { x.team = +e.target.value; });
+    else if (me) me.team = +e.target.value;
     if (Net.isHost) Net.send('lobby_sync', { Lobby });
     else Net.send('lobby_upd', { team: +e.target.value });
     renderLobbyUI();
