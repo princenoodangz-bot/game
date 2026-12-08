@@ -2062,18 +2062,50 @@ function spawnParticles(G, x, y, color, n) {
   }
 }
 
+// เครื่องเพื่อน: ขยับตัวเองทันทีบนเครื่อง (ไม่รอหัวห้อง) แล้วค่อยปรับให้ตรงตำแหน่งจริงอย่างนุ่มนวล
+function predictMe(p, dt) {
+  if (!p.quizzing && !isShopping) { const inp = getLocalInput(); p.vx = inp.vx; p.vy = inp.vy; }
+  else { p.vx = 0; p.vy = 0; }
+  if (p.vx !== 0 || p.vy !== 0) {
+    let spd = 148 + (p.lv - 1) * 3;
+    if (hasBuff(p, 'boots')) spd *= 1.38;
+    const curTile = G.map.grid[Math.floor(p.y / TILE)]?.[Math.floor(p.x / TILE)];
+    if (curTile === 9) spd *= 0.62;
+    const nx = p.x + p.vx * spd * dt, ny = p.y + p.vy * spd * dt;
+    if (!hitsWall(G, nx, p.y, p.r)) p.x = nx;
+    if (!hitsWall(G, p.x, ny, p.r)) p.y = ny;
+    if (Math.abs(p.vx) > Math.abs(p.vy)) p.dir = p.vx > 0 ? 'right' : 'left';
+    else p.dir = p.vy > 0 ? 'down' : 'up';
+    p.animT += dt;
+    if (p.animT > 0.16) { p.animT = 0; p.frame = (p.frame + 1) % 2; }
+  }
+  const ex = p.tx - p.x, ey = p.ty - p.y, d = Math.hypot(ex, ey);
+  if (d > 80) { p.x = p.tx; p.y = p.ty; }
+  else if (p.vx === 0 && p.vy === 0) { const k = Math.min(1, dt * 6); p.x += ex * k; p.y += ey * k; }
+  else if (d > 40) { const k = Math.min(1, dt * 5); p.x += ex * k; p.y += ey * k; }
+}
+
 function updateGame(dt) {
   if (!G || !G.running) return;
   G.now += dt;
 
   // ถ้าเป็น client ออนไลน์ ให้ interpolate ตำแหน่งและส่ง input ไป host
   if (Net.mode === 'online' && !Net.isHost) {
+    const kk = Math.min(1, dt * 12);
     for (const p of G.players) {
-      p.x += (p.tx - p.x) * Math.min(1, dt * 12);
-      p.y += (p.ty - p.y) * Math.min(1, dt * 12);
+      if (p.id === Net.myId && p.alive) { predictMe(p, dt); continue; }
+      p.x += (p.tx - p.x) * kk;
+      p.y += (p.ty - p.y) * kk;
     }
+    for (const z of G.zombies) {
+      if (z.tx === undefined) continue;
+      if (Math.abs(z.tx - z.x) + Math.abs(z.ty - z.y) > 120) { z.x = z.tx; z.y = z.ty; }
+      else { z.x += (z.tx - z.x) * kk; z.y += (z.ty - z.y) * kk; }
+      if (z.hitFlash > 0) z.hitFlash -= dt;
+    }
+    for (const b of G.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
     G.snapT += dt;
-    if (G.snapT >= 0.08) { G.snapT = 0; sendAct(false); }
+    if (G.snapT >= 0.1) { G.snapT = 0; sendAct(false); }
     updateCamera(dt);
     return;
   }
@@ -2314,18 +2346,23 @@ function updateGame(dt) {
     return;
   }
 
-  // ส่ง snapshot ออนไลน์ (~10Hz กะทัดรัด <4KB)
+  // ส่ง snapshot ออนไลน์ ~10Hz แบบย่อ (ตำแหน่ง/เลือด) และส่งข้อมูลเต็มทุก 1 วินาที เพื่อลดขนาดข้อมูล
   if (Net.mode === 'online' && Net.isHost) {
     G.snapT += dt;
-    if (G.snapT >= 0.12) {
+    if (G.snapT >= 0.1) {
       G.snapT = 0;
+      const full = !G.lastFullAt || G.now - G.lastFullAt >= 1;
+      if (full) G.lastFullAt = G.now;
       Net.send('snap', {
+        f: full ? 1 : 0,
         t: Math.round(G.timeLeft),
-        p: G.players.map(p => [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1, p.inv.map(i=>[i.id,i.rarity])]),
+        p: G.players.map(p => full
+          ? [p.id, p.name, p.charId, p.team, Math.round(p.x), Math.round(p.y), p.hp, p.maxHp, p.lv, p.lives, p.alive?1:0, p.coins, p.kills, p.correct, p.score, p.quizzing?1:0, p.dir, p.frame, p.buffs.map(b=>[b.id,b.rarity,Math.ceil(b.timeLeft)]), p.studentLv || 1, p.inv.map(i=>[i.id,i.rarity])]
+          : [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.hp), p.alive?1:0, p.lives, p.quizzing?1:0, p.dir, p.frame]),
         z: G.zombies.map(z => [z.id, z.type, Math.round(z.x), Math.round(z.y), z.hp, z.maxHp, z.frame]),
         c: G.crates.map(c => [c.id, Math.round(c.x), Math.round(c.y), c.rarity, c.itemId, c.lockedBy ? 1 : 0]),
-        b: G.bullets.slice(0, 30).map(b => [Math.round(b.x), Math.round(b.y), b.team, bulletKind(b), Math.round(b.vx), Math.round(b.vy)]),
-        d: G.destroyed
+        b: G.bullets.slice(0, 24).map(b => [Math.round(b.x), Math.round(b.y), b.team, bulletKind(b), Math.round(b.vx), Math.round(b.vy)]),
+        d: full ? G.destroyed : undefined
       });
     }
   }
@@ -3104,26 +3141,43 @@ function handleNetMsg(msg) {
       G.timeLeft = msg.t;
       if (msg.d) for (const dd of msg.d) { if (G.map.grid[dd[1]]) G.map.grid[dd[1]][dd[0]] = 0; }
       for (const pd of msg.p) {
+        const short = pd.length < 20; // snapshot แบบย่อ = ตำแหน่ง/เลือด, แบบเต็ม = ครบทุกอย่าง
         let p = G.players.find(x => x.id === pd[0]);
         if (!p) {
+          if (short) continue; // รอข้อมูลเต็มรอบถัดไป (ไม่เกิน 1 วินาที)
           p = createPlayerObj(pd[0], pd[1], pd[2], pd[3], false, { x: pd[4], y: pd[5] });
           G.players.push(p);
         }
-        p.tx = pd[4]; p.ty = pd[5]; p.hp = pd[6]; p.maxHp = pd[7]; p.lv = pd[8];
-        p.lives = pd[9]; p.alive = !!pd[10]; p.coins = pd[11]; p.kills = pd[12];
-        p.correct = pd[13]; p.score = pd[14];
-        const wasQ = p.quizzing; p.quizzing = !!pd[15];
-        p.dir = pd[16]; p.frame = pd[17];
-        p.buffs = pd[18].map(b => ({ id: b[0], rarity: b[1], timeLeft: b[2] }));
-        p.studentLv = pd[19] || 1;
-        p.inv = (pd[20] || []).map(i => ({ id: i[0], rarity: i[1] }));
-        if (p.id === Net.myId && wasQ && !p.quizzing && activeQuiz) closeMathModal();
-        if (p.id === Net.myId && p.quizzing && !wasQ && !activeQuiz) {
+        const isMe = p.id === Net.myId;
+        const wasQ = p.quizzing;
+        if (short) {
+          p.tx = pd[1]; p.ty = pd[2]; p.hp = pd[3]; p.alive = !!pd[4]; p.lives = pd[5]; p.quizzing = !!pd[6];
+          if (!isMe) { p.dir = pd[7]; p.frame = pd[8]; }
+        } else {
+          p.tx = pd[4]; p.ty = pd[5]; p.hp = pd[6]; p.maxHp = pd[7]; p.lv = pd[8];
+          p.lives = pd[9]; p.alive = !!pd[10]; p.coins = pd[11]; p.kills = pd[12];
+          p.correct = pd[13]; p.score = pd[14];
+          p.quizzing = !!pd[15];
+          if (!isMe) { p.dir = pd[16]; p.frame = pd[17]; }
+          p.buffs = pd[18].map(b => ({ id: b[0], rarity: b[1], timeLeft: b[2] }));
+          p.studentLv = pd[19] || 1;
+          p.inv = (pd[20] || []).map(i => ({ id: i[0], rarity: i[1] }));
+        }
+        if (isMe && wasQ && !p.quizzing && activeQuiz) closeMathModal();
+        if (isMe && p.quizzing && !wasQ && !activeQuiz) {
           const c = G.crates.find(cr => Math.hypot(cr.x - p.x, cr.y - p.y) < 90) || G.crates[0];
           if (c) openMathModal(c);
         }
       }
-      G.zombies = msg.z.map(zd => ({ id: zd[0], type: zd[1], x: zd[2], y: zd[3], hp: zd[4], maxHp: zd[5], frame: zd[6], r: ZOMBIE_TYPES[zd[1]].r, atkCd: 0, hitFlash: 0 }));
+      // ซอมบี้: คงออบเจ็กต์เดิมตาม id เพื่อให้เคลื่อนที่ต่อเนื่อง ไม่กระโดดทุกครั้งที่ได้ snapshot
+      const zOld = new Map(G.zombies.map(z => [z.id, z]));
+      G.zombies = msg.z.map(zd => {
+        let z = zOld.get(zd[0]);
+        if (!z) z = { id: zd[0], type: zd[1], x: zd[2], y: zd[3], r: ZOMBIE_TYPES[zd[1]].r, atkCd: 0, hitFlash: 0 };
+        else if (zd[4] < z.hp) z.hitFlash = 0.12;
+        z.tx = zd[2]; z.ty = zd[3]; z.hp = zd[4]; z.maxHp = zd[5]; z.frame = zd[6];
+        return z;
+      });
       G.crates = msg.c.map(cd => ({ id: cd[0], x: cd[1], y: cd[2], rarity: cd[3], itemId: cd[4], lockedBy: cd[5] ? 'x' : null }));
       G.bullets = msg.b.map(bd => ({ x: bd[0], y: bd[1], team: bd[2], kind: bd[3], vx: bd[4] || 0, vy: bd[5] || 0 }));
     } else if (msg.type === 'end' && G && G.running) {
